@@ -1,0 +1,9 @@
+[workspace]
+resolver = "2"
+members = ["crates/istorya-core"]
+exclude = ["src-tauri"]
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

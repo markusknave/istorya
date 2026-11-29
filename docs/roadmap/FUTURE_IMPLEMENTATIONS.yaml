@@ -1,0 +1,1639 @@
+registry:
+  version: 1
+  updated: '2026-11-29'
+  entries:
+  - id: FI-001
+    name: Plugin runtime and sandbox
+    category: Plugins
+    status: DEFERRED
+    phase: post-MVP wave 4
+    priority: high
+    description: Sandboxed host for third-party Rust (WASM) and TypeScript plugins.
+    purpose: Let authors extend editor, wiki, maps, import and export, and AI workflows without expanding
+      core for every idea.
+    value: Keeps the core small while the community adds specialised tools.
+    expected_functionality:
+    - Load WASM modules and a restricted JS context.
+    - Expose versioned host API handles.
+    - Enforce CPU, memory, and wall-clock limits.
+    - Terminate unresponsive plugins and report the failure.
+    related_modules:
+    - plugin-host
+    - tauri-ipc
+    dependencies:
+    - FI-002
+    - capability manifest format
+    technical_considerations: WASM component model with a WASI subset; JS in a worker without DOM or Node
+      access. Two runtimes double the test surface.
+    security_privacy: Plugins cannot read project files, SQLite, or AI state without granted permissions.
+      No network by default. Every call is audited.
+    platform_considerations: Desktop first; Android depends on WASM performance on tablets.
+    acceptance_criteria:
+    - A plugin with no permissions runs a command and returns a result.
+    - A plugin exceeding its budget is stopped and the host stays responsive.
+    - Safe mode starts with every plugin disabled.
+    related_requirements:
+    - R-16.1
+    - R-16.2
+    - R-16.7
+    notes_on_partial_implementation: No plugin code exists. The boundary design is recorded in docs/architecture/PLUGIN_SDK.md.
+  - id: FI-002
+    name: Plugin SDK for TypeScript and Rust
+    category: Plugins
+    status: DEFERRED
+    phase: post-MVP wave 4
+    priority: high
+    description: Published SDK crates and npm packages with typed bindings.
+    purpose: Give plugin authors a stable contract and local tooling instead of reverse-engineering IPC.
+    value: Reduces breakage and review cost for community plugins.
+    expected_functionality:
+    - Typed APIs for panels, editor, wiki types and fields, graph and map layers, import and export, AI
+      tasks, commands, and settings.
+    - Templates, examples, local test harness, and a manifest validator.
+    related_modules:
+    - sdk
+    - plugin-host
+    dependencies:
+    - FI-001
+    - public API versioning policy
+    technical_considerations: Generate types from Rust definitions; semver with deprecation windows; compile-time
+      and runtime capability checks.
+    security_privacy: The SDK cannot widen permissions. Examples avoid network calls. Manifests carry
+      no secrets.
+    platform_considerations: Node and Rust toolchains on desktop; WASM packaging for Android.
+    acceptance_criteria:
+    - A template plugin builds and loads with only documented dependencies.
+    - API breakage is caught by a compatibility test across two minor versions.
+    related_requirements:
+    - R-16.6
+    notes_on_partial_implementation: Documentation exists as a planned surface only.
+  - id: FI-003
+    name: Plugin browser and registry
+    category: Plugins
+    status: DEFERRED
+    phase: post-MVP wave 4
+    priority: medium
+    description: In-app discovery for official, community, and locally imported plugins.
+    purpose: Make installation understandable without leaving the app.
+    value: Trust and compatibility are visible before activation.
+    expected_functionality:
+    - Listings show developer, version, supported Istorya versions, platforms, permissions, dependencies,
+      license, changelog, repository, and integrity hash.
+    - Local install from a file.
+    related_modules:
+    - plugin-browser
+    dependencies:
+    - FI-001
+    - FI-002
+    - release signing
+    technical_considerations: A static index is fetched only on explicit action and cached with an expiry.
+      Offline browsing covers installed plugins.
+    security_privacy: No silent installs. Index metadata is untrusted input and validated. No telemetry
+      from browsing.
+    platform_considerations: Desktop primary; Android layout required for parity.
+    acceptance_criteria:
+    - An incompatible listing cannot be installed.
+    - Installed plugins remain visible and removable while offline.
+    related_requirements:
+    - R-16.1
+    - R-16.4
+    notes_on_partial_implementation: Not started.
+  - id: FI-004
+    name: Plugin permissions and trust labels
+    category: Plugins
+    status: DEFERRED
+    phase: post-MVP wave 4
+    priority: high
+    description: Granular, project-scoped read and write permissions with trust classification.
+    purpose: Keep plugin access explicit and revocable.
+    value: Limits damage from a compromised or careless plugin.
+    expected_functionality:
+    - Permission classes required, optional, and conditional.
+    - Per-project grants with inspect, restrict, and revoke.
+    - Trust labels official, community-reviewed, unreviewed, and local.
+    related_modules:
+    - plugin-host
+    - settings
+    dependencies:
+    - FI-001
+    technical_considerations: Checks live in the host bridge, not in plugin code. Grants are stored per
+      project and workspace. Revocation applies to the next call.
+    security_privacy: Plugins inherit spoiler and AI consent rules. No raw SQLite access. Labels are not
+      safety guarantees and the interface says so.
+    platform_considerations: Same model on desktop and Android.
+    acceptance_criteria:
+    - Revoking a permission blocks the next call without restart.
+    - A plugin with AI permission gets no AI access while consent is off.
+    related_requirements:
+    - R-16.3
+    - R-16.7
+    notes_on_partial_implementation: Design only.
+  - id: FI-005
+    name: Plugin updates, rollback, and safe mode
+    category: Plugins
+    status: DEFERRED
+    phase: post-MVP wave 4
+    priority: medium
+    description: User-controlled updates with compatibility checks and recovery.
+    purpose: Avoid breaking a working project when a plugin changes.
+    value: Protects project data and lets authors back out.
+    expected_functionality:
+    - Update notice and explicit confirmation.
+    - Dependency and version checks, backup before data-changing updates.
+    - Rollback, per-plugin disable, error log, and safe mode.
+    related_modules:
+    - plugin-host
+    - backup
+    dependencies:
+    - FI-001
+    - FI-004
+    - backup subsystem
+    technical_considerations: Content-addressed plugin versions with atomic activation. Rollback keeps
+      the previous package and configuration.
+    security_privacy: Backup before data-changing updates. No silent updates. Network access only on user
+      action.
+    platform_considerations: Desktop and Android.
+    acceptance_criteria:
+    - An update can be rolled back with its configuration.
+    - Safe mode launches with all plugins disabled and names the failure.
+    related_requirements:
+    - R-16.5
+    notes_on_partial_implementation: Not started.
+  - id: FI-006
+    name: Real-time collaborative editing
+    category: Collaboration
+    status: DEFERRED
+    phase: post-MVP wave 3
+    priority: high
+    description: Simultaneous editing of a story by multiple contributors.
+    purpose: Support co-writing and editing without cloud hosting.
+    value: Opens Istorya to writing partners and editors while staying local-first.
+    expected_functionality:
+    - Presence and cursor sharing.
+    - Per-document sessions over LAN or peer-to-peer.
+    - Offline divergence with merge on reconnect.
+    - Undo scoped to the author.
+    related_modules:
+    - sync
+    - editor
+    dependencies:
+    - FI-010
+    - conflict model
+    - FI-009
+    technical_considerations: CRDT or operation log with stable document IDs. Snapshots act as checkpoints.
+      The CRDT choice carries migration and memory cost.
+    security_privacy: End-to-end encryption for sessions. Identity keys stored locally. No third-party
+      relay.
+    platform_considerations: Desktop hosts; Android participates. Both need responsive editing.
+    acceptance_criteria:
+    - Two clients edit the same chapter offline and converge without lost text.
+    - An editor cannot see unrevealed wiki data through collaboration messages.
+    related_requirements:
+    - R-19.1
+    notes_on_partial_implementation: Document operation metadata is not in schema v1.
+  - id: FI-007
+    name: Comments and suggested revisions
+    category: Collaboration
+    status: DEFERRED
+    phase: post-MVP wave 3
+    priority: medium
+    description: Anchored comments and proposed edits the author accepts or rejects.
+    purpose: Separate feedback from the manuscript text.
+    value: Gives editors a low-friction review loop.
+    expected_functionality:
+    - Paragraph and range anchors with threads and resolve.
+    - Suggested insertions and deletions with accept and reject.
+    - Spoiler-aware visibility.
+    related_modules:
+    - editor
+    - wiki
+    dependencies:
+    - FI-006
+    - stable anchors
+    technical_considerations: Anchors use document IDs plus quote and position hints. Surviving edits
+      requires re-anchoring.
+    security_privacy: Comments can carry spoilers and follow the spoiler engine. Reviewer roles limit
+      access.
+    platform_considerations: Desktop and Android.
+    acceptance_criteria:
+    - A suggestion on shifted text re-anchors or asks the author.
+    - A reader profile never sees author-only comments.
+    related_requirements:
+    - R-19.1
+    notes_on_partial_implementation: Not started.
+  - id: FI-008
+    name: Collaboration roles, invitations, and activity log
+    category: Collaboration
+    status: DEFERRED
+    phase: post-MVP wave 3
+    priority: medium
+    description: Local contributor identities, an invitation flow, and reviewable activity.
+    purpose: Make multi-author work accountable without accounts on a server.
+    value: Trust for shared projects.
+    expected_functionality:
+    - Roles owner, editor, commenter, and reader.
+    - Invitation tokens and per-project access.
+    - Activity entries for edits, restores, permission changes, and exports.
+    related_modules:
+    - sync
+    - settings
+    dependencies:
+    - FI-006
+    - FI-009
+    technical_considerations: Signed invitations bound to device keys. The activity log is append-only
+      and exportable.
+    security_privacy: Least privilege by default. Revocation invalidates sessions and tokens. No central
+      identity provider.
+    platform_considerations: Desktop hosts invitations; Android accepts.
+    acceptance_criteria:
+    - A revoked editor loses access on the next request.
+    - The log shows who changed what and when.
+    related_requirements:
+    - R-19.1
+    notes_on_partial_implementation: Not started.
+  - id: FI-009
+    name: Self-hosted collaboration server
+    category: Collaboration
+    status: PROPOSED
+    phase: unassigned
+    priority: low
+    description: Optional user-operated server for collaboration beyond one LAN.
+    purpose: Allow remote co-writing for authors who run their own infrastructure.
+    value: Remote collaboration without paid hosting.
+    expected_functionality:
+    - Small server binary or container.
+    - Project sync, identity, conflict handling, and admin documentation.
+    related_modules:
+    - sync
+    dependencies:
+    - FI-006
+    - FI-008
+    - FI-014
+    technical_considerations: Reuse the sync protocol. The server stores encrypted blobs or plaintext
+      depending on the deployment, documented plainly.
+    security_privacy: No telemetry. Operator controls access. TLS in transport, optional at-rest encryption.
+    platform_considerations: Linux server first; Windows and macOS optional.
+    acceptance_criteria:
+    - A project synchronises through a self-hosted instance with the desktop offline.
+    - Backup and upgrade procedures are documented and tested.
+    related_requirements:
+    - R-19.2
+    notes_on_partial_implementation: Proposal only; not authorized.
+  - id: FI-010
+    name: iOS application
+    category: Platform
+    status: PROPOSED
+    phase: unassigned
+    priority: medium
+    description: iPhone and iPad build sharing core models and the project format.
+    purpose: Serve authors who use Apple mobile devices.
+    value: Broadens reach without changing the data model.
+    expected_functionality:
+    - Shell over the Rust core.
+    - Files access, sync client, Reader Mode, and a responsive mobile interface.
+    related_modules:
+    - all
+    dependencies:
+    - Android parity work
+    - FI-013
+    technical_considerations: Tauri iOS support must be validated. A native shell over the core is the
+      fallback. App Store distribution conflicts with free distribution rules and needs an owner decision.
+    security_privacy: No analytics. Local storage. Same encryption rules.
+    platform_considerations: iOS 17 and newer.
+    acceptance_criteria:
+    - A desktop project opens on iOS with identical Markdown and wiki data.
+    - Reader Mode respects progression on iOS.
+    related_requirements:
+    - R-4.1
+    - R-29.2
+    notes_on_partial_implementation: Only architectural anticipation exists. App Store policy is an open
+      decision.
+  - id: FI-011
+    name: Encrypted projects at rest
+    category: Data security
+    status: DEFERRED
+    phase: post-MVP wave 2
+    priority: medium
+    description: Optional encryption of project files and database.
+    purpose: Protect drafts on shared or lost devices.
+    value: Privacy for sensitive work.
+    expected_functionality:
+    - Project passphrase and unlock at open.
+    - Encrypted Markdown and database.
+    - Lock on idle and a recovery key with clear warnings.
+    related_modules:
+    - project
+    - storage
+    dependencies:
+    - FI-012
+    - key management
+    technical_considerations: Per-project key derived with Argon2id. Encrypt file bodies and SQLite pages
+      or use an encrypted container. Markdown readability is lost while locked; document that tradeoff.
+    security_privacy: The threat model must cover memory, swap, crash dumps, and recovery checkpoints.
+      No key escrow.
+    platform_considerations: Desktop and Android, using OS keystores where available.
+    acceptance_criteria:
+    - A locked project cannot be read from disk without the passphrase.
+    - Loss of the passphrase is warned about and recovery is impossible by design.
+    related_requirements:
+    - R-17.3
+    - R-18.4
+    notes_on_partial_implementation: No encryption exists. The plaintext recovery journal must be covered
+      when encryption lands.
+  - id: FI-012
+    name: Application lock with PIN or biometrics
+    category: Data security
+    status: DEFERRED
+    phase: post-MVP wave 2
+    priority: medium
+    description: Local lock screen for the application or one project.
+    purpose: Stop casual access on a shared machine.
+    value: Basic privacy with little friction.
+    expected_functionality:
+    - PIN and OS biometrics where available.
+    - Idle timeout, failed-attempt delay, panic lock, and project-specific lock.
+    related_modules:
+    - settings
+    - security
+    dependencies:
+    - FI-011
+    technical_considerations: Use the OS keychain or Android Keystore. Never store the PIN reversibly.
+      Rate-limit attempts.
+    security_privacy: Does not replace disk encryption. Recovery is documented.
+    platform_considerations: Windows Hello, macOS Touch ID, Linux PIN or polkit, Android biometrics.
+    acceptance_criteria:
+    - The app locks after the configured idle time.
+    - Failed attempts delay rather than erase data.
+    related_requirements:
+    - R-17.3
+    notes_on_partial_implementation: Not started.
+  - id: FI-013
+    name: Pairing and sync hardening
+    category: Sync
+    status: DEFERRED
+    phase: post-MVP wave 2
+    priority: high
+    description: Additional pairing options and sync resilience beyond the MVP QR flow.
+    purpose: Make local sync dependable on real networks.
+    value: Fewer support problems in homes with changing addresses.
+    expected_functionality:
+    - mDNS discovery and re-pair after network change.
+    - Pinned device certificates and rotation.
+    - Bandwidth limits, pause, detailed log, and diagnostics export.
+    related_modules:
+    - sync
+    dependencies:
+    - MVP sync
+    - FI-011
+    technical_considerations: Discovery is optional; QR remains the trust anchor. Certificate pinning
+      with an explicit rotation flow.
+    security_privacy: No plaintext discovery metadata containing project names. Logs redact content.
+    platform_considerations: Desktop host; Android client.
+    acceptance_criteria:
+    - Sync recovers after a router restart without re-pairing.
+    - A changed device certificate must be re-approved.
+    related_requirements:
+    - R-17.1
+    - R-17.2
+    notes_on_partial_implementation: Depends on Phase 5 sync, not built.
+  - id: FI-014
+    name: Sync conflict review UI
+    category: Sync
+    status: DEFERRED
+    phase: post-MVP wave 2
+    priority: high
+    description: Paragraph-level comparison and manual merge when both devices edited the same scene.
+    purpose: Never overwrite a writing session silently.
+    value: Protects the author's work.
+    expected_functionality:
+    - Side-by-side and inline views.
+    - Choose either paragraph or merge both.
+    - Save a resolution record and allow reopening.
+    related_modules:
+    - sync
+    - editor
+    dependencies:
+    - conflict model
+    technical_considerations: Diff at paragraph and word level. Store both versions as immutable snapshots
+      before merge.
+    security_privacy: Conflict content stays local. Export of a conflict is explicit.
+    platform_considerations: Desktop and Android.
+    acceptance_criteria:
+    - Both versions remain recoverable until resolution.
+    - The resolution appears in version history with a note.
+    related_requirements:
+    - R-17.4
+    notes_on_partial_implementation: The conflict schema is reserved in DATA_FORMAT as future work.
+  - id: FI-015
+    name: Encrypted transfer packages
+    category: Sync
+    status: DEFERRED
+    phase: post-MVP wave 2
+    priority: medium
+    description: Project packages for USB or other manual transfer with encryption.
+    purpose: Move a project between machines without a network.
+    value: Works offline and in restricted environments.
+    expected_functionality:
+    - Create a package with a passphrase.
+    - Import with integrity verification.
+    - Support a selected chapter set or a full project with a contents manifest.
+    related_modules:
+    - backup
+    - sync
+    dependencies:
+    - FI-011
+    - FI-017
+    technical_considerations: Archive with authenticated encryption. Stream large projects. Make import
+      resumable.
+    security_privacy: Passphrases are never stored. Integrity is verified before extraction. Reject path
+      traversal.
+    platform_considerations: Any platform with file access.
+    acceptance_criteria:
+    - A tampered package is rejected before extraction.
+    - Import creates a new project and never touches an existing one.
+    related_requirements:
+    - R-17.5
+    - R-18.4
+    notes_on_partial_implementation: Not started.
+  - id: FI-016
+    name: Portable project packages
+    category: Data
+    status: DEFERRED
+    phase: post-MVP wave 1
+    priority: medium
+    description: Single-file project export and import for sharing and archiving.
+    purpose: Move a complete project as one artifact.
+    value: Simpler backups and handoff.
+    expected_functionality:
+    - Package manuscript, database, maps, assets, and metadata.
+    - Import as a new project with a checksum and version manifest.
+    related_modules:
+    - backup
+    - project
+    dependencies:
+    - FI-015
+    technical_considerations: ZIP container with a manifest and streaming copy. Avoid loading assets into
+      memory.
+    security_privacy: Reject absolute or parent paths inside archives. Verify checksums. Never overwrite
+      an existing project.
+    platform_considerations: All platforms.
+    acceptance_criteria:
+    - A package round-trips a project onto another machine.
+    - A malicious archive cannot write outside the import folder.
+    related_requirements:
+    - R-18.4
+    notes_on_partial_implementation: Project folders are self-contained, but no package format exists.
+  - id: FI-017
+    name: Archive and retention controls
+    category: Data
+    status: DEFERRED
+    phase: post-MVP wave 1
+    priority: medium
+    description: Recoverable archive for deleted stories, chapters, wiki entries, and maps.
+    purpose: Undo mistakes after the fact.
+    value: Prevents permanent loss from a misclick.
+    expected_functionality:
+    - Move to archive instead of deleting.
+    - Configurable retention, default 60 days.
+    - Restore, delete now, archive browser, and size reporting.
+    related_modules:
+    - project
+    - wiki
+    - maps
+    dependencies:
+    - trash model
+    technical_considerations: Archive table plus moved files. Background cleanup follows the user policy.
+    security_privacy: Deletion requires confirmation. Expired items purge on schedule. No silent purge.
+    platform_considerations: All platforms.
+    acceptance_criteria:
+    - A deleted chapter is restored within retention.
+    - Expired items purge only after the configured period.
+    related_requirements:
+    - R-18.3
+    notes_on_partial_implementation: Not started.
+  - id: FI-018
+    name: Scheduled and event-driven backups
+    category: Data
+    status: DEFERRED
+    phase: post-MVP wave 1
+    priority: high
+    description: Configurable automatic backups before risky operations and on a schedule.
+    purpose: Give authors a safety net without manual copies.
+    value: Core reliability promise.
+    expected_functionality:
+    - Backup before import, export, sync, migration, and bulk edits.
+    - Interval backups with retention.
+    - Restore a file, chapter, book, or the whole project.
+    - Compare before restoring.
+    related_modules:
+    - backup
+    dependencies:
+    - project storage
+    technical_considerations: Incremental content-addressed backups with a manifest. Verify restore in
+      tests.
+    security_privacy: Encrypted when project encryption is on. No upload. Disk-space limits are surfaced.
+    platform_considerations: All platforms, Android included.
+    acceptance_criteria:
+    - A backup exists before every migration and import.
+    - Restoring a chapter and a whole project both work in tests.
+    related_requirements:
+    - R-18.1
+    - R-18.2
+    notes_on_partial_implementation: Only a pre-migration database copy exists in Phase 1. Manuscript
+      backups, scheduling, and restore UI are absent.
+  - id: FI-019
+    name: Project repair and recovery workflow
+    category: Data
+    status: DEFERRED
+    phase: post-MVP wave 1
+    priority: high
+    description: Guided repair for damaged manifests, databases, and manuscript folders.
+    purpose: Help authors recover without editing files by hand.
+    value: Turns corruption from a support incident into a recoverable state.
+    expected_functionality:
+    - Diagnose and explain the problem.
+    - Offer reversible repairs with a preview.
+    - Require confirmation for destructive steps.
+    - Log repairs and reopen the project.
+    related_modules:
+    - integrity
+    dependencies:
+    - backup
+    technical_considerations: 'Repairs are limited to reversible operations: rebuild the index, reattach
+      orphaned scenes, recreate missing front matter from the file name, rerun migrations from a backup.'
+    security_privacy: Never delete prose. Every repair writes a backup first. Repairs are auditable.
+    platform_considerations: All platforms.
+    acceptance_criteria:
+    - A project with a broken front matter block opens after guided repair.
+    - No repair deletes manuscript content without explicit confirmation.
+    related_requirements:
+    - R-6.13
+    notes_on_partial_implementation: Integrity checks and a pre-migration backup exist. Repair actions
+      do not.
+  - id: FI-020
+    name: Scrivener and Word project import
+    category: Import
+    status: PROPOSED
+    phase: unassigned
+    priority: medium
+    description: Import Scrivener projects and structured DOCX outlines with hierarchy.
+    purpose: Meet authors where their existing manuscripts live.
+    value: Reduces switching cost.
+    expected_functionality:
+    - Map binder hierarchy to books, chapters, and scenes.
+    - Preserve notes and report unmapped items.
+    - Never overwrite an existing project.
+    related_modules:
+    - import
+    dependencies:
+    - DOCX import
+    - binder
+    technical_considerations: The Scrivener package format is undocumented and versioned. Build mapping
+      tests from real fixtures.
+    security_privacy: Imported text is untrusted. Sanitize markup and paths. Never execute macros.
+    platform_considerations: Desktop.
+    acceptance_criteria:
+    - A Scrivener project imports with chapter order preserved.
+    - Unsupported items are listed, not dropped silently.
+    related_requirements:
+    - R-15.1
+    - R-15.2
+    notes_on_partial_implementation: Proposal.
+  - id: FI-021
+    name: Publishing platform adapters
+    category: Export
+    status: PROPOSED
+    phase: unassigned
+    priority: low
+    description: Optional export adapters for retail and print platforms.
+    purpose: Reduce manual formatting for self-publishing.
+    value: Convenience only, never a required paid service.
+    expected_functionality:
+    - Plugin-based adapters for EPUB retailers, print-on-demand services, and metadata presets.
+    related_modules:
+    - export
+    - plugins
+    dependencies:
+    - FI-001
+    - EPUB export
+    technical_considerations: Adapters are plugins. No network without explicit action. Credentials live
+      in the OS keychain.
+    security_privacy: No bundled commercial API keys. No upload without confirmation.
+    platform_considerations: Desktop.
+    acceptance_criteria:
+    - An adapter is optional and removable.
+    - No credentials are logged.
+    related_requirements:
+    - R-16.1
+    - R-1.4
+    notes_on_partial_implementation: Proposal; depends on the plugin platform.
+  - id: FI-022
+    name: City, dungeon, interior, and battle maps
+    category: Maps
+    status: DEFERRED
+    phase: post-MVP wave 2
+    priority: medium
+    description: Additional map scopes beyond world, continent, country, and region.
+    purpose: Support scene-level geography.
+    value: One tool for macro and micro geography.
+    expected_functionality:
+    - Separate canvas types and scale presets.
+    - Grid presets, token placement, reveal layers, and export sizes.
+    related_modules:
+    - maps
+    dependencies:
+    - map editor
+    technical_considerations: Reuse the vector layer engine. Add grid and measurement profiles. Large
+      battle maps need tiling.
+    security_privacy: Progression-aware markers. No hidden labels in reader exports.
+    platform_considerations: Desktop and Android tablets with stylus.
+    acceptance_criteria:
+    - A battle map can use a 5 ft grid and export at print size.
+    - A city map links to its region map as a child.
+    related_requirements:
+    - R-13.1
+    notes_on_partial_implementation: The four MVP scopes are required; these are additional.
+  - id: FI-023
+    name: Raster to vector map conversion
+    category: Maps
+    status: PROPOSED
+    phase: unassigned
+    priority: medium
+    description: Assisted tracing of imported map images into editable layers.
+    purpose: Let authors reuse hand-drawn or generated maps.
+    value: Saves redrawing when the result is honest.
+    expected_functionality:
+    - Edge detection for coastlines, rivers, and roads.
+    - Confidence report and manual trace fallback.
+    - Never claim perfect conversion.
+    related_modules:
+    - maps
+    - ai
+    dependencies:
+    - map editor
+    technical_considerations: Local edge detection needs no AI model. Semantic labelling needs a model
+      and consent.
+    security_privacy: Local processing only. Imported images remain in assets. No external service by
+      default.
+    platform_considerations: Desktop recommended; tablet for tracing.
+    acceptance_criteria:
+    - Converted layers are marked approximate.
+    - Manual tracing is available for every import.
+    related_requirements:
+    - R-13.3
+    notes_on_partial_implementation: Optional in the MVP wording. No code.
+  - id: FI-024
+    name: Map layer import and export
+    category: Maps
+    status: DEFERRED
+    phase: post-MVP wave 3
+    priority: low
+    description: Move layers between maps and share reusable layer files.
+    purpose: Reuse terrain and decoration work.
+    value: Consistency across a series.
+    expected_functionality:
+    - Export selected layers with assets and metadata.
+    - Import with a placement preview.
+    related_modules:
+    - maps
+    dependencies:
+    - map editor
+    technical_considerations: Versioned layer package. Deduplicate assets.
+    security_privacy: Imported assets carry license metadata. Warn on unknown licenses.
+    platform_considerations: Desktop and Android.
+    acceptance_criteria:
+    - A layer round-trips with textures and labels.
+    - License fields survive import.
+    related_requirements:
+    - R-13.5
+    notes_on_partial_implementation: Not started.
+  - id: FI-025
+    name: Map print layouts and legends
+    category: Maps
+    status: DEFERRED
+    phase: post-MVP wave 3
+    priority: low
+    description: Print-oriented map sheets with title, legend, scale, and margins.
+    purpose: Turn a working map into a handout.
+    value: Useful for tabletop and companion books.
+    expected_functionality:
+    - Page sizes, bleed, crop marks, legend editor, scale bar, north arrow, title block, and export presets.
+    related_modules:
+    - maps
+    - export
+    dependencies:
+    - map export
+    technical_considerations: Vector output preferred. Raster textures at print DPI.
+    security_privacy: No hidden markers in reader-facing print output.
+    platform_considerations: Desktop.
+    acceptance_criteria:
+    - A print PDF includes a legend and scale bar.
+    - Bleed and crop marks match the preset.
+    related_requirements:
+    - R-13.9
+    notes_on_partial_implementation: Basic export is MVP; print layouts are extra.
+  - id: FI-026
+    name: Graph layout and styling expansion
+    category: Visualization
+    status: DEFERRED
+    phase: post-MVP wave 2
+    priority: medium
+    description: Additional layouts, filters, and styling beyond MVP graphs.
+    purpose: Make large relationship graphs readable.
+    value: Scales from a dozen characters to a series bible.
+    expected_functionality:
+    - Force-directed tuning, layered, radial, and timeline hybrids.
+    - Filters by relationship type and saved views.
+    - Custom node shapes and icon sets.
+    related_modules:
+    - graphs
+    dependencies:
+    - graph engine
+    - wiki
+    technical_considerations: Layout performance at 1000 or more nodes. Canvas or WebGL fallback.
+    security_privacy: View data obeys spoiler and canon filters before rendering.
+    platform_considerations: Desktop and Android tablets.
+    acceptance_criteria:
+    - A 1000-node graph pans without freezing.
+    - Saved views restore filters and positions.
+    related_requirements:
+    - R-12.1
+    - R-12.2
+    notes_on_partial_implementation: MVP graphs are basic by design.
+  - id: FI-027
+    name: Graph templates and saved views
+    category: Visualization
+    status: DEFERRED
+    phase: post-MVP wave 2
+    priority: low
+    description: Reusable graph configurations for families, factions, and timelines.
+    purpose: Avoid rebuilding the same chart for every project.
+    value: Consistency and speed.
+    expected_functionality:
+    - Templates for family tree, faction map, timeline, and dependency map.
+    - Save and duplicate views. Share as plugin assets.
+    related_modules:
+    - graphs
+    dependencies:
+    - FI-026
+    technical_considerations: Templates store layout, filters, and style, never entity data.
+    security_privacy: Templates cannot widen spoiler visibility.
+    platform_considerations: Desktop and Android.
+    acceptance_criteria:
+    - A template applied to a project shows only that project's entities.
+    - A shared template contains no project content.
+    related_requirements:
+    - R-12.2
+    notes_on_partial_implementation: Proposal.
+  - id: FI-028
+    name: Wiki field validation engine
+    category: Wiki
+    status: DEFERRED
+    phase: post-MVP wave 1
+    priority: medium
+    description: Declarative validation for custom fields and templates.
+    purpose: Keep structured world data consistent.
+    value: Fewer broken references and inconsistent dates.
+    expected_functionality:
+    - Rules for required, range, pattern, uniqueness, reference existence, and cross-field constraints.
+    - Validation report and inheritance through templates.
+    related_modules:
+    - wiki
+    dependencies:
+    - custom fields
+    technical_considerations: Schema JSON with a versioned rule language. Evaluate on save and in a bulk
+      audit.
+    security_privacy: Rules cannot execute scripts. Imported templates are validated before use.
+    platform_considerations: All platforms.
+    acceptance_criteria:
+    - An invalid date or broken reference is reported before save.
+    - A template rule applies to inherited fields.
+    related_requirements:
+    - R-8.2
+    notes_on_partial_implementation: Field storage exists in schema v1; validation does not.
+  - id: FI-029
+    name: Wiki entity and relationship history
+    category: Wiki
+    status: DEFERRED
+    phase: post-MVP wave 1
+    priority: medium
+    description: Version history for wiki entries and relationships.
+    purpose: Undo worldbuilding mistakes and compare canon changes.
+    value: Confidence in long projects.
+    expected_functionality:
+    - Per-field diffs with restore.
+    - Relationship history with canon-branch awareness.
+    related_modules:
+    - wiki
+    - versions
+    dependencies:
+    - version store
+    technical_considerations: Store deltas or snapshots. Field-level history is more complex than document
+      snapshots.
+    security_privacy: Historical reveal conditions are audited. Reader views never see author history.
+    platform_considerations: All platforms.
+    acceptance_criteria:
+    - A field edit can be compared and restored.
+    - History never exposes author-only data to a reader.
+    related_requirements:
+    - R-9.2
+    notes_on_partial_implementation: Document versioning exists; wiki history does not.
+  - id: FI-030
+    name: Non-fiction citations and footnotes
+    category: Writing
+    status: PROPOSED
+    phase: unassigned
+    priority: medium
+    description: Citation manager, footnotes, endnotes, and bibliography export.
+    purpose: Support essays, history, and research-heavy non-fiction.
+    value: Broadens the product beyond fiction.
+    expected_functionality:
+    - Citation fields and footnote insertion.
+    - Bibliography styles and export to DOCX and PDF.
+    - References linked to research notes.
+    related_modules:
+    - editor
+    - export
+    - wiki
+    dependencies:
+    - rich-text editor
+    - export
+    technical_considerations: A citation format engine. CSL support is large but standard.
+    security_privacy: Sources may be private. No external lookup without consent.
+    platform_considerations: All platforms.
+    acceptance_criteria:
+    - Footnotes survive DOCX and PDF export.
+    - A bibliography can cover selected chapters.
+    related_requirements:
+    - R-1.5
+    notes_on_partial_implementation: Non-fiction is in scope but citations are not specified for MVP.
+  - id: FI-031
+    name: Character arc tracking
+    category: Wiki
+    status: PROPOSED
+    phase: unassigned
+    priority: low
+    description: Track goals, conflicts, and change across chapters per character.
+    purpose: See arcs across a long manuscript.
+    value: Helps structural revision.
+    expected_functionality:
+    - Arc beats linked to chapters.
+    - Progress view and missing-beat warnings.
+    related_modules:
+    - wiki
+    - graphs
+    dependencies:
+    - wiki relationships
+    - manuscript index
+    technical_considerations: Link beats to stable chapter IDs and recalculate on restructuring.
+    security_privacy: Arc notes can be author-only.
+    platform_considerations: Desktop primary.
+    acceptance_criteria:
+    - An arc view lists beats in chapter order.
+    - A missing beat is reported without modifying prose.
+    related_requirements:
+    - R-8.4
+    notes_on_partial_implementation: Proposal.
+  - id: FI-032
+    name: Spoiler condition builder UI
+    category: Spoiler
+    status: DEFERRED
+    phase: post-MVP wave 1
+    priority: medium
+    description: Visual editor for nested reveal conditions.
+    purpose: Make AND, OR, and NOT rules understandable.
+    value: Authors avoid accidental leaks.
+    expected_functionality:
+    - Expression tree editing with validation.
+    - Preview against a reader profile.
+    - Plain-language summary.
+    related_modules:
+    - spoiler
+    dependencies:
+    - spoiler engine
+    technical_considerations: The UI produces the same AST the engine evaluates. No parallel rule format.
+    security_privacy: Preview uses the real engine, not a simplified mock.
+    platform_considerations: All platforms.
+    acceptance_criteria:
+    - A saved nested condition evaluates identically in search and reader views.
+    - An invalid expression cannot be saved.
+    related_requirements:
+    - R-10.3
+    notes_on_partial_implementation: The condition model is specified in docs/architecture/SPOILER_ENGINE.md;
+      no code.
+  - id: FI-033
+    name: Progression impact reports
+    category: Spoiler
+    status: DEFERRED
+    phase: post-MVP wave 1
+    priority: high
+    description: Report which profiles lose or gain reveals after manuscript restructuring.
+    purpose: Prevent accidental spoilers or early reveals when chapters move.
+    value: Protects the reader experience through revisions.
+    expected_functionality:
+    - Compare progression before and after reorder.
+    - List affected profiles and entities.
+    - Suggest manual reveal adjustments.
+    related_modules:
+    - spoiler
+    - manuscript
+    dependencies:
+    - stable IDs
+    - reader profiles
+    technical_considerations: Depends on stable chapter IDs and recorded progression. Requires a diff
+      of reveal outcomes.
+    security_privacy: The report is author-only.
+    platform_considerations: All platforms.
+    acceptance_criteria:
+    - Reordering chapters produces a report naming affected profiles.
+    - Applying an adjustment is auditable and revertible.
+    related_requirements:
+    - R-10.5
+    notes_on_partial_implementation: Not started.
+  - id: FI-034
+    name: Reader AI with spoiler-scoped context
+    category: AI
+    status: PROPOSED
+    phase: unassigned
+    priority: low
+    description: Assistant in Reader Mode limited to revealed information.
+    purpose: Help readers recall who a character is without spoilers.
+    value: Adds value without breaking the spoiler boundary.
+    expected_functionality:
+    - Ask about this chapter.
+    - Entity summaries at the reader's progression.
+    - Strict context filtering and refusal when context is unrevealed.
+    related_modules:
+    - ai
+    - reader
+    dependencies:
+    - spoiler engine
+    - local AI runtime
+    - FI-001
+    technical_considerations: Context assembly filters before retrieval and before generation. Test with
+      adversarial prompts.
+    security_privacy: Highest-risk AI surface. Requires a leak suite and a separate consent toggle.
+    platform_considerations: Desktop and Android.
+    acceptance_criteria:
+    - A reader asking about an unrevealed character gets no information and no hint of existence.
+    - Disabling AI removes the feature completely.
+    related_requirements:
+    - R-14.15
+    - R-11.1
+    notes_on_partial_implementation: Proposal. Reader AI is not required for MVP.
+  - id: FI-035
+    name: Spoiler audit report export
+    category: Spoiler
+    status: DEFERRED
+    phase: post-MVP wave 1
+    priority: low
+    description: Exportable audit findings for review and archiving.
+    purpose: Share a review checklist or keep release evidence.
+    value: Supports editorial QA.
+    expected_functionality:
+    - Export audit results as Markdown or PDF with paths, conditions, and severity.
+    related_modules:
+    - spoiler
+    - export
+    dependencies:
+    - spoiler audit
+    technical_considerations: Reports quote restricted text, so export requires author confirmation.
+    security_privacy: Exports are author-only artifacts. Warn before writing them to a shared folder.
+    platform_considerations: Desktop.
+    acceptance_criteria:
+    - A report can cover one canon branch.
+    - The interface warns that the report contains spoilers.
+    related_requirements:
+    - R-10.10
+    notes_on_partial_implementation: Proposal.
+  - id: FI-036
+    name: External AI provider support
+    category: AI
+    status: PROPOSED
+    phase: unassigned
+    priority: low
+    description: Optional adapters for remote AI services with explicit consent.
+    purpose: Let authors use a paid or self-hosted remote model if they choose.
+    value: Flexibility without weakening the local default.
+    expected_functionality:
+    - Per-provider configuration and explicit opt-in.
+    - Redaction preview before sending.
+    - Credential storage, request log, and a disable switch.
+    related_modules:
+    - ai
+    dependencies:
+    - local AI manager
+    - security review
+    technical_considerations: Network calls violate the default and must be off until enabled, per project
+      and per operation.
+    security_privacy: Highest privacy risk. Needs a threat-model update and a visible data-flow preview.
+      Requires owner approval under R-29.2.
+    platform_considerations: All platforms.
+    acceptance_criteria:
+    - No request leaves the machine unless the author enabled a provider for that operation.
+    - A preview lists exactly what would be sent.
+    related_requirements:
+    - R-14.15
+    - R-29.2
+    notes_on_partial_implementation: Proposal only. External processing needs owner approval.
+  - id: FI-037
+    name: AI translation of project content
+    category: AI
+    status: PROPOSED
+    phase: unassigned
+    priority: low
+    description: Assist translating chapters or wiki entries while preserving structure.
+    purpose: Support multilingual authors and editions.
+    value: Extends reach.
+    expected_functionality:
+    - Draft translations into new documents.
+    - Glossary from the wiki.
+    - Human review workflow that never overwrites the source.
+    related_modules:
+    - ai
+    - editor
+    - wiki
+    dependencies:
+    - local AI runtime
+    - findings center
+    technical_considerations: Chunk by scene and keep IDs. Store a translation as an alternate document
+      or branch.
+    security_privacy: Translations are AI output and require review before export.
+    platform_considerations: Desktop.
+    acceptance_criteria:
+    - A translation never modifies source text.
+    - Glossary terms apply consistently or are flagged.
+    related_requirements:
+    - R-14.12
+    notes_on_partial_implementation: Proposal.
+  - id: FI-038
+    name: AI plugin workflows
+    category: AI
+    status: DEFERRED
+    phase: post-MVP wave 4
+    priority: medium
+    description: Allow plugins to run AI tasks through the host with permissions.
+    purpose: Extend AI features without changing core.
+    value: Community innovation under control.
+    expected_functionality:
+    - Task submission with host routing, findings return, cancellation, and permission checks.
+    - No direct model access.
+    related_modules:
+    - plugins
+    - ai
+    dependencies:
+    - FI-001
+    - FI-004
+    - local AI manager
+    technical_considerations: Plugins call host APIs, never sockets or model files directly.
+    security_privacy: Inherit AI consent. A plugin cannot enable AI. Outputs are findings, not edits.
+    platform_considerations: Desktop and Android.
+    acceptance_criteria:
+    - With AI off, every plugin AI call fails.
+    - A plugin cannot bypass spoiler filtering on context.
+    related_requirements:
+    - R-16.7
+    - R-14.15
+    notes_on_partial_implementation: Deferred with the plugin platform.
+  - id: FI-039
+    name: Advanced semantic search
+    category: AI
+    status: DEFERRED
+    phase: post-MVP wave 3
+    priority: medium
+    description: Embedding-based search and related-content suggestions beyond conventional search.
+    purpose: Find thematic connections across a long project.
+    value: Better research and continuity work.
+    expected_functionality:
+    - Local embeddings per project.
+    - Incremental index, filters, and result explanations.
+    - Disabled whenever AI is off.
+    related_modules:
+    - search
+    - ai
+    dependencies:
+    - local AI runtime
+    - project index
+    technical_considerations: Index invalidation on edits. Chunking strategy. Storage size.
+    security_privacy: The index is local and per project. Deleted content is purged. AI off removes the
+      index path entirely.
+    platform_considerations: Desktop; Android search limited.
+    acceptance_criteria:
+    - With AI off, no index exists and semantic queries are unavailable.
+    - Deleting a scene removes its vectors.
+    related_requirements:
+    - R-6.20
+    - R-14.10
+    notes_on_partial_implementation: Not started. Conventional search is later MVP work.
+  - id: FI-040
+    name: AI evaluation harness
+    category: AI
+    status: DEFERRED
+    phase: post-MVP wave 3
+    priority: medium
+    description: Repeatable local evaluations for extraction, structured output, dates, context fidelity,
+      and spoiler adherence.
+    purpose: Help authors pick a model that works for their tasks.
+    value: Honest, task-specific guidance instead of leaderboards.
+    expected_functionality:
+    - Synthetic fixture projects and per-model results.
+    - Exportable report with a clear scope statement.
+    related_modules:
+    - ai
+    dependencies:
+    - local AI manager
+    technical_considerations: Fixtures must not leak author content.
+    security_privacy: Evaluations run locally and results stay local.
+    platform_considerations: Desktop.
+    acceptance_criteria:
+    - A model can be evaluated on entity extraction with a scored report.
+    - Results are labelled task-specific, not universal.
+    related_requirements:
+    - R-14.16
+    notes_on_partial_implementation: Not started.
+  - id: FI-041
+    name: High contrast and color-blind themes
+    category: Accessibility
+    status: DEFERRED
+    phase: post-MVP wave 1
+    priority: medium
+    description: Additional themes and palette controls with verified contrast.
+    purpose: Make the interface usable for low-vision and color-blind authors.
+    value: Accessibility promise.
+    expected_functionality:
+    - High contrast light and dark themes.
+    - Color-blind-safe indicators.
+    - Custom accent and a contrast checker.
+    related_modules:
+    - themes
+    - accessibility
+    dependencies:
+    - theme system
+    technical_considerations: Automated contrast tests on tokens. Visual regression captures.
+    security_privacy: No information conveyed by color alone.
+    platform_considerations: All platforms.
+    acceptance_criteria:
+    - Every text pair meets 4.5:1 or is marked large text.
+    - Status indicators remain distinguishable without hue.
+    related_requirements:
+    - R-20.2
+    notes_on_partial_implementation: Base themes exist; extra palettes do not.
+  - id: FI-042
+    name: Screen-reader certification
+    category: Accessibility
+    status: DEFERRED
+    phase: post-MVP wave 3
+    priority: medium
+    description: Audit and fixes for NVDA, JAWS, VoiceOver, and TalkBack.
+    purpose: Guarantee a usable writing path without sight.
+    value: Real inclusion, not a checkbox.
+    expected_functionality:
+    - Keyboard-only writing.
+    - Announcements for save and errors.
+    - Binder navigation, dialog focus, and documented shortcuts.
+    related_modules:
+    - accessibility
+    - editor
+    dependencies:
+    - accessibility audit
+    technical_considerations: Requires manual testing with real assistive technology. Automated checks
+      are insufficient.
+    security_privacy: No new data collection.
+    platform_considerations: Windows, macOS, Android.
+    acceptance_criteria:
+    - A chapter can be created, written, saved, and reopened with a screen reader alone.
+    - Focus order is documented and tested.
+    related_requirements:
+    - R-20.1
+    notes_on_partial_implementation: Not started.
+  - id: FI-043
+    name: Shortcut profiles and visual editor
+    category: Accessibility
+    status: DEFERRED
+    phase: post-MVP wave 1
+    priority: medium
+    description: Word, Scrivener, and Obsidian-inspired profiles with conflict detection.
+    purpose: Reduce switching friction.
+    value: Faster onboarding for experienced writers.
+    expected_functionality:
+    - Profiles and per-command remapping.
+    - Conflict warnings, reset, and import or export.
+    related_modules:
+    - settings
+    - accessibility
+    dependencies:
+    - command registry
+    technical_considerations: Central command registry. Shortcuts stored per profile.
+    security_privacy: Shortcuts cannot bypass permission or spoiler checks.
+    platform_considerations: Desktop primary; Android with hardware keyboards.
+    acceptance_criteria:
+    - A profile can be applied and reset.
+    - Conflicting bindings are reported before save.
+    related_requirements:
+    - R-20.1
+    notes_on_partial_implementation: Not started.
+  - id: FI-044
+    name: Localization and right-to-left support
+    category: Platform
+    status: PROPOSED
+    phase: unassigned
+    priority: medium
+    description: Translated interface and RTL layout.
+    purpose: Serve non-English authors.
+    value: Accessibility and reach.
+    expected_functionality:
+    - Message catalogs and plural rules.
+    - RTL mirroring and locale-aware dates and numbers.
+    - Font fallbacks.
+    related_modules:
+    - all
+    dependencies:
+    - UI string extraction
+    technical_considerations: String extraction is cheap early and expensive later. Plan it before more
+      interface ships.
+    security_privacy: No locale data leaves the device.
+    platform_considerations: All platforms.
+    acceptance_criteria:
+    - Arabic or Hebrew layout mirrors correctly.
+    - Every user-facing string has a catalog entry.
+    related_requirements:
+    - R-9.2
+    notes_on_partial_implementation: Proposal. Interface is English only.
+  - id: FI-045
+    name: Dyslexia-friendly typography options
+    category: Accessibility
+    status: PROPOSED
+    phase: unassigned
+    priority: low
+    description: Additional reading and writing fonts, spacing, and measure presets.
+    purpose: Make long sessions comfortable for more authors.
+    value: Practical accessibility.
+    expected_functionality:
+    - OpenDyslexic-class font option.
+    - Letter and line spacing, ruler, and tinted background.
+    related_modules:
+    - editor
+    - reader
+    - settings
+    dependencies:
+    - typography settings
+    technical_considerations: Bundle only OFL-licensed fonts and verify licenses.
+    security_privacy: No external font loading.
+    platform_considerations: All platforms.
+    acceptance_criteria:
+    - A preset changes font, spacing, and background together.
+    - Bundled fonts ship with licenses.
+    related_requirements:
+    - R-20.2
+    notes_on_partial_implementation: Proposal.
+  - id: FI-046
+    name: Incremental index and cache management
+    category: Performance
+    status: DEFERRED
+    phase: post-MVP wave 1
+    priority: high
+    description: Configurable indexing, caching, and thumbnails for large projects.
+    purpose: Keep the editor responsive as projects grow.
+    value: Supports series with hundreds of chapters.
+    expected_functionality:
+    - Background index queue with change detection.
+    - Cache size limits and thumbnail store.
+    - Manual rebuild and progress UI.
+    related_modules:
+    - search
+    - performance
+    - storage
+    dependencies:
+    - manuscript index
+    technical_considerations: SQLite FTS and file mtimes. Bounded worker pool. Cancel work when typing.
+    security_privacy: The index contains project text, is local and per project, and clears on delete.
+    platform_considerations: Office laptops first; Android tuned separately.
+    acceptance_criteria:
+    - A 500-chapter project opens without indexing all text first.
+    - Cache limits are enforced and visible.
+    related_requirements:
+    - R-5.4
+    - R-6.18
+    notes_on_partial_implementation: Not started. Phase 1 scans all Markdown on open.
+  - id: FI-047
+    name: Large-project virtualization
+    category: Performance
+    status: DEFERRED
+    phase: post-MVP wave 2
+    priority: medium
+    description: Virtualized binder, search results, and graphs for very large projects.
+    purpose: Avoid interface stalls with thousands of items.
+    value: Reliability for series bibles.
+    expected_functionality:
+    - Windowed lists and paged queries.
+    - Background counts.
+    related_modules:
+    - ui
+    - performance
+    dependencies:
+    - FI-046
+    technical_considerations: Virtualize long lists with stable keys and avoid layout thrash.
+    security_privacy: No change to access control.
+    platform_considerations: Desktop and tablet.
+    acceptance_criteria:
+    - A 10,000-entry binder scrolls at interactive frame rates.
+    - Counts load without blocking first paint.
+    related_requirements:
+    - R-5.4
+    notes_on_partial_implementation: Proposal.
+  - id: FI-048
+    name: Android tablet stylus and pressure support
+    category: Maps
+    status: DEFERRED
+    phase: post-MVP wave 2
+    priority: medium
+    description: Pressure, tilt, and palm rejection for map and graph editing.
+    purpose: Make tablet drawing feel native.
+    value: Android tablet parity.
+    expected_functionality:
+    - Stylus events, pressure curves, palm rejection, eraser, and hover preview.
+    related_modules:
+    - maps
+    - graphs
+    - android
+    dependencies:
+    - Android shell
+    - map editor
+    technical_considerations: Tauri webview touch support must be validated. A native plugin may be required.
+    security_privacy: No access to other applications' stylus data.
+    platform_considerations: Android tablets with stylus.
+    acceptance_criteria:
+    - A pressure-sensitive brush changes width smoothly.
+    - Palm contact does not draw while a stylus is active.
+    related_requirements:
+    - R-13.10
+    notes_on_partial_implementation: Not started. Phase 1 has no Android build.
+  - id: FI-049
+    name: Quick capture for Android
+    category: Platform
+    status: PROPOSED
+    phase: unassigned
+    priority: low
+    description: Share sheet and quick note capture into a project.
+    purpose: Capture ideas away from the desk.
+    value: Mobile-first moments.
+    expected_functionality:
+    - Share target and offline queue.
+    - Project picker and sync on reconnect.
+    related_modules:
+    - android
+    - sync
+    dependencies:
+    - Android shell
+    - sync
+    technical_considerations: Queue stored locally. Conflict rules apply on arrival.
+    security_privacy: Notes stay local until sync.
+    platform_considerations: Android phones.
+    acceptance_criteria:
+    - A shared note appears in the chosen project after sync.
+    - Offline capture survives app restart.
+    related_requirements:
+    - R-4.6
+    notes_on_partial_implementation: Proposal.
+  - id: FI-050
+    name: Manuscript branching and alternates
+    category: Writing
+    status: DEFERRED
+    phase: post-MVP wave 2
+    priority: medium
+    description: Named alternate versions of chapters or whole books.
+    purpose: Explore revisions without duplicating projects.
+    value: Creative flexibility.
+    expected_functionality:
+    - Branch from a document or chapter.
+    - Compare and merge selected changes.
+    - Promote a branch to main.
+    related_modules:
+    - editor
+    - versions
+    dependencies:
+    - version store
+    - stable IDs
+    technical_considerations: Branch identity and provenance in metadata. Manual merge first.
+    security_privacy: Branches inherit spoiler conditions. Reader views use main unless chosen.
+    platform_considerations: All platforms.
+    acceptance_criteria:
+    - A branch can be created, edited, compared, and promoted.
+    - Main manuscript is unchanged until promotion.
+    related_requirements:
+    - R-7.9
+    notes_on_partial_implementation: Architecture noted; not implemented.
+  - id: FI-051
+    name: Project statistics and goal history
+    category: Writing
+    status: DEFERRED
+    phase: post-MVP wave 2
+    priority: low
+    description: Long-term writing history, streaks, and per-project goals.
+    purpose: Motivation and planning over months.
+    value: Beyond the MVP counters.
+    expected_functionality:
+    - Daily history and streaks.
+    - Goals per book and CSV export.
+    related_modules:
+    - editor
+    - statistics
+    dependencies:
+    - manuscript index
+    technical_considerations: Append daily aggregates locally. Avoid per-keystroke writes.
+    security_privacy: History stays local. No comparison with other users.
+    platform_considerations: Desktop and Android.
+    acceptance_criteria:
+    - History survives restarts and shows words per day.
+    - Goals can be disabled entirely.
+    related_requirements:
+    - R-7.5
+    notes_on_partial_implementation: Basic counts only in Phase 1.
+  - id: FI-052
+    name: Revision mode and snapshot comparison
+    category: Writing
+    status: DEFERRED
+    phase: post-MVP wave 2
+    priority: medium
+    description: Compare drafts and mark revisions.
+    purpose: Structural editing without a second tool.
+    value: Better revision workflow.
+    expected_functionality:
+    - Side-by-side diff and inline marks.
+    - Accept or reject a change.
+    - Snapshot labels.
+    related_modules:
+    - editor
+    - versions
+    dependencies:
+    - version store
+    technical_considerations: Word-level diff performance. Manual merge.
+    security_privacy: Diff views respect spoiler settings.
+    platform_considerations: Desktop.
+    acceptance_criteria:
+    - Two snapshots can be compared without restoring either.
+    - Accepting changes creates a new snapshot.
+    related_requirements:
+    - R-7.8
+    notes_on_partial_implementation: Version list and restore exist; comparison does not.
+  - id: FI-053
+    name: Fuzzing and property tests for storage
+    category: Quality
+    status: PROPOSED
+    phase: unassigned
+    priority: medium
+    description: Fuzz front matter, manifests, archives, and sync payloads.
+    purpose: Catch crashes and path escapes before release.
+    value: Security and robustness.
+    expected_functionality:
+    - cargo-fuzz targets for each parser.
+    - Property tests for round-trips.
+    - A corpus of malicious archives.
+    related_modules:
+    - core
+    - security
+    dependencies:
+    - CI
+    technical_considerations: Nightly runs with bounded time. Small corpus.
+    security_privacy: Findings filed privately until fixed.
+    platform_considerations: Linux CI.
+    acceptance_criteria:
+    - Every parser has a fuzz target.
+    - A known corpus of malicious archives is rejected.
+    related_requirements:
+    - R-25.10
+    - R-22.4
+    notes_on_partial_implementation: Proposal.
+  - id: FI-054
+    name: Android CI and device test matrix
+    category: Quality
+    status: DEFERRED
+    phase: post-MVP wave 2
+    priority: high
+    description: Robolectric plus emulator and device tests for Android.
+    purpose: Verify the mobile promise before shipping it.
+    value: Prevents an unverified platform.
+    expected_functionality:
+    - JVM tests, emulator smoke, LAN sync test, and stylus checks where available.
+    related_modules:
+    - android
+    - testing
+    dependencies:
+    - Android shell
+    technical_considerations: Robolectric for interface logic, emulator for hardware, and a small device
+      matrix.
+    security_privacy: Synthetic fixtures only.
+    platform_considerations: Android phones and tablets.
+    acceptance_criteria:
+    - CI builds and tests Android on every change.
+    - A documented matrix lists verified devices.
+    related_requirements:
+    - R-25.2
+    - R-25.3
+    notes_on_partial_implementation: Not started. No SDK in the current environment.
+  - id: FI-055
+    name: Release signing and updater channels
+    category: Distribution
+    status: DEFERRED
+    phase: post-MVP wave 3
+    priority: medium
+    description: Signed builds and stable, beta, and development channels.
+    purpose: Deliver updates without weakening trust.
+    value: Secure distribution through GitHub Releases.
+    expected_functionality:
+    - Signing keys and channel manifests.
+    - Signature verification and user-confirmed install.
+    - Rollback.
+    related_modules:
+    - release
+    dependencies:
+    - updater
+    technical_considerations: Tauri updater plugin with offline keys and reproducible builds.
+    security_privacy: No automatic install without consent. Verify signatures before applying.
+    platform_considerations: Desktop; Android APK signing.
+    acceptance_criteria:
+    - An unsigned or tampered update is rejected.
+    - A channel can be switched without data migration.
+    related_requirements:
+    - R-27.4
+    notes_on_partial_implementation: Updater not implemented.
+  - id: FI-056
+    name: Performance budgets without telemetry
+    category: Performance
+    status: PROPOSED
+    phase: unassigned
+    priority: low
+    description: Local profiling tools and documented budgets.
+    purpose: Find regressions without collecting user data.
+    value: Performance work without telemetry.
+    expected_functionality:
+    - Bench harness with synthetic projects.
+    - Performance budgets in CI.
+    - A manual profiler guide.
+    related_modules:
+    - performance
+    - ci
+    dependencies:
+    - CI
+    technical_considerations: Benchmarks use fixed synthetic data and compare against thresholds.
+    security_privacy: No user data and no network.
+    platform_considerations: Linux CI primarily.
+    acceptance_criteria:
+    - Benchmarks fail CI when a budget regresses.
+    - Synthetic projects cover 1,000 chapters.
+    related_requirements:
+    - R-25.6
+    notes_on_partial_implementation: Proposal.
+  - id: FI-057
+    name: Collaboration conflict retention
+    category: Collaboration
+    status: DEFERRED
+    phase: post-MVP wave 3
+    priority: medium
+    description: Keep unresolved collaboration differences indefinitely for manual review.
+    purpose: Never lose a contributor's text.
+    value: Trust in shared projects.
+    expected_functionality:
+    - A conflict store that expires only on explicit action.
+    - Export both versions.
+    related_modules:
+    - sync
+    - collaboration
+    dependencies:
+    - FI-006
+    - conflict model
+    technical_considerations: Content-addressed blobs with disk quota warnings.
+    security_privacy: Retained text is access-controlled by project roles.
+    platform_considerations: All platforms with sync.
+    acceptance_criteria:
+    - Both sides remain available after a session ends.
+    - Only explicit action deletes a retained conflict.
+    related_requirements:
+    - R-19.1
+    notes_on_partial_implementation: Deferred with collaboration.
+  - id: FI-058
+    name: Reader Mode personal annotations
+    category: Reader
+    status: DEFERRED
+    phase: post-MVP wave 2
+    priority: low
+    description: Highlights and notes stored in a reader profile.
+    purpose: Let readers keep reactions without touching the manuscript.
+    value: Useful for beta readers and the author's own reading passes.
+    expected_functionality:
+    - Highlights against stable scene IDs.
+    - Private notes with export.
+    - Spoiler-safe storage.
+    related_modules:
+    - reader
+    dependencies:
+    - reader profiles
+    technical_considerations: Anchors survive edits through re-anchoring. Notes never enter the manuscript.
+    security_privacy: Notes are private to the profile and exports are explicit.
+    platform_considerations: Desktop and Android.
+    acceptance_criteria:
+    - A reader note survives a chapter reorder by ID.
+    - An author-only annotation never appears in a reader export.
+    related_requirements:
+    - R-11.1
+    notes_on_partial_implementation: Proposal.

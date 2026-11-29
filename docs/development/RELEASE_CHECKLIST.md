@@ -1,0 +1,87 @@
+# Release checklist
+
+Status: procedure. No release exists yet. Use this list for every release
+candidate and every stable release. Requirements: R-25.10, R-26.7, R-27.2,
+R-27.4, R-28.1.
+
+## Version and scope
+
+- [ ] Version in `package.json`, `src-tauri/tauri.conf.json`, and
+  `src-tauri/Cargo.toml` agree with the tag.
+- [ ] `Cargo.lock` and `pnpm-lock.yaml` are committed and unchanged since review.
+- [ ] Changelog lists user-visible changes, fixes, and known issues.
+- [ ] No deferred feature is described as shipped. Registry statuses match the
+  actual state.
+- [ ] Apache-2.0 `LICENSE` and `NOTICE` are present; new assets and dependencies
+  have license entries.
+
+## Automated gates
+
+- [ ] `cargo fmt --all -- --check`
+- [ ] `cargo clippy --workspace --all-targets -- -D warnings`
+- [ ] `cargo test --workspace`
+- [ ] `pnpm typecheck`
+- [ ] `pnpm build`
+- [ ] `pnpm test:e2e`
+- [ ] Shell builds on Windows, Linux, and macOS in CI.
+- [ ] Android build and device tests pass, when Android is in scope. If not, the
+  release notes say so plainly.
+- [ ] Dependency audit runs and every high or critical advisory is resolved or
+  documented with a decision.
+
+## Data safety
+
+- [ ] Open a project created by the previous release; schema migration runs and
+  writes a pre-migration backup.
+- [ ] Open a project created by the new release with the previous release; the
+  older build refuses it instead of rewriting it.
+- [ ] Interrupted write test leaves the previous file readable.
+- [ ] Corrupt a copy of a project database and confirm the integrity report names
+  the problem without deleting data.
+- [ ] Restore a chapter and a whole project from backup in a test project.
+- [ ] Recovery journal: kill the app with unsaved text, reopen, restore, and
+  confirm no duplicate recovery entry remains.
+
+## Spoiler and AI gates
+
+- [ ] Spoiler-leak suite passes, when Phase 3 exists.
+- [ ] AI-off suite passes: every capability refused, no runtime initialisation,
+  no model load, no index, no request, plugin AI included.
+- [ ] Settings show the real consent state after restart.
+- [ ] No telemetry, analytics, crash upload, or background network call exists in
+  the dependency tree or application code.
+
+## Accessibility and platform
+
+- [ ] Keyboard-only pass through onboarding, project creation, editing, save,
+  recovery, version restore, and settings.
+- [ ] Contrast and focus checks on changed screens, light and dark.
+- [ ] Screen-reader smoke test on the target desktop platforms, when claimed.
+- [ ] Test at 100 percent and 150 percent interface scaling.
+- [ ] Windows, Linux, and macOS installers launch and open a project.
+- [ ] Android phones and tablets pass the documented matrix, when claimed.
+
+## Artifacts
+
+- [ ] Installers and archives are built from the tagged commit.
+- [ ] Checksums are published next to artifacts.
+- [ ] Signatures exist for update packages, when signing is implemented.
+- [ ] Artifacts contain no secrets, test projects, local paths, or build caches.
+- [ ] Download and install each artifact once from the release page.
+
+## Publication
+
+- [ ] Release notes state the channel (stable, beta, development).
+- [ ] Upgrade and rollback instructions are included.
+- [ ] Known limitations match `docs/development/PROGRESS.md`.
+- [ ] GitHub Release is published only after the owner or release manager signs
+  off.
+- [ ] Post-release: verify update check from the previous stable version.
+
+## Rollback plan
+
+- [ ] Previous artifacts remain available.
+- [ ] A failed release is marked in the release notes, not deleted silently.
+- [ ] Database migrations in the failed release are reversible or a restore path
+  is documented.
+- [ ] User-facing instructions for rolling back a project backup are published.

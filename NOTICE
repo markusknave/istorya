@@ -1,0 +1,22 @@
+Istorya
+Copyright 2026 the Istorya contributors
+
+This product includes software developed by third parties. Their licenses and
+attribution requirements apply alongside the Apache License 2.0.
+
+Runtime and build dependencies, with license notes:
+
+- Tauri 2 (Apache-2.0 or MIT)
+- React and React DOM (MIT)
+- Vite (MIT)
+- TypeScript (Apache-2.0)
+- Inter font files, packaged through @fontsource/inter (SIL Open Font License 1.1)
+- rusqlite and bundled SQLite (MIT; SQLite is public domain)
+- serde, serde_json, serde_yaml_ng, uuid, chrono, sha2, hex, dirs, tempfile
+  (MIT or Apache-2.0 as published by each crate)
+
+Bundled map, icon, and texture assets will be listed here with their licenses
+and attribution before any release includes them. No asset is assumed to be
+redistributable because it was found online.
+
+The full dependency list is recorded in `Cargo.lock` and `pnpm-lock.yaml`.
