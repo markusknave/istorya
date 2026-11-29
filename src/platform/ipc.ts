@@ -9,6 +9,7 @@ import type {
   ProjectSummary,
   RecoveryView,
   SettingsPatch,
+  SearchResults,
   VersionInfo,
 } from './types';
 
@@ -24,6 +25,7 @@ export interface IstoryaApi {
   checkIntegrity(): Promise<IntegrityReport>;
 
   readDocument(documentId: string): Promise<DocumentPayload>;
+  searchProject(query: string, limit?: number): Promise<SearchResults>;
   saveDocument(documentId: string, content: string): Promise<DocumentPayload>;
   checkpointDocument(documentId: string, content: string): Promise<void>;
 
@@ -66,6 +68,8 @@ export const tauriApi: IstoryaApi = {
 
   readDocument: (documentId: string) =>
     invoke<DocumentPayload>('read_document', { documentId }),
+  searchProject: (query: string, limit = 50) =>
+    invoke<SearchResults>('search_project', { query, limit }),
   saveDocument: (documentId: string, content: string) =>
     invoke<DocumentPayload>('save_document', { documentId, content }),
   checkpointDocument: (documentId: string, content: string) =>

@@ -1,8 +1,10 @@
 # Architecture
 
-Status: Phase 1 foundation. Sections marked planned describe approved design that
-is not implemented yet. The SRS holds the requirements; this document holds the
-technical shape.
+Status: Phase 2 in progress. Phase 1 core, interface, and command layer exist and
+are tested on this workstation; the desktop shell is not linked here and Android
+has no project yet. Sections marked planned describe approved design that is not
+implemented. The SRS holds the requirements; this document holds the technical
+shape.
 
 ## Constraints from the development environment
 
@@ -24,7 +26,7 @@ These limits are recorded in `docs/development/PROGRESS.md` and the build guide.
 ## Repository layout
 
 ```
-crates/istorya-core/   Rust library: models, storage, SQLite, settings, AI gate
+crates/istorya-core/   Rust library: models, storage, SQLite, index, settings, AI gate
 src-tauri/             Tauri 2 shell: command handlers, window config, capabilities
 src/                   React + TypeScript frontend
 src/platform/          Typed IPC client and the browser dev adapter
@@ -37,12 +39,13 @@ docs/                  Requirements, architecture, roadmap, specs, progress
 ```
 React UI
   |  typed IPC (src/platform/ipc.ts)
-Tauri command layer (src-tauri/src/commands.rs)
+Tauri command layer (src-tauri/src/lib.rs)
   |  plain Rust calls, no business logic
 istorya-core
-  |-- project      manifest, create/open/list, path containment
+  |-- project      manifest, create/open/list, path containment, reindex
   |-- manuscript   book/chapter/scene tree, atomic writes, front matter
   |-- db           SQLite connection, migrations, integrity, backups
+  |-- index        document index, FTS5 search, snippets
   |-- settings     app settings, AI consent record
   |-- ai           consent gate, capability checks
   |-- recovery     crash journal
@@ -77,12 +80,12 @@ Rules:
   research/                    Markdown research notes (Phase 2)
   notes/                       Markdown notes (Phase 2)
   assets/                      images, maps, attachments
-  istorya.db                   structured data, one per project
+  istorya.db                   structured data and the derived search index
   .istorya/
     recovery/                  crash journal (per document JSON)
     versions/<doc-id>/         manuscript snapshots
     backups/                   pre-migration and manual DB backups
-    logs/                      local diagnostics
+    logs/                      local diagnostics (reserved)
 ```
 
 Full field definitions are in `docs/architecture/DATA_FORMAT.md`.
@@ -96,9 +99,33 @@ Every manuscript write:
 3. Rename over the target (atomic on POSIX and NTFS within a volume).
 4. Record a version snapshot when the content changed and the throttle allows.
 5. Delete the recovery checkpoint for that document.
+6. Update the document row in the search index. If the row is missing, reconcile
+   the whole index.
 
 SQLite runs in WAL mode with `foreign_keys=ON` and a busy timeout. Schema
 migrations run inside a transaction and take a `VACUUM INTO` backup first.
+Schema version 2 adds the manuscript index and FTS5 table.
+
+## Search index
+
+The index is derived from Markdown and lives in the project database.
+`manuscript_docs` stores document metadata and the body once; `manuscript_fts`
+is an FTS5 external-content table kept in sync by triggers. A fingerprint over
+the body and metadata decides whether a document needs a write.
+
+`Project::open` reconciles the index: it scans the manuscript once, updates rows
+whose fingerprint changed, and deletes rows whose files are gone. Saves update a
+single row. Creating a book, chapter, or scene runs a full reconciliation.
+
+`Project::search` builds a safe prefix query from up to eight alphanumeric
+tokens, joins the FTS table to the document table, orders by BM25, and returns
+snippets plus the pre-limit total. Search covers manuscript documents now.
+Wiki, relationship, research, map, and attachment results arrive later in Phase
+2 and must pass spoiler filtering before the interface sees them.
+
+The index is local and per project. It duplicates manuscript text inside that
+project's database, so deleting a project folder removes the index with it.
+Phase 2 does not watch external file edits; reopening the project reconciles.
 
 ## AI consent boundary
 
@@ -106,8 +133,9 @@ migrations run inside a transaction and take a `VACUUM INTO` backup first.
 `Unset` and `Disabled` deny every capability with `AiDisabled`. Consent defaults
 to `Unset`; the onboarding wizard is the only first-run path that can enable it.
 The Tauri layer must call `AiGate::ensure` before constructing any runtime,
-loading a model, or issuing a local or remote request. Phase 1 has no runtime at
-all; the gate and its tests exist so Phase 3 has one enforced entry point.
+loading a model, or issuing a local or remote request. There is still no runtime
+in the tree; the gate and its tests exist so Phase 3 has one enforced entry
+point.
 
 ## Spoiler boundary (planned, Phase 3)
 
@@ -115,8 +143,9 @@ A `SpoilerEngine` will compute a visibility decision for a subject (field,
 relationship, reference, graph node, map marker) against a reader profile's
 progression. Repository functions will accept a `Viewer` and return only
 permitted rows; the UI will never receive restricted rows and hide them later.
-Phase 1 only creates the schema reservations (`canon_branches`,
-`reader_profiles`, `progression`) and records the design in the spec.
+Phase 1 created the schema reservations (`canon_branches`,
+`reader_profiles`, `progression`) and the design is recorded in the spec. No
+spoiler filtering is active yet.
 
 ## Sync (planned, Phase 5)
 
@@ -131,12 +160,14 @@ Phase 1.
 - React 19 + TypeScript, Vite build.
 - No CSS framework; Renewly-based tokens in `src/styles/tokens.css`.
 - Routing is a small state machine over: onboarding, library, workspace, settings.
-- The editor in Phase 1 is a Markdown text surface with word count and autosave.
-  The rich-text editor is Phase 2 work.
+- The editor is a Markdown text surface with word count, autosave, and search.
+  Rich text remains later Phase 2 work.
+- The binder can switch into search mode. Results come from the project index and
+  selecting one opens that document.
 - The browser adapter in `src/platform/browserAdapter.ts` persists projects in
-  IndexedDB. It exists so the interface can run and be tested without the Tauri
-  shell. It is not shipped as a second product and does not claim disk access;
-  the Tauri build always uses the Rust core.
+  localStorage. It exists so the interface can run and be tested without the
+  Tauri shell. It is not shipped as a second product and does not claim disk
+  access; the Tauri build always uses the Rust core.
 
 ## Error model
 

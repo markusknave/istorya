@@ -1,12 +1,16 @@
 use crate::db::{ProjectDb, SCHEMA_VERSION};
 use crate::error::{IstoryaError, Result, codes};
+use crate::index::{self, IndexReport, SearchResults};
 use crate::integrity::{self, IntegrityReport};
-use crate::manuscript::{BookNode, Document, Manuscript, ScanIssue, ScanResult, count_words};
+use crate::manuscript::{
+    BookNode, DocType, Document, Manuscript, ScanIssue, ScanResult, count_words,
+};
 use crate::paths::{atomic_write, validate_relative};
 use crate::recovery::{RecoveryStore, hash_content};
 use crate::versions::{VersionInfo, VersionStore};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use uuid::Uuid;
 
@@ -184,14 +188,16 @@ impl Project {
         validate_relative(Path::new(&manifest.paths.database))?;
         let db = ProjectDb::open(&database_path, &root.join(".istorya").join("backups"))?;
 
-        Ok(Self {
+        let project = Self {
             manuscript: Manuscript::new(&root),
             recovery: RecoveryStore::new(&root),
             versions: VersionStore::new(&root),
             root,
             manifest,
             db,
-        })
+        };
+        project.reindex()?;
+        Ok(project)
     }
 
     pub fn root(&self) -> &Path {
@@ -226,7 +232,9 @@ impl Project {
     }
 
     pub fn create_book(&self, title: &str, order: Option<i64>) -> Result<Document> {
-        self.manuscript.create_book(title, order)
+        let document = self.manuscript.create_book(title, order)?;
+        self.reindex()?;
+        Ok(document)
     }
 
     pub fn create_chapter(
@@ -235,7 +243,9 @@ impl Project {
         title: &str,
         order: Option<i64>,
     ) -> Result<Document> {
-        self.manuscript.create_chapter(book_id, title, order)
+        let document = self.manuscript.create_chapter(book_id, title, order)?;
+        self.reindex()?;
+        Ok(document)
     }
 
     pub fn create_scene(
@@ -244,7 +254,9 @@ impl Project {
         title: &str,
         order: Option<i64>,
     ) -> Result<Document> {
-        self.manuscript.create_scene(chapter_id, title, order)
+        let document = self.manuscript.create_scene(chapter_id, title, order)?;
+        self.reindex()?;
+        Ok(document)
     }
 
     pub fn read_document(&self, document_id: &str) -> Result<Document> {
@@ -266,7 +278,82 @@ impl Project {
                 .snapshot(self.db.connection(), &after, manual)?;
         }
         self.recovery.discard(document_id)?;
+        self.index_saved(&after)?;
         Ok(after)
+    }
+
+    /// Reconcile the search index with the manuscript. Unchanged documents keep
+    /// their existing rows; removed files drop out of the index.
+    pub fn reindex(&self) -> Result<IndexReport> {
+        let scan = self.manuscript.scan();
+        let mut report = IndexReport::default();
+        let mut present: HashSet<String> = HashSet::new();
+
+        for book in &scan.books {
+            present.insert(book.id.clone());
+            let document = self.manuscript.read_relative(&book.path, DocType::Book)?;
+            track(
+                index::upsert(self.db.connection(), &document, Some(&book.id), None)?,
+                &mut report,
+            );
+            for chapter in &book.chapters {
+                present.insert(chapter.id.clone());
+                let document = self
+                    .manuscript
+                    .read_relative(&chapter.path, DocType::Chapter)?;
+                track(
+                    index::upsert(
+                        self.db.connection(),
+                        &document,
+                        Some(&book.id),
+                        Some(&chapter.id),
+                    )?,
+                    &mut report,
+                );
+                for scene in &chapter.scenes {
+                    present.insert(scene.id.clone());
+                    let document = self.manuscript.read_relative(&scene.path, DocType::Scene)?;
+                    track(
+                        index::upsert(
+                            self.db.connection(),
+                            &document,
+                            Some(&book.id),
+                            Some(&chapter.id),
+                        )?,
+                        &mut report,
+                    );
+                }
+            }
+        }
+
+        for stale in index::indexed_ids(self.db.connection())? {
+            if !present.contains(&stale) && index::remove(self.db.connection(), &stale)? {
+                report.removed += 1;
+            }
+        }
+        Ok(report)
+    }
+
+    pub fn search(&self, query: &str, limit: usize) -> Result<SearchResults> {
+        index::search(self.db.connection(), query, limit)
+    }
+
+    fn index_saved(&self, document: &Document) -> Result<()> {
+        match index::context(self.db.connection(), &document.id)? {
+            Some(context) => {
+                index::upsert(
+                    self.db.connection(),
+                    document,
+                    context.book_id.as_deref(),
+                    context.chapter_id.as_deref(),
+                )?;
+                Ok(())
+            }
+            None => {
+                self.reindex()?;
+                Ok(())
+            }
+        }
     }
 
     pub fn checkpoint(&self, document_id: &str, content: &str) -> Result<()> {
@@ -354,6 +441,14 @@ fn validate_project_title(title: &str) -> Result<String> {
         ));
     }
     Ok(title.to_string())
+}
+
+fn track(changed: bool, report: &mut IndexReport) {
+    if changed {
+        report.indexed += 1;
+    } else {
+        report.unchanged += 1;
+    }
 }
 
 fn read_manifest(root: &Path) -> Result<Manifest> {

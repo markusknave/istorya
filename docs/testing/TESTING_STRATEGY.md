@@ -88,6 +88,23 @@ and the browser-based suite instead.
 - Test output that includes manuscript text stays local, matching the
   no-telemetry constraint (R-22.4).
 
+## Document index and search tests
+
+R-6.18, R-6.19, R-25.1.
+
+- **IMPLEMENTED (PHASE 2):** schema version 1 to 2 migration with a backup,
+  index creation, title and body matching, case folding, prefix matching,
+  punctuation-only queries, multi-token AND, result limits with a pre-limit
+  total, incremental reconciliation, deletion of rows for removed files, and
+  project open reindexing. The Playwright suite covers binder search selecting a
+  document.
+- **PLANNED (PHASE 2):** wiki, relationship, research note, map, and attachment
+  indexing; quoted phrases; fielded operators; highlighting with safe markup.
+- **PLANNED (PHASE 3):** spoiler filtering before results, counts, and
+  suggestions reach a reader-facing surface.
+- **PLANNED (PHASE 6):** search latency and index rebuild time at library scale,
+  measured on the target hardware.
+
 ## Spoiler-leak suite (PLANNED PHASE 3, gate at release)
 
 R-10.11, R-25.4. The suite seeds a hidden subject and walks every channel in
@@ -110,10 +127,10 @@ specified in `docs/architecture/AI_ARCHITECTURE.md`.
 
 ## Backup, recovery, corruption, and sync tests
 
-- **IMPLEMENTED (PHASE 1):** recovery journal round trip (checkpoint, hash
-  comparison, restore offer, deletion on save), version snapshot and restore,
-  migration with pre-migration `VACUUM INTO` backup, refusal to open a newer
-  schema.
+- **IMPLEMENTED (PHASE 1 + PHASE 2):** recovery journal round trip (checkpoint,
+  hash comparison, restore offer, deletion on save), version snapshot and
+  restore, migration with pre-migration `VACUUM INTO` backup, schema version 2
+  migration, and refusal to open a newer schema.
 - **PLANNED (PHASE 5, R-25.8):** interrupted writes, database corruption
   detected by `integrity_check` with confirmation before destructive repair
   (R-6.13), conflict preservation, restore of individual files and projects,

@@ -4,6 +4,7 @@
 pub mod ai;
 pub mod db;
 pub mod error;
+pub mod index;
 pub mod integrity;
 pub mod manuscript;
 pub mod paths;

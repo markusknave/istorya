@@ -141,6 +141,24 @@ export interface VersionInfo {
   wordCount: number;
 }
 
+export interface SearchHit {
+  docId: string;
+  docType: DocType;
+  title: string;
+  path: string;
+  snippet: string;
+  wordCount: number;
+  updatedAt: string;
+  bookId: string | null;
+  chapterId: string | null;
+}
+
+export interface SearchResults {
+  query: string;
+  total: number;
+  hits: SearchHit[];
+}
+
 export interface CreateProjectInput {
   root: string;
   title: string;

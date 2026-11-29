@@ -87,6 +87,32 @@ test('an existing project folder can be reopened from the library', async ({ pag
   await expect(page.locator('.appbar-project strong')).toHaveText('The Salt Road');
 });
 
+test('searches the manuscript and opens a result', async ({ page }) => {
+  await onboard(page);
+
+  const editor = page.getByLabel('Manuscript text');
+  await editor.fill('The salt road ran north.');
+  await page.keyboard.press('Control+s');
+
+  await page.getByRole('button', { name: 'Add chapter to Book One' }).click();
+  await page.getByLabel('Chapter title').fill('Maps and borders');
+  await page.getByRole('button', { name: 'Add chapter', exact: true }).click();
+  await page.getByLabel('Manuscript text').fill('A second chapter about maps.');
+  await page.keyboard.press('Control+s');
+
+  await page.getByRole('button', { name: 'Search manuscript' }).click();
+  await page.getByLabel('Search manuscript text').fill('maps');
+
+  const hit = page.locator('.search-hit', { hasText: 'Maps and borders' });
+  await expect(hit).toBeVisible();
+  await hit.click();
+
+  await expect(page.getByRole('heading', { name: 'Maps and borders' })).toBeVisible();
+  await expect(page.getByLabel('Manuscript text')).toHaveValue(
+    'A second chapter about maps.',
+  );
+});
+
 test('AI consent defaults to off and can be enabled in settings', async ({ page }) => {
   await onboard(page);
 

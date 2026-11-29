@@ -342,6 +342,13 @@ impl Manuscript {
         })
     }
 
+    /// Read a document from a project-relative path without rescanning the
+    /// manuscript. Used by the indexer after a tree scan.
+    pub fn read_relative(&self, rel: &str, doc_type: DocType) -> Result<Document> {
+        let path = resolve(&self.root, Path::new(rel))?;
+        parse_document(&path, rel, doc_type).map_err(IstoryaError::invalid_project)
+    }
+
     /// Locate a document by ID. Returns its absolute path, project-relative path,
     /// and type.
     pub fn find(&self, document_id: &str) -> Result<(PathBuf, String, DocType)> {

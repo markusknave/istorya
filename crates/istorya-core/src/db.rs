@@ -4,8 +4,9 @@ use rusqlite::{Connection, params};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
-pub const SCHEMA_VERSION: i64 = 1;
+pub const SCHEMA_VERSION: i64 = 2;
 const SCHEMA_V1: &str = include_str!("schema_v1.sql");
+const SCHEMA_V2: &str = include_str!("schema_v2.sql");
 pub const DEFAULT_BRANCH_ID: &str = "00000000-0000-4000-8000-000000000001";
 pub const DEFAULT_PROFILE_ID: &str = "00000000-0000-4000-8000-000000000002";
 
@@ -162,6 +163,9 @@ fn migrate(conn: &mut Connection, from: i64) -> Result<()> {
             "INSERT OR IGNORE INTO meta(key, value) VALUES ('app_version', ?1)",
             params![env!("CARGO_PKG_VERSION")],
         )?;
+    }
+    if from < 2 {
+        tx.execute_batch(SCHEMA_V2)?;
     }
     tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
     tx.commit()?;

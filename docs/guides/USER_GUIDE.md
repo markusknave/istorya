@@ -60,6 +60,19 @@ inspector shows document type, word and character counts, last save time, the
 stored path, and version history. Rich-text editing, statuses, layout controls,
 statistics, and focus modes are PLANNED (PHASE 2) (R-7.3 through R-7.7, R-6.10).
 
+## Search
+
+The search button in the Manuscript panel switches the binder into search mode.
+Type one or more words. Search matches chapter, scene, and book titles and
+bodies, ignores case, and treats each word as a prefix, so "sal" finds "salt".
+Results show the document type, title, and a text excerpt. Selecting a result
+opens that document and returns the binder to its normal tree.
+
+Search covers the manuscript only in this phase. Wiki entries, relationships,
+research notes, maps, and attachments are not indexed yet. It is a local,
+conventional search. It does not use AI and works when AI consent is off
+(R-6.19, R-6.20).
+
 ## Autosave and recovery
 
 - **Autosave** runs 5 seconds after you stop typing (R-21.1). Saves are atomic:
@@ -149,7 +162,8 @@ Phase 1 is the foundation. The following do not exist yet:
 |---|---|
 | Wiki, entity types, fields, relationships, linking | PLANNED (PHASE 2) |
 | Rich-text editor, chapter management tools, statistics | PLANNED (PHASE 2) |
-| Unified search, external-change reconciliation | PLANNED (PHASE 2) |
+| Unified search across wiki, research, maps, and attachments | PLANNED (PHASE 2) |
+| External-change reconciliation | PLANNED (PHASE 2) |
 | Reader mode, spoiler protection, canon branches in use | PLANNED (PHASE 3) |
 | AI features of any kind | PLANNED (PHASE 3) |
 | Relationship maps, graphs, fantasy map editor | PLANNED (PHASE 4) |

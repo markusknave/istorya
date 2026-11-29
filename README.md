@@ -13,7 +13,8 @@ mandatory service. Apache-2.0, distributed through GitHub Releases.
 
 The Phase 1 foundation is implemented and tested in the Rust core, the interface,
 and the command layer. Phase 1 as a whole is not complete: the desktop shell has
-not been linked here, and no Android project exists yet.
+not been linked here, and no Android project exists yet. Phase 2 has started with
+the document index and manuscript search.
 
 Working now, in the Rust core and the desktop command layer:
 
@@ -23,17 +24,21 @@ Working now, in the Rust core and the desktop command layer:
   matter, stable UUIDs, atomic writes.
 - Autosave after five seconds of inactivity, a crash recovery journal, and
   manual version snapshots with restore.
+- A schema v2 document index with SQLite FTS5 search across chapter and scene
+  titles and text, prefix matching, snippets, and a binder search mode.
 - App settings, including a central AI consent gate that defaults to off and
   refuses every capability until the author enables it.
 - Onboarding, project library, three-panel writing workspace, and settings screen.
 
 Not built yet: the wiki, automatic entity linking, spoiler engine, Reader Mode,
 local AI runtime, maps and graphs, import and export, synchronization, plugins,
-and rich-text editing. The roadmap and the Future Implementation Registry track
-each of them. The interface says "not yet" where a later phase applies rather
-than pretending a feature exists.
+rich-text editing, and search outside the manuscript. The roadmap and the Future
+Implementation Registry track each of them. The interface says "not yet" where a
+later phase applies rather than pretending a feature exists.
 
 ![First-run setup](assets/readme/onboarding.png)
+
+![Search across chapters and scenes](assets/readme/search.png)
 
 ## How it fits together
 
@@ -46,6 +51,7 @@ istorya-core
   project      manifest, paths, list, integrity
   manuscript   Markdown tree, atomic writes, front matter
   db           SQLite schema, migrations, backups
+  index        document index, FTS5 search, snippets
   settings     app settings, AI consent record
   ai           default-deny capability gate
   recovery     crash journal
@@ -99,11 +105,13 @@ pnpm dev
 
 ## Tests
 
-- Rust: 13 unit tests and 14 integration tests covering project lifecycle,
+- Rust: 15 unit tests and 21 integration tests covering project lifecycle,
   Markdown storage, versioning, recovery, settings, path rejection, format
-  version refusal, and the AI gate's default-deny behaviour.
+  version refusal, the AI gate's default-deny behaviour, FTS5 search, index
+  reconciliation, and migration from schema version 1.
 - Playwright: onboarding, save across reload, recovery restore, chapter and scene
-  creation, reopening an existing folder, and AI consent switching.
+  creation, reopening an existing folder, search and result navigation, and AI
+  consent switching.
 
 Run `cargo test --workspace`, `pnpm typecheck`, and `pnpm test:e2e`.
 

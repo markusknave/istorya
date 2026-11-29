@@ -22,7 +22,7 @@ fn creates_manifest_database_and_starter_tree() {
     assert_eq!(snapshot.books[0].chapters[0].title, "Chapter One");
     assert_eq!(snapshot.total_words, 0);
     assert!(snapshot.integrity.ok, "{:?}", snapshot.integrity.issues);
-    assert_eq!(snapshot.schema_version, 1);
+    assert_eq!(snapshot.schema_version, 2);
 }
 
 #[test]

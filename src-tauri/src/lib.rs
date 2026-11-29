@@ -1,13 +1,11 @@
 use istorya_core::ai::{AiGate, AiStatus};
 use istorya_core::error::{IstoryaError, Result};
-use istorya_core::project::{
-    list_projects as scan_projects, Project, ProjectSnapshot, ProjectSummary,
-};
-use istorya_core::settings::{AppSettings, SettingsPatch, SettingsStore};
-use istorya_core::versions::VersionInfo;
+use istorya_core::index::SearchResults;
 use istorya_core::integrity::IntegrityReport;
 use istorya_core::manuscript::Document;
-use istorya_core::project::RecoveryView;
+use istorya_core::project::{
+    list_projects as scan_projects, Project, ProjectSnapshot, ProjectSummary, RecoveryView,
+};
 use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 use tauri::State;
@@ -104,6 +102,17 @@ fn read_document(state: State<'_, AppState>, document_id: String) -> Result<Docu
 }
 
 #[tauri::command]
+fn search_project(
+    state: State<'_, AppState>,
+    query: String,
+    limit: Option<usize>,
+) -> Result<SearchResults> {
+    with_project(&state, |project| {
+        project.search(&query, limit.unwrap_or(50))
+    })
+}
+
+#[tauri::command]
 fn save_document(
     state: State<'_, AppState>,
     document_id: String,
@@ -171,22 +180,14 @@ fn create_book(state: State<'_, AppState>, title: String) -> Result<Document> {
 }
 
 #[tauri::command]
-fn create_chapter(
-    state: State<'_, AppState>,
-    book_id: String,
-    title: String,
-) -> Result<Document> {
+fn create_chapter(state: State<'_, AppState>, book_id: String, title: String) -> Result<Document> {
     with_project(&state, |project| {
         project.create_chapter(&book_id, &title, None)
     })
 }
 
 #[tauri::command]
-fn create_scene(
-    state: State<'_, AppState>,
-    chapter_id: String,
-    title: String,
-) -> Result<Document> {
+fn create_scene(state: State<'_, AppState>, chapter_id: String, title: String) -> Result<Document> {
     with_project(&state, |project| {
         project.create_scene(&chapter_id, &title, None)
     })
@@ -206,6 +207,7 @@ pub fn run() {
             close_project,
             check_integrity,
             read_document,
+            search_project,
             save_document,
             checkpoint_document,
             list_recovery,

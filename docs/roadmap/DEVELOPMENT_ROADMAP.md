@@ -1,12 +1,14 @@
 # Development roadmap
 
-Status: Phase 1 in progress. Last revised 2026-11-29 UTC.
+Status: Phase 1 foundation implemented and tested in the core and interface; Phase
+2 in progress. Last revised 2026-11-29 UTC.
 
 This document expands R-24.1 through R-24.6 into six phases with deliverables,
 module dependencies, parallel-safe work units, and exit criteria. Requirement
-IDs are cited from `docs/requirements/REQUIREMENTS_INDEX.md`. Only Phase 1 has
-started. Phases 2 through 6 are planned work and are not implemented; no
-statement here claims otherwise.
+IDs are cited from `docs/requirements/REQUIREMENTS_INDEX.md`. Phases 1 and 2 have
+started. Phase 1 is not complete because the shell is unverified and Android is
+absent. Phases 3 through 6 are planned work and are not implemented; no statement
+here claims otherwise.
 
 Related records: `docs/requirements/SOFTWARE_REQUIREMENTS_SPECIFICATION.md`,
 `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`,
@@ -28,7 +30,7 @@ progress record.
 | Phase | Title | Index ID | Status |
 |---|---|---|---|
 | 1 | Core foundation | R-24.1 | In progress |
-| 2 | Writing and knowledge | R-24.2 | Not started |
+| 2 | Writing and knowledge | R-24.2 | In progress |
 | 3 | Story intelligence | R-24.3 | Not started |
 | 4 | Visual worldbuilding | R-24.4 | Not started |
 | 5 | Portability | R-24.5 | Not started |
@@ -123,6 +125,11 @@ consumer of it.
 ---
 
 ## Phase 2: Writing and knowledge (R-24.2)
+
+Progress as of 2026-11-29: schema version 2, the incremental manuscript index,
+full-text search with snippets, and the binder search interface are implemented
+and tested. Wiki, linking, rich text, layout, statistics, and external-change
+reconciliation are not.
 
 Scope from the index: editor, chapters/scenes, wiki, fields/templates,
 relationships, linking, canon, versions, search.

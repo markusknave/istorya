@@ -11,6 +11,8 @@ import type {
   ProjectSummary,
   RecoveryView,
   SceneNode,
+  SearchHit,
+  SearchResults,
   SettingsPatch,
   VersionInfo,
 } from './types';
@@ -93,6 +95,32 @@ function hash(content: string): string {
     value = (value * 33) ^ content.charCodeAt(index);
   }
   return (value >>> 0).toString(16);
+}
+
+function searchTokens(query: string): string[] {
+  return query
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((token) => token !== '')
+    .slice(0, 8);
+}
+
+function makeSnippet(content: string, tokens: string[]): string {
+  const collapsed = content.replace(/\s+/g, ' ').trim();
+  if (collapsed === '') {
+    return '';
+  }
+  const lower = collapsed.toLowerCase();
+  let index = -1;
+  for (const token of tokens) {
+    const found = lower.indexOf(token);
+    if (found >= 0 && (index < 0 || found < index)) {
+      index = found;
+    }
+  }
+  const start = index > 60 ? index - 60 : 0;
+  const slice = collapsed.slice(start, start + 200);
+  return `${start > 0 ? '…' : ''}${slice}${start + 200 < collapsed.length ? '…' : ''}`;
 }
 
 function defaultSettings(): AppSettings {
@@ -487,6 +515,65 @@ export const browserApi: IstoryaApi = {
       fail('Document not found.');
     }
     return docPayload(found.doc);
+  },
+
+  async searchProject(query: string, limit = 50): Promise<SearchResults> {
+    const project = activeProject(getState());
+    const tokens = searchTokens(query);
+    if (tokens.length === 0) {
+      return { query: query.trim(), total: 0, hits: [] };
+    }
+
+    const candidates: Array<{
+      doc: BrowserDoc;
+      bookId: string | null;
+      chapterId: string | null;
+    }> = [];
+    for (const book of project.books) {
+      candidates.push({ doc: book, bookId: book.id, chapterId: null });
+      for (const chapter of book.chapters) {
+        candidates.push({ doc: chapter, bookId: book.id, chapterId: chapter.id });
+        for (const scene of chapter.scenes) {
+          candidates.push({ doc: scene, bookId: book.id, chapterId: chapter.id });
+        }
+      }
+    }
+
+    const scored = candidates
+      .map(({ doc, bookId, chapterId }) => {
+        const title = doc.title.toLowerCase();
+        const content = doc.content.toLowerCase();
+        if (!tokens.every((token) => title.includes(token) || content.includes(token))) {
+          return null;
+        }
+        const score = tokens.reduce(
+          (sum, token) => sum + (title.includes(token) ? 2 : 0),
+          0,
+        );
+        return {
+          hit: {
+            docId: doc.id,
+            docType: doc.docType,
+            title: doc.title,
+            path: doc.path,
+            snippet: makeSnippet(doc.content, tokens),
+            wordCount: words(doc.content),
+            updatedAt: doc.updatedAt,
+            bookId,
+            chapterId,
+          } satisfies SearchHit,
+          score,
+        };
+      })
+      .filter((item): item is { hit: SearchHit; score: number } => item !== null)
+      .sort((a, b) => b.score - a.score || b.hit.updatedAt.localeCompare(a.hit.updatedAt));
+
+    const capped = Math.min(100, Math.max(1, limit));
+    return {
+      query: query.trim(),
+      total: scored.length,
+      hits: scored.slice(0, capped).map((item) => item.hit),
+    };
   },
 
   async saveDocument(documentId: string, content: string) {

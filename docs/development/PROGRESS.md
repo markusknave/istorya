@@ -7,7 +7,7 @@ Last updated: 2026-11-29.
 | Phase | Status | Evidence |
 |---|---|---|
 | 1. Core foundation | In progress | Core builds and tests pass; shell authored, not linked here; Android absent |
-| 2. Writing and knowledge | Not started | Rich text, wiki, linking, search are absent |
+| 2. Writing and knowledge | In progress | Schema v2 search index, manuscript search, and binder search UI; rich text and wiki absent |
 | 3. Story intelligence and spoiler protection | Not started | Schema reservations and specifications only |
 | 4. Visual worldbuilding | Not started | None |
 | 5. Portability and customization | Not started | None |
@@ -18,13 +18,16 @@ foundation with desktop and Android structure. The core foundation works, the
 desktop shell cannot be verified on this workstation, and no Android project
 exists yet.
 
+Phase 2 started with the document index and manuscript search. That slice is
+implemented and tested. The rest of Phase 2 remains.
+
 ## Implemented in this milestone
 
 ### Project and storage
 
 - `Project::create`, `Project::open`, and `Project::list_projects` with
   `istorya.yaml`, format version checks, and refusal of newer formats.
-- Per-project SQLite database with schema version 1, WAL, foreign keys, migration
+- Per-project SQLite database with schema version 2, WAL, foreign keys, migration
   transaction, pre-migration `VACUUM INTO` backup, and integrity check.
 - Markdown manuscript tree: book, chapter, optional scene, YAML front matter,
   stable UUIDs, display order, title validation.
@@ -43,6 +46,21 @@ exists yet.
   listed after a restart and can be restored or discarded.
 - Version snapshots on change, throttled to one per minute, plus forced snapshots
   on restore. History list and restore in the inspector.
+
+### Search and indexing (Phase 2)
+
+- Schema version 2 adds `manuscript_docs`, the FTS5 external-content table
+  `manuscript_fts`, and insert, update, and delete triggers.
+- Version 1 databases migrate with a pre-migration backup, then reindex from the
+  Markdown files.
+- Opening a project reconciles the index with fingerprints. Saves update one row.
+  Creating a document runs a full reconciliation, and removed files drop out.
+- Search covers book, chapter, and scene titles and bodies with prefix terms,
+  case-insensitive matching, BM25 ordering, snippets, and a pre-limit total.
+- The binder has a search mode. Results show type, title, and snippet; selecting
+  one opens the document.
+- Search is conventional and local. It has no AI dependency and works while AI
+  consent is `Unset` or `Disabled`.
 
 ### Settings and privacy
 
@@ -79,12 +97,12 @@ Commands run on 2026-11-29 in this repository.
 
 | Check | Result |
 |---|---|
-| `cargo test --workspace` | Pass: 13 unit tests, 14 integration tests, 0 failed |
+| `cargo test --workspace` | Pass: 15 unit tests, 21 integration tests, 0 failed |
 | `cargo clippy --workspace --all-targets -- -D warnings` | Pass, no warnings |
 | `cargo fmt --all -- --check` | Pass |
 | `pnpm typecheck` | Pass |
-| `pnpm build` | Pass; 261 kB JavaScript, 19 kB CSS before gzip |
-| `pnpm test:e2e` | Pass: 5 Playwright tests |
+| `pnpm build` | Pass; 264 kB JavaScript, 21 kB CSS before gzip |
+| `pnpm test:e2e` | Pass: 6 Playwright tests |
 
 Core tests cover:
 
@@ -102,13 +120,18 @@ Core tests cover:
   `Disabled`, and allows them only for `Enabled`.
 - Path rejection for parent and absolute segments.
 - Front matter splitting, BOM and CRLF handling, malformed front matter.
+- Indexing and search of title and body text, case folding, prefix matches,
+  limits with pre-limit totals, punctuation-only queries, incremental
+  reconciliation, removal of deleted files, and migration from a version 1
+  database with a backup.
 
 Playwright tests cover onboarding, save across reload, recovery restore after a
 reload with autosave deferred, chapter and scene creation, reopening an existing
-project folder, and AI consent switching.
+project folder, manuscript search selecting a result, and AI consent switching.
 
 ## Build status
 
+- SQLite schema: version 2 with the manuscript document and FTS5 search index.
 - Rust core: builds and tests with Rust 1.100.1 on Linux, using Zig 0.14.1 as the
   C compiler and linker because the workstation has no system `cc`.
 - Frontend: builds with Vite 7.
@@ -126,8 +149,11 @@ project folder, and AI consent switching.
 | R-2.1 to R-2.5 | Partial: records exist; no acceptance pass has been run |
 | R-3.1 to R-3.4, R-3.8 | Implemented for Phase 1 scope |
 | R-4.1 to R-4.5 | Partial: one profile, workspaces, project library, folder settings, onboarding; native folder picker absent |
-| R-6.1 to R-6.13 | Partial: storage, IDs, transactions, migrations, integrity, recovery; external change monitoring and search absent |
+| R-6.1 to R-6.13 | Partial: storage, IDs, transactions, migrations, integrity, recovery; external change monitoring absent |
 | R-6.16, R-6.17 | Implemented: relative paths and format version |
+| R-5.4, R-6.18 | Partial: document index, incremental reconciliation, and FTS5 queries; library counts still scan files and indexing is not background-scheduled |
+| R-6.19 | Partial: manuscript titles and bodies are searchable; wiki, relationships, research, maps, attachments, and advanced operators are absent |
+| R-6.20 | Not applicable yet: no semantic search or embeddings exist |
 | R-7.1 | Partial: three panels; resize, tabs, split views, saved layouts absent |
 | R-7.8 | Implemented: inspect and restore versions |
 | R-20.1, R-20.2 | Partial: keyboard focus, labels, contrast, reduced motion; shortcut editor absent |
@@ -146,6 +172,10 @@ project folder, and AI consent switching.
 - SQLite backup paths are escaped because `VACUUM INTO` takes a literal.
 - The recovery journal stores plaintext drafts. This is documented, and project
   encryption is registered as FI-011.
+- The search index stores manuscript text inside that project's SQLite database.
+  It is per project, never uploaded, and search runs no AI or network call. FTS
+  query tokens are reduced to alphanumerics so user input cannot inject MATCH
+  operators.
 - The three external security resources from R-22.1 were not installed or
   executed. Their availability, instructions, and safety must be verified before
   use. No third-party skill was run.
@@ -159,23 +189,29 @@ project folder, and AI consent switching.
 3. Folder paths are typed. The native directory picker is not wired.
 4. There is no single-instance or project lock. Two app instances can open the
    same project and race.
-5. External file changes are not watched. Edits made outside Istorya appear only
-   after reopening.
-6. The library scan reads every Markdown file to compute word counts. Large
-   projects will be slow until indexing lands.
-7. Version snapshots contain the document body. Front matter is recorded in the
+5. External file changes are not watched. Edits made outside Istorya appear in
+   search only after the project is reopened.
+6. The library scan reads every Markdown file to compute word counts. Reindexing
+   on open also reads every document; the index is not used for library counts
+   or lazy loading yet.
+7. Search covers manuscript titles and bodies only. Wiki entries, relationships,
+   research notes, maps, attachments, and quoted or fielded operators are not
+   part of this slice.
+8. Version snapshots contain the document body. Front matter is recorded in the
    database row and the document header is rewritten on restore.
-8. The browser adapter is a test harness with localStorage persistence. It does
-   not touch disk and is not a second product.
-9. Low resource mode is stored but has no behavior yet.
-10. There are no crash diagnostics logs or a copyable report screen.
+9. The browser adapter is a test harness with localStorage persistence. Its
+   search scans in memory and does not use FTS. It does not touch disk and is not
+   a second product.
+10. Low resource mode is stored but has no behavior yet.
+11. There are no crash diagnostics logs or a copyable report screen.
 
 ## Next milestone
 
-Phase 2: rich-text editing, chapter and scene statuses, wiki entity types and
-fields, templates, relationships, automatic entity linking, canon branches, and
-unified search. The first concrete step is a search and document index migration,
-because library and editor performance now depend on scanning files.
+Continue Phase 2. The index foundation is done; the next work is the wiki schema
+and entity model, then entity search and linking, then rich-text editing and
+layout controls. Wiki and research results must be added to the index before
+unified search can be called complete. External-change reconciliation stays
+serialized with the same save path that updates the index.
 
 ## New proposals recorded
 

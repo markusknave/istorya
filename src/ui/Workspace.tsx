@@ -5,6 +5,7 @@ import type {
   DocumentPayload,
   ProjectSnapshot,
   RecoveryView,
+  SearchResults,
   VersionInfo,
 } from '../platform/types';
 import { formatDate, messageOf } from './format';
@@ -16,6 +17,7 @@ import {
   HistoryIcon,
   PlusIcon,
   SceneIcon,
+  SearchIcon,
   WarningIcon,
 } from './Icons';
 
@@ -66,6 +68,11 @@ export function Workspace({
   const [message, setMessage] = useState<string | null>(null);
   const [versionsOpen, setVersionsOpen] = useState(false);
   const [versions, setVersions] = useState<VersionInfo[]>([]);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<SearchResults | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
   const [creating, setCreating] = useState<{
     kind: 'book' | 'chapter' | 'scene';
     parentId: string;
@@ -200,6 +207,56 @@ export function Workspace({
       cancelled = true;
     };
   }, [versionsOpen, doc]);
+
+  useEffect(() => {
+    let active = true;
+    if (!searchOpen || searchQuery.trim() === '') {
+      setSearchResults(null);
+      setSearching(false);
+      setSearchError(null);
+      return () => {
+        active = false;
+      };
+    }
+    setSearching(true);
+    const timer = window.setTimeout(() => {
+      void api
+        .searchProject(searchQuery.trim(), 30)
+        .then((results) => {
+          if (active) {
+            setSearchResults(results);
+            setSearchError(null);
+          }
+        })
+        .catch((error) => {
+          if (active) {
+            setSearchResults(null);
+            setSearchError(messageOf(error));
+          }
+        })
+        .finally(() => {
+          if (active) {
+            setSearching(false);
+          }
+        });
+    }, 180);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [searchOpen, searchQuery]);
+
+  function closeSearch() {
+    setSearchOpen(false);
+    setSearchQuery('');
+    setSearchResults(null);
+    setSearchError(null);
+  }
+
+  async function openSearchHit(documentId: string) {
+    await selectDocument(documentId);
+    closeSearch();
+  }
 
   function changeContent(value: string) {
     contentRef.current = value;
@@ -392,20 +449,98 @@ export function Workspace({
         <nav className="binder" aria-label="Manuscript">
           <div className="panel-head">
             <h2>Manuscript</h2>
-            <button
-              type="button"
-              className="icon-button"
-              aria-label="New book"
-              title="New book"
-              onClick={() => {
-                setCreating({ kind: 'book', parentId: '' });
-                setNewTitle('');
-              }}
-            >
-              <PlusIcon />
-            </button>
+            <div className="panel-actions">
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="Search manuscript"
+                title="Search manuscript"
+                aria-pressed={searchOpen}
+                onClick={() => {
+                  if (searchOpen) {
+                    closeSearch();
+                  } else {
+                    setCreating(null);
+                    setSearchOpen(true);
+                  }
+                }}
+              >
+                <SearchIcon />
+              </button>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="New book"
+                title="New book"
+                onClick={() => {
+                  setCreating({ kind: 'book', parentId: '' });
+                  setNewTitle('');
+                }}
+              >
+                <PlusIcon />
+              </button>
+            </div>
           </div>
 
+          {searchOpen ? (
+            <div className="search-panel">
+              <label className="field">
+                <span>Search manuscript text</span>
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape') {
+                      closeSearch();
+                    }
+                  }}
+                  placeholder="Search chapters and scenes"
+                  autoFocus
+                />
+              </label>
+              <div className="search-status" role="status" aria-live="polite">
+                {searching
+                  ? 'Searching'
+                  : searchResults
+                    ? `${searchResults.total} ${searchResults.total === 1 ? 'result' : 'results'}`
+                    : ''}
+              </div>
+              {searchError ? (
+                <div className="alert" role="alert">
+                  {searchError}
+                </div>
+              ) : null}
+              {!searching &&
+              searchResults &&
+              searchResults.hits.length === 0 &&
+              searchQuery.trim() !== '' ? (
+                <p className="binder-empty">No matches in this project.</p>
+              ) : null}
+              <ul className="search-results">
+                {searchResults?.hits.map((hit) => (
+                  <li key={hit.docId}>
+                    <button
+                      type="button"
+                      className="search-hit"
+                      onClick={() => void openSearchHit(hit.docId)}
+                    >
+                      <span className="search-hit-head">
+                        <span className="search-hit-title">{hit.title}</span>
+                        <span className="search-type">{hit.docType}</span>
+                      </span>
+                      {hit.snippet ? (
+                        <span className="search-snippet">{hit.snippet}</span>
+                      ) : null}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          {!searchOpen ? (
+            <>
           {creating?.kind === 'book' ? (
             <div className="create-form">
               <label className="field">
@@ -560,6 +695,8 @@ export function Workspace({
               ))}
             </section>
           ))}
+            </>
+          ) : null}
         </nav>
 
         <main className="editor-pane" aria-label="Writing surface">
