@@ -215,6 +215,13 @@ export function App() {
     setView('library');
   }
 
+  function lockNow(): void {
+    void api
+      .lockApp()
+      .then(() => setAppLocked(true))
+      .catch((error) => setStartupError(messageOf(error)));
+  }
+
   function openSettings(): void {
     setSettingsReturn(view === 'workspace' ? 'workspace' : 'library');
     setView('settings');
@@ -315,7 +322,7 @@ export function App() {
         settings={settings}
         appLockEnabled={appLockEnabled}
         onLockChange={setAppLockEnabled}
-        onLockNow={() => setAppLocked(true)}
+        onLockNow={lockNow}
         onUpdate={updateSettings}
         onBack={() => setView(settingsReturn === 'workspace' && snapshot ? 'workspace' : 'library')}
       />

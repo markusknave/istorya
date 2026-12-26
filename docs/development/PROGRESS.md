@@ -210,8 +210,7 @@ offline language rules and broader browser spellcheck integration.
   tests cover series-scale and map-scale budgets.
 - Manual keyboard and screen reader accessibility passes; automated contrast and
   150% text scaling checks run in CI.
-- Backend enforcement for app lock beyond the renderer gate, broader
-  threat-model review, and the full release checklist.
+- Broader threat-model review and the full release checklist.
 - Final owner sign-off on `MVP_ACCEPTANCE_CHECKLIST.md`.
 
 ## Limits
@@ -224,10 +223,11 @@ offline language rules and broader browser spellcheck integration.
   files remain unencrypted.
 - Conflict review includes paragraph-level comparison and a paragraph merge
   builder; semantic/manual merge of arbitrary structural changes is still manual.
-- App lock gates the interface only in the current build; IPC commands remain
-  callable by code running in the webview until backend lock state is enforced.
-  The browser preview uses an unsalted SHA-256 hash for app lock, which is only
-  a preview fallback and not the desktop implementation.
+- App lock gates the interface and project, settings mutation, client sync, and
+  updater IPC commands through backend lock state; the LAN sync host process
+  remains active for paired devices while the local window is locked. The
+  browser preview uses an unsalted SHA-256 hash for app lock, which is only a
+  preview fallback and not the desktop implementation.
 - Plugins are post-MVP; no plugin execution or cache layer exists.
 - Desktop installers and updater channels have a tag-driven release workflow
   but no tagged release or update has been published yet; test APKs are signed

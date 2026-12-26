@@ -79,6 +79,7 @@ struct AppState {
     project: Mutex<Option<Project>>,
     open_root: Arc<Mutex<Option<PathBuf>>>,
     update_token: Mutex<Option<UpdateToken>>,
+    locked: Mutex<bool>,
 }
 
 impl AppState {
@@ -98,12 +99,14 @@ impl AppState {
             }
         }
         let gate = AiGate::new(settings.ai_consent);
+        let locked = store.app_lock_status();
         Self {
             settings: Mutex::new(store),
             gate: Mutex::new(gate),
             project: Mutex::new(None),
             open_root: Arc::new(Mutex::new(None)),
             update_token: Mutex::new(None),
+            locked: Mutex::new(locked),
         }
     }
 }
@@ -112,10 +115,18 @@ fn poison<T>(_: PoisonError<T>) -> IstoryaError {
     IstoryaError::io("application state lock is poisoned")
 }
 
+fn ensure_unlocked(state: &AppState) -> Result<()> {
+    if *state.locked.lock().map_err(poison)? {
+        return Err(IstoryaError::invalid_input("app is locked"));
+    }
+    Ok(())
+}
+
 fn with_ai_project<T>(
     state: &AppState,
     action: impl FnOnce(&Project, &AiGate) -> Result<T>,
 ) -> Result<T> {
+    ensure_unlocked(state)?;
     let gate = state.gate.lock().map_err(poison)?;
     let guard = state.project.lock().map_err(poison)?;
     let project = guard
@@ -125,6 +136,7 @@ fn with_ai_project<T>(
 }
 
 fn with_project<T>(state: &AppState, action: impl FnOnce(&Project) -> Result<T>) -> Result<T> {
+    ensure_unlocked(state)?;
     let guard = state.project.lock().map_err(poison)?;
     let project = guard
         .as_ref()
@@ -162,6 +174,7 @@ async fn updater_check(
 ) -> Result<Option<UpdateInfoView>> {
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     {
+        ensure_unlocked(&state)?;
         let channel = state
             .settings
             .lock()
@@ -209,6 +222,7 @@ async fn updater_install(
 ) -> Result<()> {
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     {
+        ensure_unlocked(&state)?;
         let expected = state
             .update_token
             .lock()
@@ -271,6 +285,7 @@ fn get_settings(state: State<'_, AppState>) -> Result<AppSettings> {
 
 #[tauri::command]
 fn update_settings(state: State<'_, AppState>, patch: SettingsPatch) -> Result<AppSettings> {
+    ensure_unlocked(&state)?;
     let settings = state.settings.lock().map_err(poison)?.update(patch)?;
     *state.gate.lock().map_err(poison)? = AiGate::new(settings.ai_consent);
     Ok(settings)
@@ -287,6 +302,7 @@ fn set_app_lock_password(
     password: String,
     current_password: Option<String>,
 ) -> Result<bool> {
+    ensure_unlocked(&state)?;
     state
         .settings
         .lock()
@@ -296,20 +312,35 @@ fn set_app_lock_password(
 
 #[tauri::command]
 fn verify_app_lock_password(state: State<'_, AppState>, password: String) -> Result<bool> {
-    state
+    let verified = state
         .settings
         .lock()
         .map_err(poison)?
-        .verify_app_lock(&password)
+        .verify_app_lock(&password)?;
+    if verified {
+        *state.locked.lock().map_err(poison)? = false;
+    }
+    Ok(verified)
 }
 
 #[tauri::command]
 fn clear_app_lock_password(state: State<'_, AppState>, password: String) -> Result<bool> {
-    state
+    let cleared = state
         .settings
         .lock()
         .map_err(poison)?
-        .clear_app_lock(&password)
+        .clear_app_lock(&password)?;
+    if cleared {
+        *state.locked.lock().map_err(poison)? = false;
+    }
+    Ok(cleared)
+}
+
+#[tauri::command]
+fn lock_app(state: State<'_, AppState>) -> Result<()> {
+    *state.locked.lock().map_err(poison)? = true;
+    *state.update_token.lock().map_err(poison)? = None;
+    Ok(())
 }
 
 #[tauri::command]
@@ -617,6 +648,7 @@ fn ai_status(state: State<'_, AppState>) -> Result<AiStatus> {
 
 #[tauri::command]
 fn list_projects(state: State<'_, AppState>) -> Result<Vec<ProjectSummary>> {
+    ensure_unlocked(&state)?;
     let settings = state.settings.lock().map_err(poison)?.load()?;
     Ok(scan_projects(Path::new(&settings.project_root)))
 }
@@ -628,6 +660,7 @@ fn create_project(
     title: String,
     author: String,
 ) -> Result<ProjectSnapshot> {
+    ensure_unlocked(&state)?;
     let project = Project::create(Path::new(&root), &title, &author)?;
     let snapshot = project.snapshot();
     *state.open_root.lock().map_err(poison)? = Some(project.root().to_path_buf());
@@ -637,6 +670,7 @@ fn create_project(
 
 #[tauri::command]
 fn open_project(state: State<'_, AppState>, path: String) -> Result<ProjectSnapshot> {
+    ensure_unlocked(&state)?;
     let project = Project::open(Path::new(&path))?;
     let snapshot = project.snapshot();
     *state.open_root.lock().map_err(poison)? = Some(project.root().to_path_buf());
@@ -646,6 +680,7 @@ fn open_project(state: State<'_, AppState>, path: String) -> Result<ProjectSnaps
 
 #[tauri::command]
 fn close_project(state: State<'_, AppState>) -> Result<()> {
+    ensure_unlocked(&state)?;
     *state.open_root.lock().map_err(poison)? = None;
     *state.project.lock().map_err(poison)? = None;
     Ok(())
@@ -1663,6 +1698,7 @@ fn sync_client(settings: &AppSettings) -> Result<SyncClient> {
 
 #[tauri::command]
 fn sync_client_status(state: State<'_, AppState>) -> Result<SyncClientStatus> {
+    ensure_unlocked(&state)?;
     let settings = state.settings.lock().map_err(poison)?.load()?;
     Ok(sync_status(&settings))
 }
@@ -1673,6 +1709,7 @@ async fn sync_pair(
     payload: String,
     device_name: String,
 ) -> Result<SyncPairView> {
+    ensure_unlocked(&state)?;
     let offer: PairingOffer = serde_json::from_str(&payload).map_err(|error| {
         IstoryaError::invalid_input(format!("pairing payload is not valid: {error}"))
     })?;
@@ -1714,6 +1751,7 @@ async fn sync_pair(
 
 #[tauri::command]
 fn sync_unpair(state: State<'_, AppState>) -> Result<SyncClientStatus> {
+    ensure_unlocked(&state)?;
     let settings =
         state
             .settings
@@ -1732,6 +1770,7 @@ fn sync_unpair(state: State<'_, AppState>) -> Result<SyncClientStatus> {
 
 #[tauri::command]
 fn sync_local_projects(state: State<'_, AppState>) -> Result<Vec<LocalSyncProject>> {
+    ensure_unlocked(&state)?;
     let settings = state.settings.lock().map_err(poison)?.load()?;
     let root = PathBuf::from(&settings.project_root);
     let mut projects = Vec::new();
@@ -1752,6 +1791,7 @@ fn sync_local_projects(state: State<'_, AppState>) -> Result<Vec<LocalSyncProjec
 
 #[tauri::command]
 async fn sync_remote_projects(state: State<'_, AppState>) -> Result<Vec<RemoteProject>> {
+    ensure_unlocked(&state)?;
     let settings = state.settings.lock().map_err(poison)?.load()?;
     let client = sync_client(&settings)?;
     client.projects().await.map_err(sync_error)
@@ -1762,6 +1802,7 @@ async fn sync_download_project(
     state: State<'_, AppState>,
     remote_id: String,
 ) -> Result<SyncDownloadView> {
+    ensure_unlocked(&state)?;
     let settings = state.settings.lock().map_err(poison)?.load()?;
     let client = sync_client(&settings)?;
     let root = PathBuf::from(&settings.project_root);
@@ -1787,6 +1828,7 @@ async fn sync_link_project(
     remote_id: String,
     direction: String,
 ) -> Result<SyncOutcome> {
+    ensure_unlocked(&state)?;
     let settings = state.settings.lock().map_err(poison)?.load()?;
     let client = sync_client(&settings)?;
     let open = state.open_root.lock().map_err(poison)?.clone();
@@ -1809,12 +1851,14 @@ fn same_project_path(left: &Path, right: &Path) -> bool {
 
 #[tauri::command]
 fn sync_conflicts(state: State<'_, AppState>) -> Result<Vec<ConflictSummary>> {
+    ensure_unlocked(&state)?;
     let settings = state.settings.lock().map_err(poison)?.load()?;
     list_conflicts(Path::new(&settings.project_root)).map_err(sync_error)
 }
 
 #[tauri::command]
 fn sync_conflict_review(state: State<'_, AppState>, path: String) -> Result<ConflictReviewView> {
+    ensure_unlocked(&state)?;
     let settings = state.settings.lock().map_err(poison)?.load()?;
     review_conflict(Path::new(&settings.project_root), Path::new(&path)).map_err(sync_error)
 }
@@ -1826,6 +1870,7 @@ fn sync_resolve_conflict(
     documents: Vec<ConflictResolutionInput>,
     remove_copy: bool,
 ) -> Result<ConflictResolutionReport> {
+    ensure_unlocked(&state)?;
     let settings = state.settings.lock().map_err(poison)?.load()?;
     let open = state.open_root.lock().map_err(poison)?.clone();
     if let Some(open) = open {
@@ -1846,6 +1891,7 @@ fn sync_resolve_conflict(
 
 #[tauri::command]
 async fn sync_project(state: State<'_, AppState>, path: String) -> Result<SyncOutcome> {
+    ensure_unlocked(&state)?;
     let settings = state.settings.lock().map_err(poison)?.load()?;
     let client = sync_client(&settings)?;
     let open = state.open_root.lock().map_err(poison)?.clone();
@@ -1861,6 +1907,7 @@ async fn sync_project(state: State<'_, AppState>, path: String) -> Result<SyncOu
 
 #[tauri::command]
 async fn sync_all(state: State<'_, AppState>) -> Result<Vec<SyncBatchItem>> {
+    ensure_unlocked(&state)?;
     let settings = state.settings.lock().map_err(poison)?.load()?;
     if settings.sync_server.is_none()
         || settings.sync_ca_pem.is_none()
@@ -2002,6 +2049,7 @@ pub fn run() {
             set_app_lock_password,
             verify_app_lock_password,
             clear_app_lock_password,
+            lock_app,
             ai_status,
             ai_evaluate,
             ai_context,

@@ -1305,6 +1305,8 @@ export const browserApi: IstoryaApi = {
     return (await hashAppLockPassword(password.trim())) === state.appLockHash;
   },
 
+  async lockApp(): Promise<void> {},
+
   async clearAppLockPassword(password: string) {
     const state = getState();
     if (!state.appLockHash) {

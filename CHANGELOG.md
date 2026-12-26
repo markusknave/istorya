@@ -40,10 +40,11 @@ Changelog. Versions follow semantic versioning once releases begin.
   Linux, and macOS, publishes them to GitHub Releases, and updates rolling
   channel manifests.
 - Security hardening: single-use updater confirmation tokens bound to the
-  persisted channel and checked version, pre-publish manifest signature and
-  version verification, owner-only backup key creation mode, 12-character
-  minimum for encrypted transfer passphrases, and canonical restore destination
-  checks.
+  persisted channel and checked version, backend lock state gating project,
+  client sync, settings mutation, and updater IPC commands, pre-publish manifest
+  signature and version verification, owner-only backup key creation mode,
+  12-character minimum for encrypted transfer passphrases, and canonical restore
+  destination checks.
 - Release artifact validation script for APK hashes, signatures, ABI coverage,
   and the Windows executable, plus automated light and dark theme contrast and
   150% text scaling checks.
