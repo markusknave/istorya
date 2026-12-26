@@ -2430,6 +2430,29 @@ export const browserApi: IstoryaApi = {
     if (title === '') {
       fail('Map title cannot be empty.');
     }
+    const templates: Record<
+      string,
+      { layers: string[]; grid: { size: number; visible: boolean; scale?: number; unit?: string; shape?: string } }
+    > = {
+      blank: { layers: ['Base'], grid: { size: 50, visible: true } },
+      regional: {
+        layers: ['Terrain', 'Water', 'Routes', 'Labels'],
+        grid: { size: 25, visible: true, scale: 100, unit: 'km', shape: 'square' },
+      },
+      city: {
+        layers: ['Districts', 'Streets', 'Landmarks'],
+        grid: { size: 20, visible: true, scale: 50, unit: 'm', shape: 'square' },
+      },
+      dungeon: {
+        layers: ['Rooms', 'Doors', 'Notes'],
+        grid: { size: 10, visible: true, scale: 5, unit: 'ft', shape: 'square' },
+      },
+    };
+    const templateName = (input.template ?? 'blank').trim().toLowerCase() || 'blank';
+    const template = templates[templateName];
+    if (!template) {
+      fail('Unknown map template.');
+    }
     const mapId = uuid();
     const map: BrowserMap = {
       id: mapId,
@@ -2438,18 +2461,18 @@ export const browserApi: IstoryaApi = {
       backgroundPath: null,
       width: input.width ?? 1600,
       height: input.height ?? 1000,
-      grid: { size: 50, visible: true },
-      layers: [
-        {
-          id: uuid(),
-          mapId,
-          title: 'Base',
-          position: 0,
-          visible: true,
-          opacity: 1,
-          locked: false,
-        },
-      ],
+      grid: template.grid,
+      layers: template.layers.map((layerTitle, position) => ({
+        id: uuid(),
+        mapId,
+        title: layerTitle,
+        position,
+        visible: true,
+        opacity: 1,
+        locked: false,
+        blendMode: 'normal',
+        groupName: '',
+      })),
       features: [],
       markers: [],
       createdAt: now(),

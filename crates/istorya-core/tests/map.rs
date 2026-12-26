@@ -71,6 +71,7 @@ fn reader_maps_hide_hidden_entities_and_author_only_markers() {
             width: Some(1200.0),
             height: Some(800.0),
             parent_map_id: None,
+            template: None,
         })
         .unwrap();
     assert_eq!(map.width, 1200.0);
@@ -337,6 +338,67 @@ fn reader_maps_hide_hidden_entities_and_author_only_markers() {
 }
 
 #[test]
+fn map_templates_seed_layers_and_grid_defaults() {
+    let dir = tempdir().unwrap();
+    let project = create_project(dir.path());
+    let city = project
+        .create_map(&NewMapInput {
+            title: "Harbor".into(),
+            width: None,
+            height: None,
+            parent_map_id: None,
+            template: Some("city".into()),
+        })
+        .unwrap();
+    assert_eq!(
+        city.layers
+            .iter()
+            .map(|layer| layer.title.as_str())
+            .collect::<Vec<_>>(),
+        vec!["Districts", "Streets", "Landmarks"]
+    );
+    assert_eq!(city.grid["size"], 20);
+    assert_eq!(city.grid["scale"], 50);
+    assert_eq!(city.grid["unit"], "m");
+
+    let regional = project
+        .create_map(&NewMapInput {
+            title: "Region".into(),
+            width: None,
+            height: None,
+            parent_map_id: None,
+            template: Some("regional".into()),
+        })
+        .unwrap();
+    assert_eq!(regional.layers.len(), 4);
+    assert_eq!(regional.grid["unit"], "km");
+
+    let blank = project
+        .create_map(&NewMapInput {
+            title: "Blank".into(),
+            width: None,
+            height: None,
+            parent_map_id: None,
+            template: None,
+        })
+        .unwrap();
+    assert_eq!(blank.layers.len(), 1);
+    assert_eq!(blank.layers[0].title, "Base");
+
+    assert!(
+        project
+            .create_map(&NewMapInput {
+                title: "Invalid".into(),
+                width: None,
+                height: None,
+                parent_map_id: None,
+                template: Some("unknown".into()),
+            })
+            .is_err()
+    );
+}
+
+#[test]
 fn map_layers_store_blend_modes_and_group_names() {
     let dir = tempdir().unwrap();
     let project = create_project(dir.path());
@@ -346,6 +408,7 @@ fn map_layers_store_blend_modes_and_group_names() {
             width: Some(800.0),
             height: Some(600.0),
             parent_map_id: None,
+            template: None,
         })
         .unwrap();
     let layer = project.create_map_layer(&map.id, "Water").unwrap();

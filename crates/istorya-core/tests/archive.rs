@@ -122,6 +122,7 @@ fn deleted_entities_relationships_and_markers_archive_and_restore() {
             width: None,
             height: None,
             parent_map_id: None,
+            template: None,
         })
         .unwrap();
     let marker = project

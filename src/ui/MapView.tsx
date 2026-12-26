@@ -81,6 +81,7 @@ export function MapView({ profiles, documents }: MapViewProps) {
   const [entities, setEntities] = useState<EntitySummary[]>([]);
   const [profileId, setProfileId] = useState('');
   const [title, setTitle] = useState('');
+  const [mapTemplate, setMapTemplate] = useState('blank');
   const [parentMapId, setParentMapId] = useState('');
   const [entityId, setEntityId] = useState('');
   const [selectedMarkerId, setSelectedMarkerId] = useState('');
@@ -320,8 +321,10 @@ export function MapView({ profiles, documents }: MapViewProps) {
       const created = await api.createMap({
         title: value,
         parentMapId: parentMapId || null,
+        template: mapTemplate,
       });
       setTitle('');
+      setMapTemplate('blank');
       setParentMapId('');
       await loadMaps();
       setMapId(created.id);
@@ -1245,6 +1248,18 @@ export function MapView({ profiles, documents }: MapViewProps) {
                 onChange={(event) => setTitle(event.target.value)}
                 placeholder="Map title"
               />
+            </label>
+            <label>
+              Map template
+              <select
+                value={mapTemplate}
+                onChange={(event) => setMapTemplate(event.target.value)}
+              >
+                <option value="blank">Blank</option>
+                <option value="regional">Regional</option>
+                <option value="city">City</option>
+                <option value="dungeon">Dungeon</option>
+              </select>
             </label>
             <button type="button" className="button button-small" onClick={() => void createMap()}>
               Create map

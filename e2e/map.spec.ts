@@ -144,6 +144,18 @@ test('map layers hide their markers on the canvas', async ({ page }) => {
   expect(blended).toContain('mix-blend-mode:multiply');
 });
 
+test('map templates seed layers and grid scale', async ({ page }) => {
+  await onboard(page);
+  await page.getByRole('button', { name: 'Map', exact: true }).click();
+  await page.getByLabel('New map').fill('Harbor');
+  await page.getByLabel('Map template').selectOption('city');
+  await page.getByRole('button', { name: 'Create map' }).click();
+  await expect(page.getByRole('button', { name: 'Districts', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Streets', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Landmarks', exact: true })).toBeVisible();
+  await expect(page.getByText('50 m', { exact: true })).toBeVisible();
+});
+
 test('maps can nest and navigate between parent and child', async ({ page }) => {
   await onboard(page);
   await page.getByRole('button', { name: 'Map', exact: true }).click();

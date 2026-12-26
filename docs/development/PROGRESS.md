@@ -44,8 +44,9 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
   edge editing, wiki navigation, and reader-filtered graphs.
 - Maps with parent/child relationships, markers linked to wiki entities and
   progression-based visibility, layers, terrain/river/road features and terrain
-  presets, square and hex grid settings with scale/unit, blend modes and group
-  labels, background image import,
+  presets, map templates with seeded layers and grid defaults, square and hex
+  grid settings with scale/unit, blend modes and group labels, background image
+  import,
   snapshot create/compare/restore/delete with single-layer restore, continuity
   warnings, reader-filtered view, undo/redo, and SVG, PNG, JPEG, and PDF export.
 - Chapter-based progression marker visibility and reader preview for maps.
@@ -140,7 +141,7 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
 
 - CI runs `cargo fmt --check`, clippy, workspace tests, Rust coverage output via
   `cargo llvm-cov`, frontend dependency audit, typecheck/build, Rust dependency
-  audit, 82 Playwright tests, and desktop shell format and clippy checks on
+  audit, 83 Playwright tests, and desktop shell format and clippy checks on
   Ubuntu, Windows, and macOS.
 - Settings includes a local-only diagnostic report with copy and manual GitHub
   issue actions.
@@ -156,7 +157,7 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
 - The accessibility spec also verifies the workspace remains usable with no
   horizontal document overflow at 150% root text scaling.
 - Final local gate run on 2026-12-26: Rust tests, clippy, `pnpm typecheck`,
-  `pnpm build`, 82 Playwright tests, Android release builds, and Windows release
+  `pnpm build`, 83 Playwright tests, Android release builds, and Windows release
   build passed.
 
 ## Remaining work
@@ -174,8 +175,8 @@ offline language rules and broader browser spellcheck integration.
 
 ### Phase 4
 
-- Terrain brushes and textures, true layer grouping, map templates, bundled
-  asset and attribution tracking, and stylus pressure.
+- Terrain brushes and textures, true layer grouping, bundled asset and
+  attribution tracking, and stylus pressure.
 - Android tablet touch/stylus verification at the hardware level.
 
 ### Phase 5

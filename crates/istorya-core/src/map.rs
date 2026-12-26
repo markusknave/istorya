@@ -152,6 +152,55 @@ pub struct NewMapInput {
     pub width: Option<f64>,
     pub height: Option<f64>,
     pub parent_map_id: Option<String>,
+    #[serde(default)]
+    pub template: Option<String>,
+}
+
+fn map_template(template: Option<&str>) -> Result<(Vec<&'static str>, Option<String>)> {
+    let name = template.unwrap_or("blank").trim().to_ascii_lowercase();
+    match name.as_str() {
+        "" | "blank" => Ok((vec!["Base"], None)),
+        "regional" => Ok((
+            vec!["Terrain", "Water", "Routes", "Labels"],
+            Some(
+                serde_json::json!({
+                    "size": 25,
+                    "visible": true,
+                    "scale": 100,
+                    "unit": "km",
+                    "shape": "square"
+                })
+                .to_string(),
+            ),
+        )),
+        "city" => Ok((
+            vec!["Districts", "Streets", "Landmarks"],
+            Some(
+                serde_json::json!({
+                    "size": 20,
+                    "visible": true,
+                    "scale": 50,
+                    "unit": "m",
+                    "shape": "square"
+                })
+                .to_string(),
+            ),
+        )),
+        "dungeon" => Ok((
+            vec!["Rooms", "Doors", "Notes"],
+            Some(
+                serde_json::json!({
+                    "size": 10,
+                    "visible": true,
+                    "scale": 5,
+                    "unit": "ft",
+                    "shape": "square"
+                })
+                .to_string(),
+            ),
+        )),
+        _ => Err(IstoryaError::invalid_input("unknown map template")),
+    }
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -271,19 +320,36 @@ pub fn create_map(db: &Connection, input: &NewMapInput) -> Result<MapView> {
             return Err(IstoryaError::not_found("parent map not found"));
         }
     }
+    let (template_layers, grid_json) = map_template(input.template.as_deref())?;
     let id = Uuid::new_v4().to_string();
     let created = now();
     let tx = db.unchecked_transaction()?;
     tx.execute(
-        "INSERT INTO maps(id, title, parent_map_id, width, height, created_at, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)",
-        params![id, title, input.parent_map_id, width, height, created],
+        "INSERT INTO maps(id, title, parent_map_id, width, height, grid_json, created_at, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)",
+        params![
+            id,
+            title,
+            input.parent_map_id,
+            width,
+            height,
+            grid_json.unwrap_or_else(|| r#"{"size":50,"visible":true}"#.to_string()),
+            created
+        ],
     )?;
-    tx.execute(
-        "INSERT INTO map_layers(id, map_id, title, position, visible, created_at, updated_at)
-         VALUES (?1, ?2, 'Base', 0, 1, ?3, ?3)",
-        params![Uuid::new_v4().to_string(), id, created],
-    )?;
+    for (position, layer_title) in template_layers.iter().enumerate() {
+        tx.execute(
+            "INSERT INTO map_layers(id, map_id, title, position, visible, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, 1, ?5, ?5)",
+            params![
+                Uuid::new_v4().to_string(),
+                id,
+                layer_title,
+                position as i64,
+                created
+            ],
+        )?;
+    }
     tx.commit()?;
     get_map(db, &id)
 }

@@ -18,6 +18,7 @@ fn ten_layers_two_hundred_markers_and_snapshots_stay_interactive() {
             width: Some(2400.0),
             height: Some(1600.0),
             parent_map_id: None,
+            template: None,
         })
         .unwrap();
     let layers = (0..9)

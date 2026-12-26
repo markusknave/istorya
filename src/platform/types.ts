@@ -545,6 +545,7 @@ export interface NewMapInput {
   width?: number;
   height?: number;
   parentMapId?: string | null;
+  template?: string;
 }
 
 export interface UpdateMapInput {

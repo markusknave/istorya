@@ -16,8 +16,9 @@ Changelog. Versions follow semantic versioning once releases begin.
   bar toggles, legends, layer selection, and PDF page layout; snapshot comparison
   against the current map; single-layer restore from snapshots; and creating or
   linking a wiki entity from a marker.
-- Map hex grids, terrain presets, and feature colors applied when drawing new
-  features.
+- Map hex grids, terrain presets, map templates for blank, regional, city, and
+  dungeon maps with seeded layers and grid defaults, and feature colors applied
+  when drawing new features.
 - Backup preview comparison and restore into a new folder, plus scheduled
   safety backups before export and import when backup scheduling is enabled.
 - Paragraph-level conflict comparisons and paragraph merge builder in conflict
