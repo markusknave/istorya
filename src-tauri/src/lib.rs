@@ -12,6 +12,7 @@ use istorya_core::error::{IstoryaError, Result};
 use istorya_core::graph::RelationshipGraphView;
 use istorya_core::index::SearchResults;
 use istorya_core::integrity::IntegrityReport;
+use istorya_core::language::LanguageIssueView;
 use istorya_core::manuscript::Document;
 use istorya_core::map::{
     MapContinuityIssue, MapFeatureView, MapLayerView, MapMarkerView, MapSnapshotSummary, MapSummary, MapView,
@@ -490,6 +491,11 @@ fn close_project(state: State<'_, AppState>) -> Result<()> {
 #[tauri::command]
 fn check_integrity(state: State<'_, AppState>) -> Result<IntegrityReport> {
     with_project(&state, |project| Ok(project.integrity()))
+}
+
+#[tauri::command]
+fn language_check(state: State<'_, AppState>) -> Result<Vec<LanguageIssueView>> {
+    with_project(&state, |project| project.language_check())
 }
 
 #[tauri::command]
@@ -1749,6 +1755,7 @@ pub fn run() {
             open_project,
             close_project,
             check_integrity,
+            language_check,
             backup_project,
             list_canon_branches,
             create_canon_branch,

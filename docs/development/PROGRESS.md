@@ -76,6 +76,9 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
   independent profiles. The spoiler audit report includes map markers and
   features as well as entities, fields, references, and relationships. Language
   checks enforce the writing, grammar, and punctuation capabilities.
+- The offline language check scans manuscript documents for repeated words,
+  spacing before punctuation, missing spaces after punctuation, and repeated
+  punctuation without loading an AI runtime or requiring AI consent.
 
 ### Portability, backups, and sync
 
@@ -120,7 +123,7 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
 ### Verification and CI
 
 - CI runs `cargo fmt --check`, clippy, workspace tests, frontend dependency
-  audit, typecheck/build, Rust dependency audit, 79 Playwright tests, and
+  audit, typecheck/build, Rust dependency audit, 80 Playwright tests, and
   desktop shell checks on Ubuntu, Windows, and macOS.
 - Settings includes a local-only diagnostic report with copy and manual GitHub
   issue actions.
@@ -133,7 +136,7 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
   at or above 4.5:1 for body, muted, panel, accent, success, warning, and error
   text.
 - Final local gate run on 2026-12-26: Rust tests, clippy, `pnpm typecheck`,
-  `pnpm build`, 79 Playwright tests, Android release builds, and Windows release
+  `pnpm build`, 80 Playwright tests, Android release builds, and Windows release
   build passed.
 
 ## Remaining work
@@ -149,8 +152,8 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
 - Spoiler Audit report coverage for summaries, AI outputs, and exported reader
   artifacts; map markers/features, entities, fields, references, and
   relationships are included, and the audit log records manual overrides.
-- Dedicated grammar/punctuation checks beyond the advisory AI language check and
-  browser spellcheck.
+- Extend offline language rules beyond repeated words, spacing, and repeated
+  punctuation, and add browser spellcheck integration.
 - Plugin/cache paths do not exist yet; document them as post-MVP rather than
   reader-facing surfaces.
 

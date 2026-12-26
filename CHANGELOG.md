@@ -25,6 +25,8 @@ Changelog. Versions follow semantic versioning once releases begin.
   chapter across Markdown, DOCX, EPUB, HTML, PDF, and print output.
 - Spoiler audit report includes map markers and features; AI language checks
   enforce the writing, grammar, and punctuation capabilities.
+- Offline language check in Settings scans the manuscript for repeated words,
+  spacing, and punctuation issues without loading an AI model.
 - CI audits frontend and Rust dependencies and reports desktop shell checks on
   Linux, Windows, and macOS.
 - Upgraded `zip` to 9.x and `serde_json` to 1.0.157 to resolve the advisories

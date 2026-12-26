@@ -859,6 +859,10 @@ impl Project {
         self.save_document(document_id, &content, true)
     }
 
+    pub fn language_check(&self) -> Result<Vec<crate::language::LanguageIssueView>> {
+        crate::language::check_manuscript(&self.manuscript)
+    }
+
     pub fn integrity(&self) -> IntegrityReport {
         let scan = self.manuscript.scan();
         integrity::check(&scan, &self.db)

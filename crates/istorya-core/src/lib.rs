@@ -11,6 +11,7 @@ pub mod error;
 pub mod graph;
 pub mod index;
 pub mod integrity;
+pub mod language;
 pub mod manuscript;
 pub mod map;
 pub mod mentions;

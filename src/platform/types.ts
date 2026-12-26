@@ -740,6 +740,16 @@ export interface AiAssignmentView {
   modelId: string | null;
 }
 
+export interface LanguageIssueView {
+  id: string;
+  documentId: string;
+  documentTitle: string;
+  kind: 'grammar' | 'punctuation' | string;
+  severity: 'warning' | 'info' | string;
+  message: string;
+  excerpt: string;
+}
+
 export interface AiFindingView {
   id: string;
   assistant: string;

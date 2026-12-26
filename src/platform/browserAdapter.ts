@@ -1,9 +1,11 @@
+import { scanLanguageDocument } from './localLanguage';
 import type {
   AiAssignmentView,
   AiAssistantsView,
   AiContextProfileView,
   AiFindingView,
   AiIndexStatus,
+  LanguageIssueView,
   AiJobView,
   AiModelView,
   AiPermissionView,
@@ -1411,6 +1413,29 @@ export const browserApi: IstoryaApi = {
     project.aiContextProfiles = profiles;
     commit();
     return profile;
+  },
+
+  async languageCheck(): Promise<LanguageIssueView[]> {
+    const project = activeProject(getState());
+    const issues: LanguageIssueView[] = [];
+    const scan = (documentId: string, title: string, content: string) => {
+      if (issues.length >= 100) {
+        return;
+      }
+      issues.push(
+        ...scanLanguageDocument(documentId, title, content).slice(0, 100 - issues.length),
+      );
+    };
+    for (const book of project.books) {
+      scan(book.id, book.title, book.content);
+      for (const chapter of book.chapters) {
+        scan(chapter.id, chapter.title, chapter.content);
+        for (const scene of chapter.scenes) {
+          scan(scene.id, scene.title, scene.content);
+        }
+      }
+    }
+    return issues;
   },
 
   async aiRunAssistant() {

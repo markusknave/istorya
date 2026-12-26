@@ -4,6 +4,7 @@ import type {
   AiAssignmentView,
   AiFindingView,
   AiRuntimeView,
+  LanguageIssueView,
   AiContextProfileView,
   AiIndexStatus,
   AiJobView,
@@ -61,6 +62,9 @@ export function SettingsScreen({ settings, onUpdate, onBack }: Props) {
   const [aiJobs, setAiJobs] = useState<AiJobView[]>([]);
   const [aiPermissions, setAiPermissions] = useState<AiPermissionView[]>([]);
   const [diagnosticsCopied, setDiagnosticsCopied] = useState(false);
+  const [languageIssues, setLanguageIssues] = useState<LanguageIssueView[]>([]);
+  const [languageChecked, setLanguageChecked] = useState(false);
+  const [languageBusy, setLanguageBusy] = useState(false);
 
   const diagnosticReport = [
     'Istorya 0.1.0 local diagnostics',
@@ -372,6 +376,19 @@ export function SettingsScreen({ settings, onUpdate, onBack }: Props) {
     }
   }
 
+  async function runOfflineLanguageCheck() {
+    setLanguageBusy(true);
+    setError(null);
+    try {
+      setLanguageIssues(await api.languageCheck());
+      setLanguageChecked(true);
+    } catch (failure) {
+      setError(messageOf(failure));
+    } finally {
+      setLanguageBusy(false);
+    }
+  }
+
   async function runLanguageCheck() {
     if (aiProfileId === '') {
       return;
@@ -536,6 +553,39 @@ export function SettingsScreen({ settings, onUpdate, onBack }: Props) {
         </section>
 
         <SyncPanel settings={settings} refresh={() => onUpdate({})} />
+
+        <section aria-labelledby="settings-language">
+          <h2 id="settings-language">Offline language check</h2>
+          <p className="hint">
+            Scans the manuscript locally for repeated words, spacing, and punctuation
+            issues without loading an AI model.
+          </p>
+          <div className="row-actions">
+            <button
+              type="button"
+              className="button button-small"
+              onClick={() => void runOfflineLanguageCheck()}
+              disabled={languageBusy}
+            >
+              {languageBusy ? 'Checking…' : 'Run offline language check'}
+            </button>
+            {languageChecked && languageIssues.length === 0 ? (
+              <span className="hint">No mechanical issues found.</span>
+            ) : null}
+          </div>
+          {languageChecked && languageIssues.length > 0 ? (
+            <ul className="language-issues" aria-label="Offline language issues">
+              {languageIssues.map((issue) => (
+                <li key={issue.id}>
+                  <strong>{issue.documentTitle}</strong>
+                  <span className="language-issue-kind">{issue.kind}</span>
+                  <span>{issue.message}</span>
+                  <code>{issue.excerpt}</code>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </section>
 
         <section aria-labelledby="settings-ai">
           <h2 id="settings-ai">Local AI</h2>

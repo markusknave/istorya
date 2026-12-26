@@ -32,6 +32,7 @@ import type {
   EntitySummary,
   EntityType,
   IntegrityReport,
+  LanguageIssueView,
   MentionView,
   NewEntityInput,
   NewEntityReferenceInput,
@@ -103,6 +104,7 @@ export interface IstoryaApi {
   aiStartJobs(limit?: number): Promise<void>;
   aiRunCheck(profileId: string, prompt: string): Promise<AiFindingView>;
   aiRunLanguageCheck(profileId: string, prompt: string): Promise<AiFindingView>;
+  languageCheck(): Promise<LanguageIssueView[]>;
   aiListRuntimes(): Promise<AiRuntimeView[]>;
   aiAddRuntime(kind: string, endpoint: string, label: string): Promise<AiRuntimeView>;
   aiRefreshRuntime(runtimeId: string): Promise<AiModelView[]>;
@@ -308,6 +310,7 @@ export const tauriApi: IstoryaApi = {
     invoke<AiFindingView>('ai_run_check', { profileId, prompt }),
   aiRunLanguageCheck: (profileId: string, prompt: string) =>
     invoke<AiFindingView>('ai_run_language_check', { profileId, prompt }),
+  languageCheck: () => invoke<LanguageIssueView[]>('language_check'),
   aiListRuntimes: () => invoke<AiRuntimeView[]>('ai_list_runtimes'),
   aiAddRuntime: (kind: string, endpoint: string, label: string) =>
     invoke<AiRuntimeView>('ai_add_runtime', { kind, endpoint, label }),
