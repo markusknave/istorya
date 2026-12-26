@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test-fixtures';
 
 const ROOT = '/tmp/istorya-app-lock-e2e';
 

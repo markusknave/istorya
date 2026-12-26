@@ -433,7 +433,9 @@ R-16.7, R-19.1, R-19.2. They appear only in
 - [ ] Backup, recovery, corruption, interruption, conflict, restore, migration
   tests (R-25.8) — evidence: test
 - [ ] Coverage measured with stricter targets for spoiler, auth, transactions,
-  sync, backups, sandbox, AI opt-out (R-25.9) — evidence: test + document
+  sync, backups, sandbox, AI opt-out (R-25.9) — Rust LCOV and Playwright
+  frontend coverage with 60% statement/line, 50% branch, and 52% function
+  thresholds run in CI; stricter critical-area targets remain
 - [ ] Milestones produce working functionality, build, tests, docs, ADRs,
   progress and registry updates (R-26.1) — evidence: document
 - [ ] Repository and environment inspected before significant changes,

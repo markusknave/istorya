@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test-fixtures';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { buildTextPdf } from '../src/ui/textPdf';
 

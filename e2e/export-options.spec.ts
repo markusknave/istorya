@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test-fixtures';
 import { strFromU8, unzipSync } from 'fflate';
 
 const ROOT = '/tmp/istorya-export-options-e2e';

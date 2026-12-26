@@ -14,7 +14,7 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
 | 3. Story intelligence and spoiler protection | Implemented and tested | Reader profiles, progression, nested reveal conditions, manual overrides and audit log, reader-safe search and exports, bookmarks, annotations, reader-filtered graph/map, local AI manager, permissions, evaluations, spoiler matrix tests, progression-impact preview, offline language scanner |
 | 4. Visual worldbuilding | Implemented core surfaces; advanced map tooling open | Seven graph presets and five layouts, bidirectional wiki edge editing, maps with parent maps, markers, layers, terrain/river/road features and presets, backgrounds, square and hex grids with scale, snapshot comparison and layer restore, continuity checks, rich exports, reader filtering, undo/redo |
 | 5. Portability and customization | Sync and data portability largely implemented; encryption and advanced production open | Desktop TLS host, QR pairing, all-project sharing, automatic download/publish sync, push/pull, conflict copies and review, backup policy/full backups, archive retention/restore, portable packages, import for nine formats, project and reader exports, book front matter and trim/bleed PDF options |
-| 6. Stabilization and release | In progress | CI runs Rust format, clippy, tests, cargo audit, frontend checks, Playwright, and Tauri shell format/clippy on Linux, Windows, and macOS; contrast and 150% text scaling checks run; artifact validation exists; performance, updater, release packaging, coverage, manual accessibility, and owner sign-off remain |
+| 6. Stabilization and release | In progress | CI runs Rust format, clippy, tests, cargo audit, frontend checks, Playwright, frontend and Rust coverage, and Tauri shell format/clippy on Linux, Windows, and macOS; contrast and 150% text scaling checks run; artifact validation exists; performance, updater, release packaging, manual accessibility, and owner sign-off remain |
 
 ## Implemented now
 
@@ -200,8 +200,8 @@ offline language rules and broader browser spellcheck integration.
   tests cover series-scale and map-scale budgets.
 - Manual keyboard and screen reader accessibility passes; automated contrast and
   150% text scaling checks run in CI.
-- Security review, threat-model review, frontend coverage and coverage
-  thresholds, and the full release checklist.
+- Security review, threat-model review, stricter critical-area coverage
+  targets, and the full release checklist.
 - Final owner sign-off on `MVP_ACCEPTANCE_CHECKLIST.md`.
 
 ## Limits

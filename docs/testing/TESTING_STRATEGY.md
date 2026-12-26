@@ -242,11 +242,13 @@ and target laptop measurements remain pending.
 ## Coverage targets (R-25.9)
 
 Rust coverage is collected in CI with `cargo llvm-cov --workspace` and uploaded
-as an `lcov.info` artifact. Stricter targets apply to spoiler enforcement,
-authentication, transactions, sync, backups, the plugin sandbox, and AI opt-out
-(R-25.9). Numeric thresholds and frontend coverage remain open; this strategy
-does not invent percentages. What holds from day one: every requirement marked
-COMPLETED has acceptance tests (R-2.4), and every security mitigation in
+as an `lcov.info` artifact. Frontend coverage is collected during Playwright
+runs by `monocart-reporter`, uploaded as `frontend-coverage`, and enforced in
+`playwright.config.ts` at 60% statements, 60% lines, 50% branches, and 52%
+functions over application TypeScript sources. Stricter targets still apply to
+spoiler enforcement, authentication, transactions, sync, backups, the plugin
+sandbox, and AI opt-out (R-25.9). Every requirement marked COMPLETED has
+acceptance tests (R-2.4), and every security mitigation in
 `docs/security/THREAT_MODEL.md` names its validation method.
 
 ## CI gates (IMPLEMENTED BASELINE, R-27.2, R-25.10)
