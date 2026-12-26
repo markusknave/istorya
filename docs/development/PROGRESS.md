@@ -156,8 +156,6 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
   relationships are included, and the audit log records manual overrides.
 - Extend offline language rules beyond repeated words, spacing, and repeated
   punctuation, and add browser spellcheck integration.
-- Plugin/cache paths do not exist yet; document them as post-MVP rather than
-  reader-facing surfaces.
 
 ### Phase 4
 
@@ -173,8 +171,8 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
 - Additional book-production templates, custom front matter, and print-ready
   trim/bleed PDF options.
 - AI-assisted structure proposals for imports with explicit approval (R-15.2).
-- Plugin foundations: permission model, schema reservations, and security review
-  inputs.
+- Plugin execution remains post-MVP; the permission model, reserved schema, and
+  security review inputs are documented in `PLUGIN_SDK.md` and `DATA_FORMAT.md`.
 
 ### Phase 6
 

@@ -2,11 +2,11 @@
 
 Status: POST-MVP. The entire plugin platform described here is post-MVP
 (R-16.1 through R-16.7). No SDK code, plugin manifest format, registry table,
-or sandbox exists in the repository as of 2026-11-29; `plugin_registry` and
-`plugin_permissions` are named as reserved schema (DATA_FORMAT) and are not
-part of schema v1. This document records approved direction so plugin
-decisions stay consistent with the security model. Requirements: R-16.x,
-R-14.3, R-10.1, R-22.3.
+or sandbox exists in the repository as of 2026-12-26; `plugin_registry` and
+`plugin_permissions` remain reserved schema (DATA_FORMAT) and are not part of
+schema v17. This document records the approved permission model, security
+review inputs, and direction so plugin decisions stay consistent with the
+security model. Requirements: R-16.x, R-14.3, R-10.1, R-22.3.
 
 ## Principles
 
