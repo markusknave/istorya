@@ -61,6 +61,63 @@ import {
   WarningIcon,
 } from './Icons';
 
+const FRONT_MATTER_TEMPLATES: Record<string, string> = {
+  custom: '',
+  dedication: 'For everyone who kept reading.\n\n— The Author',
+  copyright: 'Copyright © The Author. All rights reserved.',
+  acknowledgments: 'Acknowledgments\n\nThank you to the readers and editors who shaped this book.',
+  epigraph: '“A story is a road that remembers everyone who walked it.”',
+};
+
+type BookLayoutTemplate = {
+  titlePage: boolean;
+  toc: boolean;
+  numberChapters: boolean;
+  pageSize: 'letter' | 'a4' | 'a5' | '6x9';
+  bleed: boolean;
+  header: string;
+  footer: string;
+};
+
+const BOOK_LAYOUT_TEMPLATES: Record<string, BookLayoutTemplate> = {
+  manuscript: {
+    titlePage: true,
+    toc: true,
+    numberChapters: true,
+    pageSize: 'letter',
+    bleed: false,
+    header: '',
+    footer: '',
+  },
+  trade: {
+    titlePage: true,
+    toc: true,
+    numberChapters: true,
+    pageSize: '6x9',
+    bleed: false,
+    header: '',
+    footer: '{page}',
+  },
+  print: {
+    titlePage: true,
+    toc: true,
+    numberChapters: true,
+    pageSize: '6x9',
+    bleed: true,
+    header: '',
+    footer: '{page}',
+  },
+  largePrint: {
+    titlePage: true,
+    toc: true,
+    numberChapters: true,
+    pageSize: 'a5',
+    bleed: false,
+    header: '',
+    footer: '{page}',
+  },
+};
+
 interface Props {
   snapshot: ProjectSnapshot;
   settings: AppSettings;
@@ -613,6 +670,8 @@ export function Workspace({
   const [exportHeader, setExportHeader] = useState('');
   const [exportFooter, setExportFooter] = useState('');
   const [exportFrontMatter, setExportFrontMatter] = useState('');
+  const [frontMatterTemplate, setFrontMatterTemplate] = useState('custom');
+  const [layoutTemplate, setLayoutTemplate] = useState('custom');
   const [exportPageSize, setExportPageSize] = useState<'letter' | 'a4' | 'a5' | '6x9'>('letter');
   const [exportBleed, setExportBleed] = useState(false);
   const [calendarOffset, setCalendarOffset] = useState(0);
@@ -4973,6 +5032,33 @@ pre { overflow-x: auto; padding: 0.75rem; background: #f4f4f4; }
 
               <details className="export-options">
                 <summary>Book export options</summary>
+                <label className="field">
+                  <span>Layout template</span>
+                  <select
+                    value={layoutTemplate}
+                    onChange={(event) => {
+                      const name = event.target.value;
+                      setLayoutTemplate(name);
+                      const template = BOOK_LAYOUT_TEMPLATES[name];
+                      if (!template) {
+                        return;
+                      }
+                      setExportTitlePage(template.titlePage);
+                      setExportToc(template.toc);
+                      setExportNumberChapters(template.numberChapters);
+                      setExportPageSize(template.pageSize);
+                      setExportBleed(template.bleed);
+                      setExportHeader(template.header);
+                      setExportFooter(template.footer);
+                    }}
+                  >
+                    <option value="custom">Custom</option>
+                    <option value="manuscript">Standard manuscript</option>
+                    <option value="trade">Trade 6 x 9</option>
+                    <option value="print">Print 6 x 9 with bleed</option>
+                    <option value="largePrint">Large print A5</option>
+                  </select>
+                </label>
                 <label className="checkbox-row">
                   <input
                     type="checkbox"
@@ -4996,6 +5082,26 @@ pre { overflow-x: auto; padding: 0.75rem; background: #f4f4f4; }
                     onChange={(event) => setExportNumberChapters(event.target.checked)}
                   />
                   <span>Number chapters</span>
+                </label>
+                <label className="field">
+                  <span>Front matter template</span>
+                  <select
+                    value={frontMatterTemplate}
+                    onChange={(event) => {
+                      const name = event.target.value;
+                      setFrontMatterTemplate(name);
+                      const template = FRONT_MATTER_TEMPLATES[name];
+                      if (name !== 'custom' && template) {
+                        setExportFrontMatter(template);
+                      }
+                    }}
+                  >
+                    <option value="custom">Custom</option>
+                    <option value="dedication">Dedication</option>
+                    <option value="copyright">Copyright</option>
+                    <option value="acknowledgments">Acknowledgments</option>
+                    <option value="epigraph">Epigraph</option>
+                  </select>
                 </label>
                 <label className="field">
                   <span>Front matter</span>

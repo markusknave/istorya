@@ -24,12 +24,17 @@ test('book export options add title page, contents, numbering, and running heade
   await onboard(page);
   await page.getByLabel('Manuscript text').fill('A **bold** road.');
   await page.getByText('Book export options').click();
+  await page.getByLabel('Layout template').selectOption('trade');
+  await expect(page.getByLabel('PDF page size')).toHaveValue('6x9');
+  await expect(page.getByLabel('Page footer')).toHaveValue('{page}');
+  await page.getByLabel('Front matter template').selectOption('copyright');
+  await expect(page.getByRole('textbox', { name: 'Front matter' })).toHaveValue(/Copyright/);
   await page.getByLabel('Title page').check();
   await page.getByLabel('Table of contents').check();
   await page.getByLabel('Number chapters').check();
   await page.getByLabel('Page header').fill('Salt Road Header');
   await page.getByLabel('Page footer').fill('Salt Road Footer {page}/{pages}');
-  await page.getByLabel('Front matter').fill('For the test readers.');
+  await page.getByRole('textbox', { name: 'Front matter' }).fill('For the test readers.');
   await page.getByLabel('PDF page size').selectOption('6x9');
   await page.getByLabel('Include print bleed').check();
 

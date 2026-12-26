@@ -99,7 +99,9 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
   password protection, entry count cap, uncompressed size cap, and path
   containment. EPUB, DOCX, and PDF exports
   support an optional title page, table of contents, chapter numbering, running
-  header, footer, and custom front matter; PDF replaces `{page}` and `{pages}`
+  header, footer, custom front matter, front matter templates, and book layout
+  templates for manuscript, trade 6 x 9, print bleed, and large print A5; PDF
+  replaces `{page}` and `{pages}`
   placeholders and supports Letter, A4, A5, and 6 x 9 page sizes with optional
   print bleed and TrimBox metadata. Full backups support optional ZIP AES-256
   password encryption for manual save, preview, and restore into a new folder.
@@ -183,7 +185,6 @@ offline language rules and broader browser spellcheck integration.
 
 - App lock or project password and encrypted scheduled automatic backups
   (manual encrypted full backups are implemented, R-17.3).
-- Additional book layout and front-matter templates.
 - AI-assisted structure proposals for imports with explicit approval (R-15.2).
 - Plugin execution remains post-MVP; the permission model, reserved schema, and
   security review inputs are documented in `PLUGIN_SDK.md` and `DATA_FORMAT.md`.

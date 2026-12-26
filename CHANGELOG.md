@@ -43,8 +43,10 @@ Changelog. Versions follow semantic versioning once releases begin.
   missing or extra spaces, bracket spacing, and punctuation issues without
   loading an AI model.
 - Book export options for title page, table of contents, chapter numbering,
-  running header, footer, and custom front matter across EPUB, DOCX, and PDF
-  exports, plus PDF page sizes and optional print bleed.
+  running header, footer, custom front matter, front matter templates, and
+  layout templates for manuscript, trade 6 x 9, print bleed, and large print
+  across EPUB, DOCX, and PDF exports, plus PDF page sizes and optional print
+  bleed.
 - CI audits frontend and Rust dependencies, collects Rust coverage with
   `cargo llvm-cov`, runs Tauri shell format and clippy checks, and reports
   desktop shell checks on Linux, Windows, and macOS.
