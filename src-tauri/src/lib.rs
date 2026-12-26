@@ -64,6 +64,13 @@ struct UpdateInfoView {
     notes: Option<String>,
     published_at: Option<i64>,
     channel: UpdateChannel,
+    confirmation_token: String,
+}
+
+struct UpdateToken {
+    token: String,
+    channel: UpdateChannel,
+    version: String,
 }
 
 struct AppState {
@@ -71,6 +78,7 @@ struct AppState {
     gate: Mutex<AiGate>,
     project: Mutex<Option<Project>>,
     open_root: Arc<Mutex<Option<PathBuf>>>,
+    update_token: Mutex<Option<UpdateToken>>,
 }
 
 impl AppState {
@@ -95,6 +103,7 @@ impl AppState {
             gate: Mutex::new(gate),
             project: Mutex::new(None),
             open_root: Arc::new(Mutex::new(None)),
+            update_token: Mutex::new(None),
         }
     }
 }
@@ -149,27 +158,43 @@ fn build_updater(
 #[tauri::command]
 async fn updater_check(
     app: tauri::AppHandle,
-    channel: UpdateChannel,
+    state: State<'_, AppState>,
 ) -> Result<Option<UpdateInfoView>> {
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     {
+        let channel = state
+            .settings
+            .lock()
+            .map_err(poison)?
+            .load()?
+            .update_channel;
         let updater = build_updater(&app, channel)?;
         let update = updater
             .check()
             .await
             .map_err(|error| IstoryaError::io(format!("update check failed: {error}")))?;
-        Ok(update.map(|update| UpdateInfoView {
+        let Some(update) = update else {
+            *state.update_token.lock().map_err(poison)? = None;
+            return Ok(None);
+        };
+        let confirmation_token = uuid::Uuid::new_v4().to_string();
+        *state.update_token.lock().map_err(poison)? = Some(UpdateToken {
+            token: confirmation_token.clone(),
+            channel,
+            version: update.version.clone(),
+        });
+        Ok(Some(UpdateInfoView {
             current_version: update.current_version,
             version: update.version,
             notes: update.body,
             published_at: update.date.map(|date| date.unix_timestamp()),
             channel,
+            confirmation_token,
         }))
     }
     #[cfg(any(target_os = "android", target_os = "ios"))]
     {
-        let _ = app;
-        let _ = channel;
+        let _ = (app, state);
         Err(IstoryaError::invalid_input(
             "updates are managed by the app store on mobile",
         ))
@@ -177,15 +202,46 @@ async fn updater_check(
 }
 
 #[tauri::command]
-async fn updater_install(app: tauri::AppHandle, channel: UpdateChannel) -> Result<()> {
+async fn updater_install(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    confirmation_token: String,
+) -> Result<()> {
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     {
+        let expected = state
+            .update_token
+            .lock()
+            .map_err(poison)?
+            .take()
+            .ok_or_else(|| IstoryaError::invalid_input("check for updates before installing"))?;
+        if expected.token != confirmation_token {
+            return Err(IstoryaError::invalid_input(
+                "update confirmation does not match the checked update",
+            ));
+        }
+        let channel = state
+            .settings
+            .lock()
+            .map_err(poison)?
+            .load()?
+            .update_channel;
+        if channel != expected.channel {
+            return Err(IstoryaError::invalid_input(
+                "update channel changed; check for updates again",
+            ));
+        }
         let updater = build_updater(&app, channel)?;
         let update = updater
             .check()
             .await
             .map_err(|error| IstoryaError::io(format!("update check failed: {error}")))?
             .ok_or_else(|| IstoryaError::not_found("no update is available for this channel"))?;
+        if update.version != expected.version {
+            return Err(IstoryaError::invalid_input(
+                "available update changed; check for updates again",
+            ));
+        }
         update
             .download_and_install(|_, _| {}, || {})
             .await
@@ -201,8 +257,7 @@ async fn updater_install(app: tauri::AppHandle, channel: UpdateChannel) -> Resul
     }
     #[cfg(any(target_os = "android", target_os = "ios"))]
     {
-        let _ = app;
-        let _ = channel;
+        let _ = (app, state, confirmation_token);
         Err(IstoryaError::invalid_input(
             "updates are managed by the app store on mobile",
         ))

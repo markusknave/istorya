@@ -150,9 +150,10 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
 ### Verification and CI
 
 - CI runs `cargo fmt --check`, clippy, workspace tests, Rust coverage output via
-  `cargo llvm-cov`, frontend dependency audit, typecheck/build, 89 Playwright
-  tests with frontend coverage thresholds, and desktop shell format and clippy
-  checks on Ubuntu, Windows, and macOS.
+  `cargo llvm-cov` with an 80% global line gate and critical-file thresholds,
+  frontend dependency audit, typecheck/build, 89 Playwright tests with frontend
+  coverage thresholds, and desktop shell format and clippy checks on Ubuntu,
+  Windows, and macOS.
 - Settings includes a local-only diagnostic report with copy and manual GitHub
   issue actions.
 - Dedicated tests cover spoiler matrix, AI manager/opt-out, reader, canon, maps,
@@ -161,6 +162,14 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
   pair/download/push/pull/conflict/auto-sync.
 - `pnpm release:validate` verifies APK signatures, hashes, universal ABI
   coverage, arm64-only packaging, and the Windows executable when present.
+- Coverage gates enforce 80% Rust lines globally plus critical-file thresholds
+  in `scripts/check-rust-coverage.mjs`, and stricter frontend file thresholds
+  for reader export, offline language checks, and PDF layout.
+- Focused security review of the updater/release pipeline and encrypted
+  backup/portable code found no critical or high findings; fixes landed for
+  updater confirmation tokens and persisted-channel binding, pre-publish
+  signature/version verification, backup key creation mode, encrypted
+  passphrase minimum length, and restore path canonicalization.
 - The Playwright accessibility spec verifies light and dark theme token contrast
   at or above 4.5:1 for body, muted, panel, accent, success, warning, and error
   text.
@@ -201,8 +210,8 @@ offline language rules and broader browser spellcheck integration.
   tests cover series-scale and map-scale budgets.
 - Manual keyboard and screen reader accessibility passes; automated contrast and
   150% text scaling checks run in CI.
-- Security review, threat-model review, stricter critical-area coverage
-  targets, and the full release checklist.
+- Backend enforcement for app lock beyond the renderer gate, broader
+  threat-model review, and the full release checklist.
 - Final owner sign-off on `MVP_ACCEPTANCE_CHECKLIST.md`.
 
 ## Limits
@@ -215,6 +224,10 @@ offline language rules and broader browser spellcheck integration.
   files remain unencrypted.
 - Conflict review includes paragraph-level comparison and a paragraph merge
   builder; semantic/manual merge of arbitrary structural changes is still manual.
+- App lock gates the interface only in the current build; IPC commands remain
+  callable by code running in the webview until backend lock state is enforced.
+  The browser preview uses an unsalted SHA-256 hash for app lock, which is only
+  a preview fallback and not the desktop implementation.
 - Plugins are post-MVP; no plugin execution or cache layer exists.
 - Desktop installers and updater channels have a tag-driven release workflow
   but no tagged release or update has been published yet; test APKs are signed

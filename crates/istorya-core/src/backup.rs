@@ -118,6 +118,20 @@ pub fn restore_full_backup(
     restore_full_backup_with_password(project, archive, destination, None)
 }
 
+fn normalized_path(path: &Path) -> PathBuf {
+    if let Ok(canonical) = path.canonicalize() {
+        return canonical;
+    }
+    if let Some(parent) = path.parent() {
+        if let Ok(canonical) = parent.canonicalize() {
+            if let Some(name) = path.file_name() {
+                return canonical.join(name);
+            }
+        }
+    }
+    path.to_path_buf()
+}
+
 pub fn restore_full_backup_with_password(
     project: &Project,
     archive: &Path,
@@ -127,7 +141,7 @@ pub fn restore_full_backup_with_password(
     if !archive.is_file() {
         return Err(IstoryaError::not_found("backup archive not found"));
     }
-    if destination.starts_with(project.root()) {
+    if normalized_path(destination).starts_with(normalized_path(project.root())) {
         return Err(IstoryaError::invalid_input(
             "restore destination must be outside the open project",
         ));
@@ -287,6 +301,11 @@ pub fn local_backup_key(path: &Path) -> Result<String> {
     let key = hex::encode(bytes);
     let mut options = std::fs::OpenOptions::new();
     options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
     match options.open(path) {
         Ok(mut file) => {
             file.write_all(key.as_bytes())?;

@@ -113,6 +113,13 @@ impl Project {
         let temporary = tempfile::tempdir()?;
         let database = self.db().backup_to(temporary.path())?;
         let password = password.map(str::trim).filter(|value| !value.is_empty());
+        if let Some(password) = password {
+            if password.chars().count() < 12 {
+                return Err(IstoryaError::invalid_input(
+                    "encrypted package password must be at least 12 characters",
+                ));
+            }
+        }
         let plain = FileOptions::default().compression_method(CompressionMethod::Deflated);
         let options = match password {
             Some(password) => plain.with_aes_encryption(AesMode::Aes256, password),

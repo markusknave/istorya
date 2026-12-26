@@ -79,7 +79,9 @@ jobs:
         with:
           tool: cargo-llvm-cov
       - name: Collect Rust coverage
-        run: cargo llvm-cov --workspace --lcov --output-path lcov.info
+        run: cargo llvm-cov --workspace --fail-under-lines 80 --lcov --output-path lcov.info
+      - name: Check critical Rust coverage
+        run: node scripts/check-rust-coverage.mjs lcov.info
       - uses: actions/upload-artifact@v4
         with:
           name: rust-coverage

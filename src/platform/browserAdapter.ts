@@ -1322,7 +1322,8 @@ export const browserApi: IstoryaApi = {
     return { ...getState().settings };
   },
 
-  async updaterCheck(channel: UpdateChannel): Promise<UpdateInfo | null> {
+  async updaterCheck(): Promise<UpdateInfo | null> {
+    const channel = getState().settings.updateChannel;
     let response: Response;
     try {
       response = await fetch(UPDATE_MANIFESTS[channel], {
@@ -1361,10 +1362,11 @@ export const browserApi: IstoryaApi = {
       notes: typeof manifest.notes === 'string' ? manifest.notes : null,
       publishedAt,
       channel,
+      confirmationToken: crypto.randomUUID(),
     };
   },
 
-  async updaterInstall(): Promise<void> {
+  async updaterInstall(_confirmationToken: string): Promise<void> {
     fail('Updates install only in the desktop application.');
   },
 

@@ -121,7 +121,7 @@ export function SettingsScreen({
     setUpdateInfo(null);
     setUpdateMessage('Checking for updates…');
     try {
-      const info = await api.updaterCheck(settings.updateChannel);
+      const info = await api.updaterCheck();
       if (info) {
         setUpdateInfo(info);
         setUpdateMessage(`Istorya ${info.version} is available on the ${info.channel} channel.`);
@@ -141,7 +141,7 @@ export function SettingsScreen({
     setUpdateBusy(true);
     setUpdateMessage('Downloading and installing the update. Istorya will restart when ready.');
     try {
-      await api.updaterInstall(settings.updateChannel);
+      await api.updaterInstall(updateInfo?.confirmationToken ?? '');
     } catch (failure) {
       setError(messageOf(failure));
       setUpdateMessage('The update was not installed. The current version is unchanged.');

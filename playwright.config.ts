@@ -11,6 +11,12 @@ const COVERAGE_THRESHOLDS: Record<
   lines: 60,
 };
 
+const CRITICAL_FILE_LINE_THRESHOLDS: Record<string, number> = {
+  'readerExport.ts': 75,
+  'localLanguage.ts': 80,
+  'textPdf.ts': 90,
+};
+
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
@@ -50,6 +56,21 @@ export default defineConfig({
                   : [];
               },
             );
+            for (const [file, minimum] of Object.entries(
+              CRITICAL_FILE_LINE_THRESHOLDS,
+            )) {
+              const match = results.files.find(
+                (entry) =>
+                  entry.sourcePath.endsWith(`/${file}`) ||
+                  entry.sourcePath === file,
+              );
+              if (!match) continue;
+              const value = match.summary.lines.pct;
+              const numeric = typeof value === 'number' ? value : 0;
+              if (numeric < minimum) {
+                failures.push(`${file} lines ${numeric.toFixed(2)}% < ${minimum}%`);
+              }
+            }
             if (failures.length > 0) {
               throw new Error(
                 `Frontend coverage below threshold: ${failures.join(', ')}`,

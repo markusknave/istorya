@@ -42,6 +42,7 @@ export interface UpdateInfo {
   notes: string | null;
   publishedAt: number | null;
   channel: UpdateChannel;
+  confirmationToken: string;
 }
 
 export interface AiStatus {

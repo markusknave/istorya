@@ -76,7 +76,8 @@ and copies its `latest.json` to the rolling channel release tag
 - [ ] Installers and archives are built from the tagged commit.
 - [ ] Checksums are published next to artifacts.
 - [ ] Signatures exist for updater packages and `latest.json` merged the Linux,
-  Windows, and both macOS targets.
+  Windows, and both macOS targets; publish job `scripts/updater-verify` passes
+  for every platform and refuses channel downgrades.
 - [ ] Artifacts contain no secrets, test projects, local paths, or build caches.
 - [ ] Download and install each artifact once from the release page.
 

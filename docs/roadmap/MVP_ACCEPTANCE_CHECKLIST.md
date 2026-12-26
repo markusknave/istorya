@@ -433,9 +433,11 @@ R-16.7, R-19.1, R-19.2. They appear only in
 - [ ] Backup, recovery, corruption, interruption, conflict, restore, migration
   tests (R-25.8) — evidence: test
 - [ ] Coverage measured with stricter targets for spoiler, auth, transactions,
-  sync, backups, sandbox, AI opt-out (R-25.9) — Rust LCOV and Playwright
-  frontend coverage with 60% statement/line, 50% branch, and 52% function
-  thresholds run in CI; stricter critical-area targets remain
+  sync, backups, sandbox, AI opt-out (R-25.9) — Rust coverage enforces 80%
+  global lines plus critical-file thresholds in `check-rust-coverage.mjs`;
+  Playwright enforces 60% statement/line, 50% branch, 52% function plus stricter
+  frontend export and language file targets; plugin sandbox is post-MVP and has
+  no executable paths; evidence: CI coverage gates
 - [ ] Milestones produce working functionality, build, tests, docs, ADRs,
   progress and registry updates (R-26.1) — evidence: document
 - [ ] Repository and environment inspected before significant changes,

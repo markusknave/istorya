@@ -241,15 +241,19 @@ and target laptop measurements remain pending.
 
 ## Coverage targets (R-25.9)
 
-Rust coverage is collected in CI with `cargo llvm-cov --workspace` and uploaded
-as an `lcov.info` artifact. Frontend coverage is collected during Playwright
-runs by `monocart-reporter`, uploaded as `frontend-coverage`, and enforced in
+Rust coverage is collected in CI with `cargo llvm-cov --workspace
+--fail-under-lines 80` and uploaded as an `lcov.info` artifact.
+`scripts/check-rust-coverage.mjs` enforces critical-file line thresholds:
+`ai.rs` 90%, `ai_manager.rs` 75%, `backup.rs` 85%, `db.rs` 65%, `map.rs` 80%,
+`portable.rs` 65%, `reader.rs` 75%, `settings.rs` 75%, `sync.rs` 85%, and
+`updater.rs` 90%. Frontend coverage is collected during Playwright runs by
+`monocart-reporter`, uploaded as `frontend-coverage`, and enforced in
 `playwright.config.ts` at 60% statements, 60% lines, 50% branches, and 52%
-functions over application TypeScript sources. Stricter targets still apply to
-spoiler enforcement, authentication, transactions, sync, backups, the plugin
-sandbox, and AI opt-out (R-25.9). Every requirement marked COMPLETED has
-acceptance tests (R-2.4), and every security mitigation in
-`docs/security/THREAT_MODEL.md` names its validation method.
+functions over application TypeScript sources, with stricter line targets of
+75% for `readerExport.ts`, 80% for `localLanguage.ts`, and 90% for `textPdf.ts`.
+The plugin sandbox is post-MVP and has no executable paths to measure. Every
+requirement marked COMPLETED has acceptance tests (R-2.4), and every security
+mitigation in `docs/security/THREAT_MODEL.md` names its validation method.
 
 ## CI gates (IMPLEMENTED BASELINE, R-27.2, R-25.10)
 
@@ -263,10 +267,13 @@ hashes, signatures, ABI contents, and the Windows executable when built.
 packages desktop bundles on Windows, Linux, and both macOS architectures through
 `tauri-action`. It publishes GitHub Releases, uploads signed updater artifacts,
 and copies each merged `latest.json` to the rolling `updater-stable`,
-`updater-beta`, or `updater-development` channel release. Settings tests cover
-channel selection, manifest changes, explicit confirmation, declining without
-installation, and channel persistence. Static-analysis hardening beyond clippy
-and a first tagged release run remain open. Release gates before any GitHub
-Release (R-25.10): critical tests pass, no unresolved critical or high security
-findings, migrations and backups validated, builds produced, spoiler suite green,
-and documentation updated to match the release (R-28.2).
+`updater-beta`, or `updater-development` channel release. Before publishing, the
+publish job runs `scripts/updater-verify` to verify each platform minisign
+signature against `UPDATER_PUBKEY`, bind the signed version to `latest.json`, and
+reject a channel downgrade against the previous channel manifest. Settings tests
+cover channel selection, manifest changes, explicit confirmation, declining
+without installation, and channel persistence. Static-analysis hardening beyond
+clippy and a first tagged release run remain open. Release gates before any
+GitHub Release (R-25.10): critical tests pass, no unresolved critical or high
+security findings, migrations and backups validated, builds produced, spoiler
+suite green, and documentation updated to match the release (R-28.2).

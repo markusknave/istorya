@@ -60,6 +60,11 @@ fn encrypted_portable_package_requires_password() {
     let project =
         Project::create(&dir.path().join("Salt Road"), "The Salt Road", "A. Writer").unwrap();
     let archive = dir.path().join("protected.istorya.zip");
+    assert!(
+        project
+            .export_portable_package_with_password(Some(&archive), Some("short"))
+            .is_err()
+    );
     project
         .export_portable_package_with_password(Some(&archive), Some("correct horse"))
         .unwrap();

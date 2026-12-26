@@ -156,12 +156,29 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - name: Download updater manifest from draft release
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Download release assets and previous channel manifest
         env:
           TAG: ${{ github.ref_name }}
+          CHANNEL: ${{ needs.metadata.outputs.channel }}
         run: |
-          mkdir -p release-assets
-          gh release download "$TAG" --pattern latest.json --dir release-assets --clobber
+          mkdir -p release-assets previous-channel
+          gh release download "$TAG" --dir release-assets --clobber
+          channel_tag="updater-$CHANNEL"
+          if gh release view "$channel_tag" >/dev/null 2>&1; then
+            gh release download "$channel_tag" --pattern latest.json --dir previous-channel --clobber || true
+          fi
+      - name: Verify updater signatures and manifest versions
+        env:
+          UPDATER_PUBKEY: ${{ vars.UPDATER_PUBKEY }}
+          CHANNEL: ${{ needs.metadata.outputs.channel }}
+        run: |
+          args=(release-assets/latest.json "$UPDATER_PUBKEY" release-assets)
+          if [[ -f previous-channel/latest.json ]]; then
+            args+=(previous-channel/latest.json)
+          fi
+          cargo run --quiet --locked --release --manifest-path scripts/updater-verify/Cargo.toml -- "${args[@]}"
       - name: Publish desktop release
         env:
           TAG: ${{ github.ref_name }}
