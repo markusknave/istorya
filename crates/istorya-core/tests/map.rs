@@ -335,3 +335,65 @@ fn reader_maps_hide_hidden_entities_and_author_only_markers() {
     assert!(project.maps().unwrap().is_empty());
     assert!(project.map(&map.id).is_err());
 }
+
+#[test]
+fn map_layers_store_blend_modes_and_group_names() {
+    let dir = tempdir().unwrap();
+    let project = create_project(dir.path());
+    let map = project
+        .create_map(&NewMapInput {
+            title: "Layered".into(),
+            width: Some(800.0),
+            height: Some(600.0),
+            parent_map_id: None,
+        })
+        .unwrap();
+    let layer = project.create_map_layer(&map.id, "Water").unwrap();
+    assert_eq!(layer.blend_mode, "normal");
+    assert_eq!(layer.group_name, "");
+
+    let updated = project
+        .set_map_layer_appearance(&layer.id, Some("multiply"), Some("Terrain"))
+        .unwrap();
+    assert_eq!(updated.blend_mode, "multiply");
+    assert_eq!(updated.group_name, "Terrain");
+    assert!(
+        project
+            .set_map_layer_appearance(&layer.id, Some("invalid"), None)
+            .is_err()
+    );
+    assert!(
+        project
+            .set_map_layer_appearance(&layer.id, None, Some(&"x".repeat(81)))
+            .is_err()
+    );
+
+    let persisted = project
+        .map(&map.id)
+        .unwrap()
+        .layers
+        .into_iter()
+        .find(|item| item.id == layer.id)
+        .unwrap();
+    assert_eq!(persisted.blend_mode, "multiply");
+    assert_eq!(persisted.group_name, "Terrain");
+
+    let duplicate = project.duplicate_map_layer(&layer.id).unwrap();
+    assert_eq!(duplicate.blend_mode, "multiply");
+    assert_eq!(duplicate.group_name, "Terrain");
+
+    let snapshot = project.create_map_snapshot(&map.id, "Appearance").unwrap();
+    project
+        .set_map_layer_appearance(&layer.id, Some("screen"), Some("Edited"))
+        .unwrap();
+    let restored = project
+        .restore_map_layer_from_snapshot(&snapshot.id, &layer.id)
+        .unwrap();
+    let restored_layer = restored
+        .layers
+        .iter()
+        .find(|item| item.id == layer.id)
+        .unwrap();
+    assert_eq!(restored_layer.blend_mode, "multiply");
+    assert_eq!(restored_layer.group_name, "Terrain");
+}

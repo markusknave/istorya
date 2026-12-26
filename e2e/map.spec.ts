@@ -125,6 +125,11 @@ test('map layers hide their markers on the canvas', async ({ page }) => {
   await page.getByLabel('Show Secrets').check();
   await expect(page.getByText('North Ford', { exact: true })).toBeVisible();
 
+  await page.getByLabel('Blend mode for Secrets').selectOption('multiply');
+  await page.getByLabel('Group for Secrets').fill('Hidden routes');
+  await page.getByLabel('Group for Secrets').press('Enter');
+  await expect(page.getByLabel('Blend mode for Secrets')).toHaveValue('multiply');
+
   await page.getByText('Export options').click();
   await page.getByLabel('Export layer Secrets').uncheck();
   const downloadPromise = page.waitForEvent('download');
@@ -132,6 +137,11 @@ test('map layers hide their markers on the canvas', async ({ page }) => {
   const download = await downloadPromise;
   const exported = await readFile((await download.path())!, 'utf8');
   expect(exported).not.toContain('North Ford');
+  await page.getByLabel('Export layer Secrets').check();
+  const blendedPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export SVG' }).click();
+  const blended = await readFile((await (await blendedPromise).path())!, 'utf8');
+  expect(blended).toContain('mix-blend-mode:multiply');
 });
 
 test('maps can nest and navigate between parent and child', async ({ page }) => {

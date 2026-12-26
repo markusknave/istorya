@@ -20,7 +20,7 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
 
 ### Storage and editing
 
-- Per-project schema version 17 with WAL, foreign keys, migrations, pre-migration
+- Per-project schema version 18 with WAL, foreign keys, migrations, pre-migration
   `VACUUM INTO` backups, integrity checks, atomic writes, and path containment.
 - Markdown manuscript tree with books, chapters, scenes, stable UUIDs, front
   matter, external-change reconciliation, autosave, crash recovery, version
@@ -44,15 +44,16 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
   edge editing, wiki navigation, and reader-filtered graphs.
 - Maps with parent/child relationships, markers linked to wiki entities and
   progression-based visibility, layers, terrain/river/road features and terrain
-  presets, square and hex grid settings with scale/unit, background image import,
+  presets, square and hex grid settings with scale/unit, blend modes and group
+  labels, background image import,
   snapshot create/compare/restore/delete with single-layer restore, continuity
   warnings, reader-filtered view, undo/redo, and SVG, PNG, JPEG, and PDF export.
 - Chapter-based progression marker visibility and reader preview for maps.
 - Map scale test covers 200 markers, 10 layers, 40 features, snapshot restore,
   and reader-filtered output within the documented ceilings.
-- Map layers support visibility, opacity, locking, ordering, and duplication;
-  locked layers block marker dragging, and duplicated layers copy their features
-  and markers.
+- Map layers support visibility, opacity, locking, ordering, duplication,
+  blend modes, and group labels; locked layers block marker dragging, and
+  duplicated layers copy their features and markers.
 - Map export options control output width, transparent PNG/SVG background, grid
   and distance bar visibility, PNG/PDF legend, layer selection, and PDF page
   layout. Map snapshots can be compared with the current map before restore, and
@@ -171,7 +172,7 @@ offline language rules and broader browser spellcheck integration.
 
 ### Phase 4
 
-- Terrain brushes and textures, blend modes, groups, map templates, bundled
+- Terrain brushes and textures, true layer grouping, map templates, bundled
   asset and attribution tracking, and stylus pressure.
 - Android tablet touch/stylus verification at the hardware level.
 

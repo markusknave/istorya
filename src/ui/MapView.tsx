@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { api } from '../platform/api';
 import { exportMap, type MapExportFormat, type MapPrintLayout } from './mapExport';
 import { hexGridPattern, readMapGrid, type MapGridSettings } from './mapGrid';
@@ -590,6 +590,34 @@ export function MapView({ profiles, documents }: MapViewProps) {
     setError(null);
     try {
       await api.setMapLayerProperties(layerId, Math.min(1, Math.max(0, opacity)), null);
+      await loadMap();
+    } catch (failure: unknown) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function setLayerBlendMode(layerId: string, blendMode: string) {
+    pushHistory();
+    setBusy(true);
+    setError(null);
+    try {
+      await api.setMapLayerAppearance(layerId, blendMode, null);
+      await loadMap();
+    } catch (failure: unknown) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function setLayerGroupName(layerId: string, groupName: string) {
+    pushHistory();
+    setBusy(true);
+    setError(null);
+    try {
+      await api.setMapLayerAppearance(layerId, null, groupName);
       await loadMap();
     } catch (failure: unknown) {
       setError(failure instanceof Error ? failure.message : String(failure));
@@ -1430,6 +1458,40 @@ export function MapView({ profiles, documents }: MapViewProps) {
                   }
                 />
               </label>
+              <label className="map-layer-blend">
+                <span>Blend</span>
+                <select
+                  value={layer.blendMode ?? 'normal'}
+                  aria-label={`Blend mode for ${layer.title}`}
+                  onChange={(event) => void setLayerBlendMode(layer.id, event.target.value)}
+                >
+                  <option value="normal">Normal</option>
+                  <option value="multiply">Multiply</option>
+                  <option value="screen">Screen</option>
+                  <option value="overlay">Overlay</option>
+                  <option value="darken">Darken</option>
+                  <option value="lighten">Lighten</option>
+                </select>
+              </label>
+              <label className="map-layer-group">
+                <span>Group</span>
+                <input
+                  defaultValue={layer.groupName ?? ''}
+                  placeholder="Ungrouped"
+                  aria-label={`Group for ${layer.title}`}
+                  onBlur={(event) => {
+                    const next = event.target.value.trim();
+                    if (next !== (layer.groupName ?? '')) {
+                      void setLayerGroupName(layer.id, next);
+                    }
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.currentTarget.blur();
+                    }
+                  }}
+                />
+              </label>
               <label className="map-layer-lock">
                 <input
                   type="checkbox"
@@ -1660,6 +1722,9 @@ export function MapView({ profiles, documents }: MapViewProps) {
                 <g
                   key={feature.id}
                   opacity={layer?.opacity ?? 1}
+                  style={{
+                    mixBlendMode: (layer?.blendMode ?? 'normal') as CSSProperties['mixBlendMode'],
+                  }}
                   className={`map-feature ${selectedFeatureId === feature.id ? 'is-selected' : ''}`}
                   onClick={(event) => {
                     event.stopPropagation();
@@ -1714,6 +1779,9 @@ export function MapView({ profiles, documents }: MapViewProps) {
                 <g
                   key={marker.id}
                   opacity={layer?.opacity ?? 1}
+                  style={{
+                    mixBlendMode: (layer?.blendMode ?? 'normal') as CSSProperties['mixBlendMode'],
+                  }}
                   className={`map-marker ${selectedMarkerId === marker.id ? 'is-selected' : ''}`}
                   onClick={(event) => {
                     event.stopPropagation();

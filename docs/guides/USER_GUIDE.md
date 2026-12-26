@@ -75,8 +75,9 @@ encrypted manual transfer.
 - The wiki has configurable entity types, profile fields, aliases,
   relationships, references, custom fields, canon branches, reveal conditions,
   and mention scanning.
-- Maps have markers, layers, backgrounds, features and terrain presets, square
-  and hex grids, snapshots with comparison and single-layer restore, continuity
+- Maps have markers, layers with opacity, locks, blend modes, and group labels,
+  backgrounds, features and terrain presets, square and hex grids, snapshots
+  with comparison and single-layer restore, continuity
   checks, new entities created from markers, and export options for size,
   transparent background, grid, distance bar, legend, layer selection, and PDF
   page layout.

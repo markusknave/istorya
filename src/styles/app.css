@@ -3028,6 +3028,19 @@ span.wiki-mention-document {
   cursor: pointer;
 }
 
+.map-layer-blend,
+.map-layer-group {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.map-layer-group input {
+  width: 6.5rem;
+}
+
 .map-continuity {
   padding: 0.6rem 0.8rem;
   border: 1px solid var(--border);

@@ -423,6 +423,8 @@ export interface MapLayerView {
   visible: boolean;
   opacity: number;
   locked: boolean;
+  blendMode?: string;
+  groupName?: string;
 }
 
 export interface MapFeatureView {

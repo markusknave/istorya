@@ -1085,6 +1085,18 @@ fn set_map_layer_properties(
 }
 
 #[tauri::command]
+fn set_map_layer_appearance(
+    state: State<'_, AppState>,
+    layer_id: String,
+    blend_mode: Option<String>,
+    group_name: Option<String>,
+) -> Result<MapLayerView> {
+    with_project(&state, |project| {
+        project.set_map_layer_appearance(&layer_id, blend_mode.as_deref(), group_name.as_deref())
+    })
+}
+
+#[tauri::command]
 fn move_map_layer(
     state: State<'_, AppState>,
     layer_id: String,
@@ -1825,6 +1837,7 @@ pub fn run() {
             create_map_layer,
             update_map_layer,
             set_map_layer_properties,
+            set_map_layer_appearance,
             move_map_layer,
             duplicate_map_layer,
             delete_map_layer,

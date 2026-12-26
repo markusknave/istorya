@@ -225,6 +225,11 @@ export interface IstoryaApi {
     opacity: number | null,
     locked: boolean | null,
   ): Promise<MapLayerView>;
+  setMapLayerAppearance(
+    layerId: string,
+    blendMode: string | null,
+    groupName: string | null,
+  ): Promise<MapLayerView>;
   moveMapLayer(layerId: string, delta: number): Promise<MapLayerView[]>;
   duplicateMapLayer(layerId: string): Promise<MapLayerView>;
   deleteMapLayer(layerId: string): Promise<void>;
@@ -502,6 +507,16 @@ export const tauriApi: IstoryaApi = {
     invoke<MapLayerView>('update_map_layer', { layerId, title, visible }),
   setMapLayerProperties: (layerId: string, opacity: number | null, locked: boolean | null) =>
     invoke<MapLayerView>('set_map_layer_properties', { layerId, opacity, locked }),
+  setMapLayerAppearance: (
+    layerId: string,
+    blendMode: string | null,
+    groupName: string | null,
+  ) =>
+    invoke<MapLayerView>('set_map_layer_appearance', {
+      layerId,
+      blendMode,
+      groupName,
+    }),
   moveMapLayer: (layerId: string, delta: number) =>
     invoke<MapLayerView[]>('move_map_layer', { layerId, delta }),
   duplicateMapLayer: (layerId: string) =>

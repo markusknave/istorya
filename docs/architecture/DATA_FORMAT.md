@@ -535,10 +535,11 @@ another sync peer.
 
 - Research, map, and attachment search is implemented through the project
   search indexes.
-- Map tables include `maps`, `map_layers` (with visibility, opacity, lock, and
-  ordering), `map_markers`, `map_features`, and `map_snapshots` (migrations 12
-  to 14 and 17). The `maps.grid_json` object stores grid size, visibility,
-  scale, unit, and shape (`square` or `hex`).
+- Map tables include `maps`, `map_layers` (with visibility, opacity, lock,
+  ordering, blend mode, and group name), `map_markers`, `map_features`, and
+  `map_snapshots` (migrations 12 to 14, 17, and 18). The `maps.grid_json`
+  object stores grid size, visibility, scale, unit, and shape (`square` or
+  `hex`).
 - Graph data uses the wiki relationship tables; no separate graph tables exist.
 - Backup and archive state use `backup_policy` and `archive_entries`
   (migrations 15 and 16).

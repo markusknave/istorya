@@ -15,6 +15,26 @@ export interface MapExportOptions {
 }
 
 const MAX_PIXELS = 4096;
+const BLEND_MODES: Record<string, true> = {
+  normal: true,
+  multiply: true,
+  screen: true,
+  overlay: true,
+  darken: true,
+  lighten: true,
+};
+
+function blendAttribute(mode?: string): string {
+  const value = mode && BLEND_MODES[mode] ? mode : 'normal';
+  return value === 'normal' ? '' : ` style="mix-blend-mode:${value}"`;
+}
+
+function compositeOperation(mode?: string): GlobalCompositeOperation {
+  if (mode && BLEND_MODES[mode] && mode !== 'normal') {
+    return mode as GlobalCompositeOperation;
+  }
+  return 'source-over';
+}
 
 interface MapPalette {
   background: string;
@@ -181,24 +201,26 @@ function mapSvg(map: MapView, background: string | undefined, options: MapExport
         feature.kind === 'terrain'
           ? `<polygon points="${points}" fill="${safeLabel(feature.color)}" fill-opacity="0.38" stroke="${safeLabel(feature.color)}" stroke-width="3" />`
           : `<polyline points="${points}" fill="none" stroke="${safeLabel(feature.color)}" stroke-width="${feature.kind === 'river' ? 8 : 4}" stroke-linecap="round" stroke-linejoin="round" />`;
-      const opacity =
-        (feature.layerId
-          ? map.layers.find((layer) => layer.id === feature.layerId)?.opacity
-          : 1) ?? 1;
-      return `<g opacity="${opacity}">${shape}<text x="${labelX}" y="${labelY}" text-anchor="middle" fill="${safeLabel(feature.color)}" font-family="sans-serif" font-size="18" font-weight="600">${safeLabel(feature.label)}</text></g>`;
+      const layer = feature.layerId
+        ? map.layers.find((item) => item.id === feature.layerId)
+        : undefined;
+      const opacity = layer?.opacity ?? 1;
+      const blend = blendAttribute(layer?.blendMode);
+      return `<g opacity="${opacity}"${blend}>${shape}<text x="${labelX}" y="${labelY}" text-anchor="middle" fill="${safeLabel(feature.color)}" font-family="sans-serif" font-size="18" font-weight="600">${safeLabel(feature.label)}</text></g>`;
     })
     .join('\n');
   const markers = map.markers
-    .map(
-      (marker) => `<g opacity="${
-        (marker.layerId
-          ? map.layers.find((layer) => layer.id === marker.layerId)?.opacity
-          : 1) ?? 1
-      }">
+    .map((marker) => {
+      const layer = marker.layerId
+        ? map.layers.find((item) => item.id === marker.layerId)
+        : undefined;
+      const opacity = layer?.opacity ?? 1;
+      const blend = blendAttribute(layer?.blendMode);
+      return `<g opacity="${opacity}"${blend}>
   <circle cx="${marker.x}" cy="${marker.y}" r="18" fill="${palette.marker}" stroke="${palette.background}" stroke-width="3" />
   <text x="${marker.x}" y="${marker.y + 34}" text-anchor="middle" fill="${palette.text}" font-family="sans-serif" font-size="22" font-weight="600">${safeLabel(marker.label)}</text>
-</g>`,
-    )
+</g>`;
+    })
     .join('\n');
   const image = background
     ? `<image href="${safeLabel(background)}" width="${map.width}" height="${map.height}" preserveAspectRatio="none" />`
@@ -375,6 +397,7 @@ async function renderCanvas(
       ? map.layers.find((item) => item.id === feature.layerId)
       : undefined;
     const layerOpacity = layer?.opacity ?? 1;
+    context.globalCompositeOperation = compositeOperation(layer?.blendMode);
     context.beginPath();
     feature.points.forEach(([x, y], index) => {
       if (index === 0) {
@@ -410,6 +433,7 @@ async function renderCanvas(
     context.textAlign = 'center';
     context.fillText(feature.label, labelX, labelY);
   }
+  context.globalCompositeOperation = 'source-over';
   if (options.showScale !== false && gridSettings.scale > 0) {
     const baseX = 28;
     const baseY = map.height - 36;
@@ -440,6 +464,7 @@ async function renderCanvas(
       ? map.layers.find((item) => item.id === marker.layerId)
       : undefined;
     context.globalAlpha = layer?.opacity ?? 1;
+    context.globalCompositeOperation = compositeOperation(layer?.blendMode);
     context.beginPath();
     context.arc(marker.x, marker.y, 18, 0, Math.PI * 2);
     context.fillStyle = palette.marker;
@@ -453,6 +478,7 @@ async function renderCanvas(
     context.fillText(marker.label, marker.x, marker.y + 34);
   }
   context.globalAlpha = 1;
+  context.globalCompositeOperation = 'source-over';
   if (options.showLegend) {
     drawCanvasLegend(context, map, palette);
   }

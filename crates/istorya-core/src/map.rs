@@ -25,6 +25,17 @@ fn default_layer_opacity() -> f64 {
     1.0
 }
 
+fn default_layer_blend_mode() -> String {
+    "normal".to_string()
+}
+
+fn valid_blend_mode(value: &str) -> bool {
+    matches!(
+        value,
+        "normal" | "multiply" | "screen" | "overlay" | "darken" | "lighten"
+    )
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MapLayerView {
@@ -37,6 +48,10 @@ pub struct MapLayerView {
     pub opacity: f64,
     #[serde(default)]
     pub locked: bool,
+    #[serde(default = "default_layer_blend_mode")]
+    pub blend_mode: String,
+    #[serde(default)]
+    pub group_name: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -363,7 +378,7 @@ fn markers_for_map(db: &Connection, map_id: &str) -> Result<Vec<MapMarkerView>> 
 
 fn layers_for_map(db: &Connection, map_id: &str) -> Result<Vec<MapLayerView>> {
     let mut statement = db.prepare(
-        "SELECT id, map_id, title, position, visible, opacity, locked
+        "SELECT id, map_id, title, position, visible, opacity, locked, blend_mode, group_name
          FROM map_layers WHERE map_id = ?1 ORDER BY position, title",
     )?;
     let rows = statement.query_map(params![map_id], |row| {
@@ -375,6 +390,8 @@ fn layers_for_map(db: &Connection, map_id: &str) -> Result<Vec<MapLayerView>> {
             visible: row.get::<_, i64>(4)? != 0,
             opacity: row.get::<_, f64>(5)?.clamp(0.0, 1.0),
             locked: row.get::<_, i64>(6)? != 0,
+            blend_mode: row.get(7)?,
+            group_name: row.get(8)?,
         })
     })?;
     Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
@@ -898,12 +915,14 @@ pub fn create_layer(db: &Connection, map_id: &str, title: &str) -> Result<MapLay
         visible: true,
         opacity: 1.0,
         locked: false,
+        blend_mode: default_layer_blend_mode(),
+        group_name: String::new(),
     })
 }
 
 fn layer_by_id(db: &Connection, layer_id: &str) -> Result<MapLayerView> {
     db.query_row(
-        "SELECT id, map_id, title, position, visible, opacity, locked
+        "SELECT id, map_id, title, position, visible, opacity, locked, blend_mode, group_name
          FROM map_layers WHERE id = ?1",
         params![layer_id],
         |row| {
@@ -915,6 +934,8 @@ fn layer_by_id(db: &Connection, layer_id: &str) -> Result<MapLayerView> {
                 visible: row.get::<_, i64>(4)? != 0,
                 opacity: row.get::<_, f64>(5)?.clamp(0.0, 1.0),
                 locked: row.get::<_, i64>(6)? != 0,
+                blend_mode: row.get(7)?,
+                group_name: row.get(8)?,
             })
         },
     )
@@ -947,6 +968,8 @@ pub fn update_layer(
         visible: next_visible,
         opacity: current.opacity,
         locked: current.locked,
+        blend_mode: current.blend_mode,
+        group_name: current.group_name,
     })
 }
 
@@ -967,6 +990,41 @@ pub fn set_layer_properties(
     db.execute(
         "UPDATE map_layers SET opacity = ?1, locked = ?2, updated_at = ?3 WHERE id = ?4",
         params![next_opacity, i64::from(next_locked), now(), layer_id],
+    )?;
+    layer_by_id(db, layer_id)
+}
+
+pub fn set_layer_appearance(
+    db: &Connection,
+    layer_id: &str,
+    blend_mode: Option<&str>,
+    group_name: Option<&str>,
+) -> Result<MapLayerView> {
+    let current = layer_by_id(db, layer_id)?;
+    let next_blend = match blend_mode {
+        Some(value) if valid_blend_mode(value) => value.to_string(),
+        Some(_) => {
+            return Err(IstoryaError::invalid_input(
+                "layer blend mode must be normal, multiply, screen, overlay, darken, or lighten",
+            ));
+        }
+        None => current.blend_mode,
+    };
+    let next_group = match group_name {
+        Some(value) => {
+            let trimmed = value.trim();
+            if trimmed.chars().count() > 80 {
+                return Err(IstoryaError::invalid_input(
+                    "layer group name cannot exceed 80 characters",
+                ));
+            }
+            trimmed.to_string()
+        }
+        None => current.group_name,
+    };
+    db.execute(
+        "UPDATE map_layers SET blend_mode = ?1, group_name = ?2, updated_at = ?3 WHERE id = ?4",
+        params![next_blend, next_group, now(), layer_id],
     )?;
     layer_by_id(db, layer_id)
 }
@@ -1018,8 +1076,9 @@ pub fn duplicate_layer(db: &Connection, layer_id: &str) -> Result<MapLayerView> 
         params![stamp, current.map_id, next_position],
     )?;
     tx.execute(
-        "INSERT INTO map_layers(id, map_id, title, position, visible, opacity, locked, created_at, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)",
+        "INSERT INTO map_layers(
+           id, map_id, title, position, visible, opacity, locked, blend_mode, group_name, created_at, updated_at
+         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10)",
         params![
             new_layer_id,
             current.map_id,
@@ -1028,6 +1087,8 @@ pub fn duplicate_layer(db: &Connection, layer_id: &str) -> Result<MapLayerView> 
             i64::from(current.visible),
             current.opacity,
             i64::from(current.locked),
+            current.blend_mode,
+            current.group_name,
             stamp
         ],
     )?;
@@ -1187,8 +1248,8 @@ pub fn replace_map_state(db: &Connection, map_id: &str, snapshot: MapView) -> Re
     for layer in &snapshot.layers {
         tx.execute(
             "INSERT INTO map_layers(
-               id, map_id, title, position, visible, opacity, locked, created_at, updated_at
-             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)",
+               id, map_id, title, position, visible, opacity, locked, blend_mode, group_name, created_at, updated_at
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10)",
             params![
                 layer.id,
                 map_id,
@@ -1197,6 +1258,8 @@ pub fn replace_map_state(db: &Connection, map_id: &str, snapshot: MapView) -> Re
                 i64::from(layer.visible),
                 layer.opacity.clamp(0.0, 1.0),
                 i64::from(layer.locked),
+                layer.blend_mode,
+                layer.group_name,
                 now()
             ],
         )?;
@@ -1490,6 +1553,15 @@ impl Project {
         locked: Option<bool>,
     ) -> Result<MapLayerView> {
         set_layer_properties(self.db().connection(), layer_id, opacity, locked)
+    }
+
+    pub fn set_map_layer_appearance(
+        &self,
+        layer_id: &str,
+        blend_mode: Option<&str>,
+        group_name: Option<&str>,
+    ) -> Result<MapLayerView> {
+        set_layer_appearance(self.db().connection(), layer_id, blend_mode, group_name)
     }
 
     pub fn move_map_layer(&self, layer_id: &str, delta: i32) -> Result<Vec<MapLayerView>> {

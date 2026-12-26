@@ -184,6 +184,8 @@ interface BrowserMapLayer {
   visible: boolean;
   opacity: number;
   locked: boolean;
+  blendMode?: string;
+  groupName?: string;
 }
 
 interface BrowserMapFeature {
@@ -519,6 +521,14 @@ function ensureMaps(project: BrowserProject): BrowserMap[] {
       }
       if (layer.locked === undefined) {
         layer.locked = false;
+        commit();
+      }
+      if (layer.blendMode === undefined) {
+        layer.blendMode = 'normal';
+        commit();
+      }
+      if (layer.groupName === undefined) {
+        layer.groupName = '';
         commit();
       }
     }
@@ -2697,6 +2707,40 @@ export const browserApi: IstoryaApi = {
     }
     if (locked !== null) {
       layer.locked = locked;
+    }
+    commit();
+    return layer;
+  },
+
+  async setMapLayerAppearance(
+    layerId: string,
+    blendMode: string | null,
+    groupName: string | null,
+  ) {
+    const project = activeProject(getState());
+    const map = ensureMaps(project).find((item) =>
+      (item.layers ?? []).some((layer) => layer.id === layerId),
+    );
+    const layer = map?.layers?.find((item) => item.id === layerId);
+    if (!layer) {
+      fail('Layer not found.');
+    }
+    if (blendMode !== null) {
+      if (
+        !['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten'].includes(
+          blendMode,
+        )
+      ) {
+        fail('Layer blend mode is not supported.');
+      }
+      layer.blendMode = blendMode;
+    }
+    if (groupName !== null) {
+      const trimmed = groupName.trim();
+      if (trimmed.length > 80) {
+        fail('Layer group name cannot exceed 80 characters.');
+      }
+      layer.groupName = trimmed;
     }
     commit();
     return layer;
