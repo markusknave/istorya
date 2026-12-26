@@ -19,3 +19,11 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# ML Kit lists its component registrars in the Android manifest and creates
+# them by reflection. firebase-components keeps only the class names, so R8
+# removes the no-arg constructors and ML Kit initializes without its
+# SharedPrefManager. Keep the constructors for release builds.
+-keep class * implements com.google.firebase.components.ComponentRegistrar {
+    <init>();
+}

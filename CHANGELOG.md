@@ -24,6 +24,8 @@ Changelog. Versions follow semantic versioning once releases begin.
 - Repeated sync reuses an existing conflict copy for the same remote revision,
   resolving a conflict refreshes the sync baseline, and conflict copy paths keep
   the listed projects-root form so they are hidden from the normal library.
+- Release Android builds keep ML Kit component registrar constructors so the
+  bundled QR scanner works after R8 minification.
 - Global headless Android testing through the Docker `docker-android` image at
   `~/projects/docker-android`, with the `android-emulator` helper and camera
   image support.

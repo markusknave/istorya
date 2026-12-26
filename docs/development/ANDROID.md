@@ -80,6 +80,10 @@ directory to the repository root so the root `pnpm` package can resolve the
 Tauri CLI. It also declares `com.google.mlkit:barcode-scanning:17.3.0`; after
 rerunning `pnpm android:init`, keep that dependency so the QR scanner ships the
 bundled barcode model instead of downloading it through Play Services at runtime.
+Keep the `ComponentRegistrar` constructor rule in
+`src-tauri/gen/android/app/proguard-rules.pro` as well. R8 otherwise strips the
+no-arg constructors of ML Kit's manifest registrars, which makes release builds
+crash when the scanner analyzes its first camera frame.
 
 ## Commands
 
