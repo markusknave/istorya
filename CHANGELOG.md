@@ -44,8 +44,9 @@ Changelog. Versions follow semantic versioning once releases begin.
 - Book export options for title page, table of contents, chapter numbering,
   running header, footer, and custom front matter across EPUB, DOCX, and PDF
   exports, plus PDF page sizes and optional print bleed.
-- CI audits frontend and Rust dependencies, runs Tauri shell format and clippy
-  checks, and reports desktop shell checks on Linux, Windows, and macOS.
+- CI audits frontend and Rust dependencies, collects Rust coverage with
+  `cargo llvm-cov`, runs Tauri shell format and clippy checks, and reports
+  desktop shell checks on Linux, Windows, and macOS.
 - Upgraded `zip` to 9.x and `serde_json` to 1.0.157 to resolve the advisories
   reported by `cargo audit`.
 - Android pairing and sync surface with QR scanning, paste fallback, remote

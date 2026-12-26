@@ -138,9 +138,10 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
 
 ### Verification and CI
 
-- CI runs `cargo fmt --check`, clippy, workspace tests, frontend dependency
-  audit, typecheck/build, Rust dependency audit, 82 Playwright tests, and
-  desktop shell format and clippy checks on Ubuntu, Windows, and macOS.
+- CI runs `cargo fmt --check`, clippy, workspace tests, Rust coverage output via
+  `cargo llvm-cov`, frontend dependency audit, typecheck/build, Rust dependency
+  audit, 82 Playwright tests, and desktop shell format and clippy checks on
+  Ubuntu, Windows, and macOS.
 - Settings includes a local-only diagnostic report with copy and manual GitHub
   issue actions.
 - Dedicated tests cover spoiler matrix, AI manager/opt-out, reader, canon, maps,
@@ -193,8 +194,8 @@ offline language rules and broader browser spellcheck integration.
   target hardware; current tests cover series-scale and map-scale budgets.
 - Manual keyboard and screen reader accessibility passes; automated contrast and
   150% text scaling checks run in CI.
-- Security review, threat-model review, coverage reporting, and the full release
-  checklist.
+- Security review, threat-model review, frontend coverage and coverage
+  thresholds, and the full release checklist.
 - Final owner sign-off on `MVP_ACCEPTANCE_CHECKLIST.md`.
 
 ## Limits

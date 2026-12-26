@@ -234,20 +234,20 @@ releases are gated on.
 
 ## Coverage targets (R-25.9)
 
-Coverage is measured with the Rust test harness; the tooling choice lands in
-Phase 6. Stricter targets apply to spoiler enforcement, authentication,
-transactions, sync, backups, the plugin sandbox, and AI opt-out (R-25.9).
-Numeric thresholds are set when Phase 6 defines them; this strategy does not
-invent percentages. What holds from day one: every requirement marked
+Rust coverage is collected in CI with `cargo llvm-cov --workspace` and uploaded
+as an `lcov.info` artifact. Stricter targets apply to spoiler enforcement,
+authentication, transactions, sync, backups, the plugin sandbox, and AI opt-out
+(R-25.9). Numeric thresholds and frontend coverage remain open; this strategy
+does not invent percentages. What holds from day one: every requirement marked
 COMPLETED has acceptance tests (R-2.4), and every security mitigation in
 `docs/security/THREAT_MODEL.md` names its validation method.
 
 ## CI gates (IMPLEMENTED BASELINE, R-27.2, R-25.10)
 
-`.github/workflows/ci.yml` runs Rust format, clippy, and tests; frontend
-dependency audit, typecheck, build, and Playwright; Rust dependency audit via
-`cargo audit`; and desktop shell format and clippy checks on Ubuntu, Windows,
-and macOS.
+`.github/workflows/ci.yml` runs Rust format, clippy, tests, and coverage;
+frontend dependency audit, typecheck, build, and Playwright; Rust dependency
+audit via `cargo audit`; and desktop shell format and clippy checks on Ubuntu,
+Windows, and macOS.
 `scripts/validate-release-artifacts.sh` (`pnpm release:validate`) validates APK
 hashes, signatures, ABI contents, and the Windows executable when built.
 Static-analysis hardening beyond clippy, updater validation, and release
