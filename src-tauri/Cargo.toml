@@ -39,6 +39,7 @@ local-ip-address = "0.6"
 rcgen = "0.14"
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
 tauri-plugin-updater = "2"
 
 [features]

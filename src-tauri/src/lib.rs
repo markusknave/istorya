@@ -1901,6 +1901,10 @@ fn sync_revoke_device(_device_id: String) -> Result<HostStatus> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    {
+        let _ = rustls::crypto::ring::default_provider().install_default();
+    }
     let builder = tauri::Builder::default();
     #[cfg(any(target_os = "android", target_os = "ios"))]
     let builder = builder.plugin(tauri_plugin_barcode_scanner::init());
