@@ -21,7 +21,7 @@ suite under `e2e/`, manual review steps, or the CI workflow in
 | Manuscript prose | Markdown files under the project folder (`manuscript/`) | Highest-value asset. Plain text by design so ordinary editors can read it (R-6.1, R-6.9). Phase 1 does not encrypt project files; optional project encryption is Phase 5 (R-17.3). |
 | Wiki and structured data | `istorya.db`, one database per project (R-6.2, R-6.5) | Schema v1 exists; wiki content arrives in Phase 2. Will hold spoiler-sensitive fields. |
 | Binary assets | `assets/` (images, maps, attachments) | R-6.3. |
-| Credentials | None in Phase 1 | Phase 5 adds sync pairing tokens, device identities, optional project passwords, optional app lock (R-17.1, R-17.3). |
+| Credentials | None in Phase 1 | Phase 5 adds sync pairing tokens and device identities in app-private settings, plus an Argon2 app-lock hash in app-private `app-lock.json`; optional project passwords remain open (R-17.1, R-17.3). |
 | AI model weights | User-installed locations | Never bundled or downloaded by the app (R-14.1, R-3.5). Model registry and compatibility data are planned Phase 3 (R-14.6). |
 | Settings and AI consent record | Local application settings via the core `settings` module | One profile per installation (R-4.1); consent state is read only through the core gate. |
 | Snapshots, recovery journal, backups | `.istorya/versions/`, `.istorya/recovery/`, `.istorya/backups/` | R-7.8, R-21.2, R-6.12. |

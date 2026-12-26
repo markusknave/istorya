@@ -218,6 +218,13 @@ ul {
   font-size: 1.4rem;
 }
 
+.lock-screen form {
+  display: grid;
+  gap: var(--space-3);
+  width: min(22rem, 88vw);
+  text-align: left;
+}
+
 .alert {
   border: 1px solid color-mix(in srgb, var(--error) 40%, var(--border));
   background: color-mix(in srgb, var(--error) 8%, var(--surface));

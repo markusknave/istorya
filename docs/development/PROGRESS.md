@@ -145,7 +145,7 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
 
 - CI runs `cargo fmt --check`, clippy, workspace tests, Rust coverage output via
   `cargo llvm-cov`, frontend dependency audit, typecheck/build, Rust dependency
-  audit, 84 Playwright tests, and desktop shell format and clippy checks on
+  audit, 85 Playwright tests, and desktop shell format and clippy checks on
   Ubuntu, Windows, and macOS.
 - Settings includes a local-only diagnostic report with copy and manual GitHub
   issue actions.
@@ -161,7 +161,7 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
 - The accessibility spec also verifies the workspace remains usable with no
   horizontal document overflow at 150% root text scaling.
 - Final local gate run on 2026-12-26: Rust tests, clippy, `pnpm typecheck`,
-  `pnpm build`, 84 Playwright tests, Android release builds, and Windows release
+  `pnpm build`, 85 Playwright tests, Android release builds, and Windows release
   build passed.
 
 ## Remaining work
@@ -184,8 +184,8 @@ offline language rules and broader browser spellcheck integration.
 
 ### Phase 5
 
-- App lock or project password and encrypted scheduled automatic backups
-  (manual encrypted full backups are implemented, R-17.3).
+- Encrypted scheduled automatic backups (manual encrypted full backups are
+  implemented, R-17.3).
 - AI-assisted structure proposals for imports with explicit approval (R-15.2).
 - Plugin execution remains post-MVP; the permission model, reserved schema, and
   security review inputs are documented in `PLUGIN_SDK.md` and `DATA_FORMAT.md`.
@@ -206,8 +206,9 @@ offline language rules and broader browser spellcheck integration.
 
 - Project contents and sync credentials are not encrypted at rest; transport is
   TLS and credentials live in app-private settings. Portable transfer packages and
-  manual full backups can be password encrypted; app lock and encrypted scheduled
-  automatic backups remain open.
+  manual full backups can be password encrypted; app lock uses an Argon2 password
+  hash in an app-private file, project files remain unencrypted, and encrypted
+  scheduled automatic backups remain open.
 - Conflict review includes paragraph-level comparison and a paragraph merge
   builder; semantic/manual merge of arbitrary structural changes is still manual.
 - Plugins are post-MVP; no plugin execution or cache layer exists.

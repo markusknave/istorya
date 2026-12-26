@@ -125,6 +125,42 @@ fn update_settings(state: State<'_, AppState>, patch: SettingsPatch) -> Result<A
 }
 
 #[tauri::command]
+fn app_lock_status(state: State<'_, AppState>) -> Result<bool> {
+    Ok(state.settings.lock().map_err(poison)?.app_lock_status())
+}
+
+#[tauri::command]
+fn set_app_lock_password(
+    state: State<'_, AppState>,
+    password: String,
+    current_password: Option<String>,
+) -> Result<bool> {
+    state
+        .settings
+        .lock()
+        .map_err(poison)?
+        .set_app_lock(&password, current_password.as_deref())
+}
+
+#[tauri::command]
+fn verify_app_lock_password(state: State<'_, AppState>, password: String) -> Result<bool> {
+    state
+        .settings
+        .lock()
+        .map_err(poison)?
+        .verify_app_lock(&password)
+}
+
+#[tauri::command]
+fn clear_app_lock_password(state: State<'_, AppState>, password: String) -> Result<bool> {
+    state
+        .settings
+        .lock()
+        .map_err(poison)?
+        .clear_app_lock(&password)
+}
+
+#[tauri::command]
 fn ai_run_check(
     state: State<'_, AppState>,
     profile_id: String,
@@ -1779,6 +1815,10 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_settings,
             update_settings,
+            app_lock_status,
+            set_app_lock_password,
+            verify_app_lock_password,
+            clear_app_lock_password,
             ai_status,
             ai_evaluate,
             ai_context,

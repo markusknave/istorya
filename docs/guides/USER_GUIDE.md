@@ -207,12 +207,14 @@ the conflict copy.
 | Camera QR scan on a physical device | Verified on 2026-12-26 |
 | Physical Android device validation | Main pairing and sync flow verified; remaining manual checklist open |
 | Manual encrypted transfer packages | Post-MVP FI-015 |
-| App lock, project passwords, encrypted projects | Deferred FI-011 |
+| App lock | Implemented; project passwords and encrypted projects deferred (FI-011) |
 | Multiple workspaces and workspace switching | Deferred |
 | Plugins | Post-MVP |
 
 ## Getting help
 
-Recovery checkpoints and version history stay on your machine. Settings includes
-a local-only diagnostic report with copy and manual GitHub issue actions.
-Nothing is uploaded automatically.
+ Settings includes an app lock that requires a password on startup or after
+ locking, stores only an Argon2 password hash in an app-private file, and leaves
+ project files unencrypted. Recovery checkpoints and version history stay on
+ your machine. Settings includes a local-only diagnostic report with copy and
+ manual GitHub issue actions. Nothing is uploaded automatically.

@@ -1,7 +1,12 @@
 use crate::ai::AiConsent;
 use crate::error::{IstoryaError, Result};
 use crate::paths::atomic_write;
+use argon2::Argon2;
+use argon2::password_hash::{
+    PasswordHash, PasswordHasher, PasswordVerifier, SaltString, rand_core::OsRng,
+};
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 use std::path::{Path, PathBuf};
 
 pub const SETTINGS_SCHEMA_VERSION: u32 = 1;
@@ -167,6 +172,8 @@ pub struct SettingsStore {
     path: PathBuf,
 }
 
+const APP_LOCK_FILE: &str = "app-lock.json";
+
 impl SettingsStore {
     pub fn new(path: impl Into<PathBuf>) -> Self {
         Self { path: path.into() }
@@ -213,6 +220,88 @@ impl SettingsStore {
         patch.apply(&mut settings);
         self.save(&settings)
     }
+
+    fn app_lock_path(&self) -> PathBuf {
+        self.path.with_file_name(APP_LOCK_FILE)
+    }
+
+    pub fn app_lock_status(&self) -> bool {
+        self.app_lock_path().is_file()
+    }
+
+    pub fn set_app_lock(&self, password: &str, current_password: Option<&str>) -> Result<bool> {
+        let password = password.trim();
+        if password.chars().count() < 8 {
+            return Err(IstoryaError::invalid_input(
+                "app lock password must be at least 8 characters",
+            ));
+        }
+        if password.chars().count() > 200 {
+            return Err(IstoryaError::invalid_input(
+                "app lock password cannot exceed 200 characters",
+            ));
+        }
+        if self.app_lock_status() {
+            let current = current_password.unwrap_or_default();
+            if !self.verify_app_lock(current)? {
+                return Err(IstoryaError::invalid_input(
+                    "current app lock password is incorrect",
+                ));
+            }
+        }
+        let salt = SaltString::generate(&mut OsRng);
+        let hash = Argon2::default()
+            .hash_password(password.as_bytes(), &salt)
+            .map_err(|error| {
+                IstoryaError::new(crate::error::codes::INVALID_INPUT, error.to_string())
+            })?;
+        let record = json!({ "passwordHash": hash.to_string() });
+        atomic_write(
+            &self.app_lock_path(),
+            format!("{}\n", serde_json::to_string_pretty(&record)?).as_bytes(),
+        )?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(self.app_lock_path(), std::fs::Permissions::from_mode(0o600))?;
+        }
+        Ok(true)
+    }
+
+    pub fn verify_app_lock(&self, password: &str) -> Result<bool> {
+        let path = self.app_lock_path();
+        if !path.is_file() {
+            return Ok(true);
+        }
+        let text = std::fs::read_to_string(&path)
+            .map_err(|error| IstoryaError::io(format!("cannot read app lock: {error}")))?;
+        let record: serde_json::Value = serde_json::from_str(&text).map_err(|error| {
+            IstoryaError::invalid_project(format!("app lock file is not valid JSON: {error}"))
+        })?;
+        let hash = record
+            .get("passwordHash")
+            .and_then(serde_json::Value::as_str)
+            .ok_or_else(|| IstoryaError::invalid_project("app lock file has no password hash"))?;
+        let parsed = PasswordHash::new(hash).map_err(|error| {
+            IstoryaError::invalid_project(format!("app lock hash is invalid: {error}"))
+        })?;
+        Ok(Argon2::default()
+            .verify_password(password.as_bytes(), &parsed)
+            .is_ok())
+    }
+
+    pub fn clear_app_lock(&self, password: &str) -> Result<bool> {
+        if !self.app_lock_status() {
+            return Ok(true);
+        }
+        if !self.verify_app_lock(password)? {
+            return Err(IstoryaError::invalid_input(
+                "current app lock password is incorrect",
+            ));
+        }
+        std::fs::remove_file(self.app_lock_path())?;
+        Ok(true)
+    }
 }
 
 #[cfg(test)]
@@ -252,6 +341,38 @@ mod tests {
 
         let reloaded = store.load().unwrap();
         assert_eq!(reloaded, updated);
+    }
+
+    #[test]
+    fn app_lock_hashes_verifies_and_clears_passwords() {
+        let dir = tempdir().unwrap();
+        let store = SettingsStore::new(dir.path().join("settings.json"));
+        assert!(!store.app_lock_status());
+        assert!(store.verify_app_lock("anything").unwrap());
+
+        assert!(store.set_app_lock("short", None).is_err());
+        assert!(store.set_app_lock("correct horse", None).unwrap());
+        assert!(store.app_lock_status());
+        assert!(!store.verify_app_lock("wrong horse").unwrap());
+        assert!(store.verify_app_lock("correct horse").unwrap());
+
+        let lock_text = std::fs::read_to_string(store.app_lock_path()).unwrap();
+        assert!(lock_text.contains("passwordHash"));
+        assert!(!lock_text.contains("correct horse"));
+
+        assert!(store.set_app_lock("new password", None).is_err());
+        assert!(store.set_app_lock("new password", Some("wrong")).is_err());
+        assert!(
+            store
+                .set_app_lock("new password", Some("correct horse"))
+                .unwrap()
+        );
+        assert!(!store.verify_app_lock("correct horse").unwrap());
+        assert!(store.verify_app_lock("new password").unwrap());
+
+        assert!(store.clear_app_lock("wrong").is_err());
+        assert!(store.clear_app_lock("new password").unwrap());
+        assert!(!store.app_lock_status());
     }
 
     #[test]

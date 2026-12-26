@@ -35,6 +35,9 @@ Changelog. Versions follow semantic versioning once releases begin.
 - Password-protected portable transfer packages and manual full backups with
   ZIP AES-256 encryption, entry count limits, size limits, wrong-password
   rejection, and encrypted backup preview and restore.
+- App lock with Argon2 password hashing in an app-private file, unlock gate at
+  startup and manual lock, and enable, change, disable, and lock-now controls in
+  Settings.
 - Spoiler audit report includes entity summaries, map markers, features,
   reader-export decisions, and AI-output decisions; AI language checks enforce
   the writing, grammar, and punctuation capabilities.

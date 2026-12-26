@@ -8,6 +8,8 @@ repository = "https://github.com/markusknave/istorya"
 rust-version = "1.85"
 
 [dependencies]
+argon2 = "0.5"
+rand_core = { version = "0.6.4", features = ["getrandom"] }
 chrono = { version = "0.4.45", features = ["serde"] }
 dirs = "7.0.0"
 hex = "0.4.3"

@@ -271,6 +271,7 @@ interface BrowserState {
   settings: AppSettings;
   projects: BrowserProject[];
   activePath: string | null;
+  appLockHash?: string | null;
 }
 
 function uuid(): string {
@@ -872,7 +873,15 @@ function defaultSettings(): AppSettings {
 }
 
 function defaultState(): BrowserState {
-  return { settings: defaultSettings(), projects: [], activePath: null };
+  return { settings: defaultSettings(), projects: [], activePath: null, appLockHash: null };
+}
+
+async function hashAppLockPassword(password: string): Promise<string> {
+  const bytes = new TextEncoder().encode(password);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest))
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('');
 }
 
 function loadState(): BrowserState {
@@ -889,6 +898,7 @@ function loadState(): BrowserState {
       settings: { ...defaultSettings(), ...parsed.settings },
       projects: parsed.projects,
       activePath: parsed.activePath ?? null,
+      appLockHash: parsed.appLockHash ?? null,
     };
   } catch {
     return defaultState();
@@ -1235,6 +1245,51 @@ function readerSubjectVisible(
 }
 
 export const browserApi: IstoryaApi = {
+  async appLockStatus() {
+    return Boolean(getState().appLockHash);
+  },
+
+  async setAppLockPassword(password: string, currentPassword?: string | null) {
+    const trimmed = password.trim();
+    if (trimmed.length < 8) {
+      fail('App lock password must be at least 8 characters.');
+    }
+    if (trimmed.length > 200) {
+      fail('App lock password cannot exceed 200 characters.');
+    }
+    const state = getState();
+    if (state.appLockHash) {
+      const currentHash = await hashAppLockPassword((currentPassword ?? '').trim());
+      if (currentHash !== state.appLockHash) {
+        fail('Current app lock password is incorrect.');
+      }
+    }
+    state.appLockHash = await hashAppLockPassword(trimmed);
+    commit();
+    return true;
+  },
+
+  async verifyAppLockPassword(password: string) {
+    const state = getState();
+    if (!state.appLockHash) {
+      return true;
+    }
+    return (await hashAppLockPassword(password.trim())) === state.appLockHash;
+  },
+
+  async clearAppLockPassword(password: string) {
+    const state = getState();
+    if (!state.appLockHash) {
+      return true;
+    }
+    if ((await hashAppLockPassword(password.trim())) !== state.appLockHash) {
+      fail('Current app lock password is incorrect.');
+    }
+    state.appLockHash = null;
+    commit();
+    return true;
+  },
+
   async getSettings() {
     return { ...getState().settings };
   },

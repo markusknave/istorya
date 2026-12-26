@@ -22,11 +22,21 @@ import { SyncPanel } from './SyncPanel';
 
 interface Props {
   settings: AppSettings;
+  appLockEnabled: boolean;
+  onLockChange: (enabled: boolean) => void;
+  onLockNow: () => void;
   onUpdate: (patch: SettingsPatch) => Promise<AppSettings>;
   onBack: () => void;
 }
 
-export function SettingsScreen({ settings, onUpdate, onBack }: Props) {
+export function SettingsScreen({
+  settings,
+  appLockEnabled,
+  onLockChange,
+  onLockNow,
+  onUpdate,
+  onBack,
+}: Props) {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [projectRoot, setProjectRoot] = useState(settings.projectRoot);
@@ -65,6 +75,10 @@ export function SettingsScreen({ settings, onUpdate, onBack }: Props) {
   const [languageIssues, setLanguageIssues] = useState<LanguageIssueView[]>([]);
   const [languageChecked, setLanguageChecked] = useState(false);
   const [languageBusy, setLanguageBusy] = useState(false);
+  const [currentAppLockPassword, setCurrentAppLockPassword] = useState('');
+  const [newAppLockPassword, setNewAppLockPassword] = useState('');
+  const [confirmAppLockPassword, setConfirmAppLockPassword] = useState('');
+  const [appLockMessage, setAppLockMessage] = useState('');
 
   const diagnosticReport = [
     'Istorya 0.1.0 local diagnostics',
@@ -103,6 +117,43 @@ export function SettingsScreen({ settings, onUpdate, onBack }: Props) {
       window.setTimeout(() => setSaved(false), 1500);
     } catch (err) {
       setError(messageOf(err));
+    }
+  }
+
+  async function enableAppLock() {
+    setError(null);
+    const next = newAppLockPassword.trim();
+    if (next.length < 8) {
+      setError('App lock password must be at least 8 characters.');
+      return;
+    }
+    if (next !== confirmAppLockPassword.trim()) {
+      setError('App lock passwords do not match.');
+      return;
+    }
+    try {
+      await api.setAppLockPassword(next, currentAppLockPassword.trim() || null);
+      setCurrentAppLockPassword('');
+      setNewAppLockPassword('');
+      setConfirmAppLockPassword('');
+      setAppLockMessage('App lock enabled.');
+      onLockChange(true);
+    } catch (failure) {
+      setError(messageOf(failure));
+    }
+  }
+
+  async function disableAppLock() {
+    setError(null);
+    try {
+      await api.clearAppLockPassword(currentAppLockPassword.trim());
+      setCurrentAppLockPassword('');
+      setNewAppLockPassword('');
+      setConfirmAppLockPassword('');
+      setAppLockMessage('App lock disabled.');
+      onLockChange(false);
+    } catch (failure) {
+      setError(messageOf(failure));
     }
   }
 
@@ -550,6 +601,62 @@ export function SettingsScreen({ settings, onUpdate, onBack }: Props) {
             debounce, and disables interface transitions. Deferred indexing and
             background work arrive with the indexing scheduler.
           </p>
+        </section>
+
+        <section aria-labelledby="settings-app-lock">
+          <h2 id="settings-app-lock">App lock</h2>
+          <p className="hint">
+            Requires a password when Istorya starts or is locked. The password is
+            hashed in app settings; project files remain unencrypted.
+          </p>
+          <label className="field">
+            <span>Current app lock password</span>
+            <input
+              type="password"
+              value={currentAppLockPassword}
+              onChange={(event) => setCurrentAppLockPassword(event.target.value)}
+            />
+          </label>
+          <label className="field">
+            <span>New app lock password</span>
+            <input
+              type="password"
+              value={newAppLockPassword}
+              onChange={(event) => setNewAppLockPassword(event.target.value)}
+            />
+          </label>
+          <label className="field">
+            <span>Confirm app lock password</span>
+            <input
+              type="password"
+              value={confirmAppLockPassword}
+              onChange={(event) => setConfirmAppLockPassword(event.target.value)}
+            />
+          </label>
+          <div className="row-actions">
+            <button type="button" className="button" onClick={() => void enableAppLock()}>
+              {appLockEnabled ? 'Change app lock password' : 'Enable app lock'}
+            </button>
+            {appLockEnabled ? (
+              <button
+                type="button"
+                className="button button-quiet"
+                onClick={() => void disableAppLock()}
+              >
+                Disable app lock
+              </button>
+            ) : null}
+            {appLockEnabled ? (
+              <button type="button" className="button button-quiet" onClick={onLockNow}>
+                Lock now
+              </button>
+            ) : null}
+          </div>
+          {appLockMessage ? (
+            <p className="hint" role="status">
+              {appLockMessage}
+            </p>
+          ) : null}
         </section>
 
         <SyncPanel settings={settings} refresh={() => onUpdate({})} />

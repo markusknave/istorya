@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { onBackButtonPress, exit } from '@tauri-apps/api/app';
 import { isTauri } from '@tauri-apps/api/core';
 import { api } from './platform/api';
@@ -22,6 +22,11 @@ export function App() {
   const [conflictPath, setConflictPath] = useState<string | null>(null);
   const [startupError, setStartupError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [appLocked, setAppLocked] = useState(false);
+  const [appLockEnabled, setAppLockEnabled] = useState(false);
+  const [unlockPassword, setUnlockPassword] = useState('');
+  const [unlockError, setUnlockError] = useState<string | null>(null);
+  const [unlocking, setUnlocking] = useState(false);
   const [systemDark, setSystemDark] = useState(
     () => window.matchMedia('(prefers-color-scheme: dark)').matches,
   );
@@ -42,6 +47,14 @@ export function App() {
           return;
         }
         setSettings(loaded);
+        const lockStatus = await api.appLockStatus();
+        if (lockStatus) {
+          if (!cancelled) {
+            setAppLockEnabled(true);
+            setAppLocked(true);
+          }
+          return;
+        }
         if (loaded.syncServer) {
           await Promise.race([
             api.syncAll().catch(() => []),
@@ -145,6 +158,41 @@ export function App() {
     return next;
   }
 
+  async function unlockApp(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!unlockPassword) {
+      return;
+    }
+    setUnlocking(true);
+    setUnlockError(null);
+    try {
+      const ok = await api.verifyAppLockPassword(unlockPassword);
+      if (!ok) {
+        setUnlockError('Incorrect password.');
+        return;
+      }
+      setAppLocked(false);
+      setUnlockPassword('');
+      const last = localStorage.getItem(LAST_PROJECT_KEY);
+      if (last) {
+        try {
+          const project = await api.openProject(last);
+          setSnapshot(project);
+          setView('workspace');
+        } catch {
+          localStorage.removeItem(LAST_PROJECT_KEY);
+        }
+      }
+      if (isTauri() && settings?.syncServer) {
+        void api.syncAll().catch(() => []);
+      }
+    } catch (error) {
+      setUnlockError(messageOf(error));
+    } finally {
+      setUnlocking(false);
+    }
+  }
+
   function rememberProject(project: ProjectSnapshot): void {
     setSnapshot(project);
     localStorage.setItem(LAST_PROJECT_KEY, project.projectPath);
@@ -204,6 +252,34 @@ export function App() {
     return <div className="boot">Settings could not be loaded.</div>;
   }
 
+  if (appLocked) {
+    return (
+      <div className="boot lock-screen" role="dialog" aria-label="App locked">
+        <span className="brand">Istorya</span>
+        <p>Enter your password to unlock Istorya.</p>
+        <form onSubmit={(event) => void unlockApp(event)}>
+          <label className="field">
+            <span>App lock password</span>
+            <input
+              type="password"
+              autoFocus
+              value={unlockPassword}
+              onChange={(event) => setUnlockPassword(event.target.value)}
+            />
+          </label>
+          {unlockError ? (
+            <div className="alert" role="alert">
+              {unlockError}
+            </div>
+          ) : null}
+          <button type="submit" className="button" disabled={unlocking || !unlockPassword}>
+            {unlocking ? 'Unlocking…' : 'Unlock'}
+          </button>
+        </form>
+      </div>
+    );
+  }
+
   if (!settings.onboardingComplete) {
     return (
       <Onboarding
@@ -237,6 +313,9 @@ export function App() {
     return (
       <SettingsScreen
         settings={settings}
+        appLockEnabled={appLockEnabled}
+        onLockChange={setAppLockEnabled}
+        onLockNow={() => setAppLocked(true)}
         onUpdate={updateSettings}
         onBack={() => setView(settingsReturn === 'workspace' && snapshot ? 'workspace' : 'library')}
       />

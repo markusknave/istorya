@@ -89,6 +89,10 @@ import type {
 export interface IstoryaApi {
   getSettings(): Promise<AppSettings>;
   updateSettings(patch: SettingsPatch): Promise<AppSettings>;
+  appLockStatus(): Promise<boolean>;
+  setAppLockPassword(password: string, currentPassword?: string | null): Promise<boolean>;
+  verifyAppLockPassword(password: string): Promise<boolean>;
+  clearAppLockPassword(password: string): Promise<boolean>;
   aiStatus(): Promise<AiStatus>;
   aiDetectRuntimes(): Promise<DetectedRuntime[]>;
   aiContext(profileId: string, query: string, limit?: number): Promise<AiContextResult>;
@@ -314,6 +318,16 @@ export const tauriApi: IstoryaApi = {
   getSettings: () => invoke<AppSettings>('get_settings'),
   updateSettings: (patch: SettingsPatch) =>
     invoke<AppSettings>('update_settings', { patch }),
+  appLockStatus: () => invoke<boolean>('app_lock_status'),
+  setAppLockPassword: (password: string, currentPassword?: string | null) =>
+    invoke<boolean>('set_app_lock_password', {
+      password,
+      currentPassword: currentPassword ?? null,
+    }),
+  verifyAppLockPassword: (password: string) =>
+    invoke<boolean>('verify_app_lock_password', { password }),
+  clearAppLockPassword: (password: string) =>
+    invoke<boolean>('clear_app_lock_password', { password }),
   aiStatus: () => invoke<AiStatus>('ai_status'),
   aiDetectRuntimes: () => invoke<DetectedRuntime[]>('ai_detect_runtimes'),
   aiContext: (profileId: string, query: string, limit?: number) =>

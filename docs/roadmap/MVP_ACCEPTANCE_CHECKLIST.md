@@ -304,8 +304,8 @@ R-16.7, R-19.1, R-19.2. They appear only in
   checks, and physical Android map-sync check on 2026-12-26
 - [ ] Encrypted transport, secure credential storage, optional encrypted
   backups, app lock, project password (R-17.3) — TLS and app-private 0600
-  credentials implemented; app lock, encrypted backups, and project password
-  remain
+  credentials implemented; app lock with Argon2 app-private hash implemented;
+  encrypted scheduled backups and project password remain open
 - [ ] Conflict handling preserves both versions with paragraph-level
   comparison, side-by-side review, manual merge, resolution records
   (R-17.4) — timestamped conflict copies, side-by-side chapter/scene review,
