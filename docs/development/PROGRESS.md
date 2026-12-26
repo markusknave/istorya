@@ -53,6 +53,10 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
 - Map layers support visibility, opacity, locking, ordering, and duplication;
   locked layers block marker dragging, and duplicated layers copy their features
   and markers.
+- Map export options control output width, transparent PNG/SVG background, grid
+  and distance bar visibility, PNG/PDF legend, layer selection, and PDF page
+  layout. Map snapshots can be compared with the current map before restore, and
+  markers can create and link a new wiki entity or unlink their entity.
 
 ### Reader, spoiler protection, and AI
 
@@ -116,15 +120,20 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
 ### Verification and CI
 
 - CI runs `cargo fmt --check`, clippy, workspace tests, frontend dependency
-  audit, typecheck/build, Rust dependency audit, 77 Playwright tests, and
+  audit, typecheck/build, Rust dependency audit, 79 Playwright tests, and
   desktop shell checks on Ubuntu, Windows, and macOS.
 - Settings includes a local-only diagnostic report with copy and manual GitHub
   issue actions.
 - Dedicated tests cover spoiler matrix, AI manager/opt-out, reader, canon, maps,
   map scale, graphs, search, mentions, archive, backups, portable packages, and
   sync pair/download/push/pull/conflict/auto-sync.
+- `pnpm release:validate` verifies APK signatures, hashes, universal ABI
+  coverage, arm64-only packaging, and the Windows executable when present.
+- The Playwright accessibility spec verifies light and dark theme token contrast
+  at or above 4.5:1 for body, muted, panel, accent, success, warning, and error
+  text.
 - Final local gate run on 2026-12-26: Rust tests, clippy, `pnpm typecheck`,
-  `pnpm build`, 77 Playwright tests, Android release builds, and Windows release
+  `pnpm build`, 79 Playwright tests, Android release builds, and Windows release
   build passed.
 
 ## Remaining work
@@ -148,9 +157,8 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
 ### Phase 4
 
 - Hex/custom grids, terrain brushes/textures/presets, blend modes, groups,
-  templates, bundled asset and attribution tracking, snapshot comparison/layer
-  restore, export options for dimensions/transparency/layer selection/legends/
-  print layout, stylus pressure, and entity creation from markers.
+  templates, bundled asset and attribution tracking, layer restore from
+  snapshots, and stylus pressure.
 - Android tablet touch/stylus verification at the hardware level.
 
 ### Phase 5

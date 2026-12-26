@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../platform/api';
-import { exportMap, type MapExportFormat } from './mapExport';
+import { exportMap, type MapExportFormat, type MapPrintLayout } from './mapExport';
 import { readMapGrid, type MapGridSettings } from './mapGrid';
 import type {
   EntitySummary,
+  EntityType,
   MapContinuityIssue,
   MapFeatureView,
   MapMarkerView,
@@ -27,6 +28,33 @@ interface MapViewProps {
 interface Point {
   x: number;
   y: number;
+}
+
+interface SnapshotComparison {
+  snapshotTitle: string;
+  markersAdded: string[];
+  markersRemoved: string[];
+  featuresAdded: string[];
+  featuresRemoved: string[];
+  layersAdded: string[];
+  layersRemoved: string[];
+}
+
+interface SnapshotChangeGroup {
+  label: string;
+  items: string[];
+  sign: string;
+}
+
+function snapshotChangeGroups(diff: SnapshotComparison): SnapshotChangeGroup[] {
+  return [
+    { label: 'Added markers', items: diff.markersAdded, sign: '+' },
+    { label: 'Removed markers', items: diff.markersRemoved, sign: '−' },
+    { label: 'Added features', items: diff.featuresAdded, sign: '+' },
+    { label: 'Removed features', items: diff.featuresRemoved, sign: '−' },
+    { label: 'Added layers', items: diff.layersAdded, sign: '+' },
+    { label: 'Removed layers', items: diff.layersRemoved, sign: '−' },
+  ].filter((group) => group.items.length > 0);
 }
 
 function bytesToDataUrl(bytes: Uint8Array, mime: string): Promise<string> {
@@ -71,6 +99,16 @@ export function MapView({ profiles, documents }: MapViewProps) {
   const [markerRevealChapter, setMarkerRevealChapter] = useState('');
   const [draftPosition, setDraftPosition] = useState<Point | null>(null);
   const [backgroundDataUrl, setBackgroundDataUrl] = useState<string | null>(null);
+  const [entityTypes, setEntityTypes] = useState<EntityType[]>([]);
+  const [newEntityTypeId, setNewEntityTypeId] = useState('');
+  const [exportWidth, setExportWidth] = useState(0);
+  const [exportTransparent, setExportTransparent] = useState(false);
+  const [exportShowGrid, setExportShowGrid] = useState(true);
+  const [exportShowScale, setExportShowScale] = useState(true);
+  const [exportLegend, setExportLegend] = useState(false);
+  const [exportExcludedLayerIds, setExportExcludedLayerIds] = useState<string[]>([]);
+  const [exportPrintLayout, setExportPrintLayout] = useState<MapPrintLayout>('fit');
+  const [snapshotDiff, setSnapshotDiff] = useState<SnapshotComparison | null>(null);
   const [busy, setBusy] = useState(false);
   const [exporting, setExporting] = useState<MapExportFormat | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -100,6 +138,15 @@ export function MapView({ profiles, documents }: MapViewProps) {
     void api
       .listEntities()
       .then(setEntities)
+      .catch((failure: unknown) =>
+        setError(failure instanceof Error ? failure.message : String(failure)),
+      );
+    void api
+      .listEntityTypes()
+      .then((types) => {
+        setEntityTypes(types);
+        setNewEntityTypeId((current) => current || (types[0]?.id ?? ''));
+      })
       .catch((failure: unknown) =>
         setError(failure instanceof Error ? failure.message : String(failure)),
       );
@@ -137,6 +184,12 @@ export function MapView({ profiles, documents }: MapViewProps) {
     futureRef.current = [];
     setHistoryVersion((value) => value + 1);
   }, [mapId, profileId]);
+
+  useEffect(() => {
+    setExportWidth(map?.width ?? 0);
+    setExportExcludedLayerIds([]);
+    setSnapshotDiff(null);
+  }, [map?.id]);
 
   useEffect(() => {
     if (!mapId || profileId) {
@@ -267,7 +320,18 @@ export function MapView({ profiles, documents }: MapViewProps) {
     setExporting(format);
     setError(null);
     try {
-      await exportMap(displayMap ?? map, format, backgroundDataUrl ?? undefined);
+      const options = {
+        transparent: exportTransparent,
+        showGrid: exportShowGrid,
+        showScale: exportShowScale,
+        showLegend: exportLegend,
+        excludedLayerIds: exportExcludedLayerIds,
+        printLayout: exportPrintLayout,
+      };
+      await exportMap(displayMap ?? map, format, backgroundDataUrl ?? undefined, {
+        ...options,
+        ...(exportWidth > 0 ? { width: exportWidth } : {}),
+      });
     } catch (failure: unknown) {
       setError(failure instanceof Error ? failure.message : String(failure));
     } finally {
@@ -381,7 +445,50 @@ export function MapView({ profiles, documents }: MapViewProps) {
     try {
       const restored = await api.restoreMapSnapshot(snapshot.id);
       setMap(restored);
+      setSnapshotDiff(null);
       await loadMaps();
+    } catch (failure: unknown) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function compareSnapshot(snapshot: MapSnapshotSummary) {
+    if (!map) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const saved = await api.mapSnapshot(snapshot.id);
+      setSnapshotDiff({
+        snapshotTitle: snapshot.title,
+        markersAdded: map.markers
+          .filter((marker) => !saved.markers.some((item) => item.id === marker.id))
+          .map((marker) => marker.label),
+        markersRemoved: saved.markers
+          .filter((marker) => !map.markers.some((item) => item.id === marker.id))
+          .map((marker) => marker.label),
+        featuresAdded: (map.features ?? [])
+          .filter(
+            (feature) =>
+              !(saved.features ?? []).some((item) => item.id === feature.id),
+          )
+          .map((feature) => feature.label),
+        featuresRemoved: (saved.features ?? [])
+          .filter(
+            (feature) =>
+              !(map.features ?? []).some((item) => item.id === feature.id),
+          )
+          .map((feature) => feature.label),
+        layersAdded: map.layers
+          .filter((layer) => !saved.layers.some((item) => item.id === layer.id))
+          .map((layer) => layer.title),
+        layersRemoved: saved.layers
+          .filter((layer) => !map.layers.some((item) => item.id === layer.id))
+          .map((layer) => layer.title),
+      });
     } catch (failure: unknown) {
       setError(failure instanceof Error ? failure.message : String(failure));
     } finally {
@@ -810,6 +917,52 @@ export function MapView({ profiles, documents }: MapViewProps) {
     }
   }
 
+  async function createEntityFromMarker() {
+    if (!map || !selectedMarker || !newEntityTypeId) {
+      return;
+    }
+    const name = markerLabel.trim() || selectedMarker.label;
+    if (!name) {
+      return;
+    }
+    pushHistory();
+    setBusy(true);
+    setError(null);
+    try {
+      const created = await api.createEntity({
+        typeId: newEntityTypeId,
+        name,
+        visibility: selectedMarker.visibility,
+      });
+      await api.updateMapMarker(selectedMarker.id, { entityId: created.id });
+      setEntityId(created.id);
+      setMap(await api.getMap(map.id));
+      setEntities(await api.listEntities());
+    } catch (failure: unknown) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function unlinkMarkerEntity() {
+    if (!map || !selectedMarker) {
+      return;
+    }
+    pushHistory();
+    setBusy(true);
+    setError(null);
+    try {
+      await api.updateMapMarker(selectedMarker.id, { entityId: '' });
+      setEntityId('');
+      setMap(await api.getMap(map.id));
+    } catch (failure: unknown) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function deleteMarker() {
     if (!selectedMarker || !window.confirm(`Delete the marker "${selectedMarker.label}"?`)) {
       return;
@@ -1068,6 +1221,90 @@ export function MapView({ profiles, documents }: MapViewProps) {
         <span className="hint">
           {map ? `${displayMap?.features.length ?? 0} features · ${displayMap?.markers.length ?? 0} markers · click the canvas to place one` : ''}
         </span>
+        {map ? (
+          <details className="map-export-options">
+            <summary>Export options</summary>
+            <label>
+              Export width
+              <input
+                type="number"
+                min={64}
+                max={4096}
+                value={exportWidth > 0 ? exportWidth : Math.round(map.width)}
+                onChange={(event) => setExportWidth(Number(event.target.value))}
+              />
+            </label>
+            <label className="graph-check">
+              <input
+                type="checkbox"
+                checked={exportTransparent}
+                onChange={(event) => setExportTransparent(event.target.checked)}
+              />
+              Transparent PNG/SVG
+            </label>
+            <label className="graph-check">
+              <input
+                type="checkbox"
+                checked={exportShowGrid}
+                onChange={(event) => setExportShowGrid(event.target.checked)}
+              />
+              Include grid
+            </label>
+            <label className="graph-check">
+              <input
+                type="checkbox"
+                checked={exportShowScale}
+                onChange={(event) => setExportShowScale(event.target.checked)}
+              />
+              Include distance bar
+            </label>
+            <label className="graph-check">
+              <input
+                type="checkbox"
+                checked={exportLegend}
+                onChange={(event) => setExportLegend(event.target.checked)}
+              />
+              Include legend
+            </label>
+            <label>
+              PDF page layout
+              <select
+                value={exportPrintLayout}
+                onChange={(event) =>
+                  setExportPrintLayout(event.target.value as MapPrintLayout)
+                }
+              >
+                <option value="fit">Fit image</option>
+                <option value="a4">A4 landscape</option>
+                <option value="letter">Letter landscape</option>
+              </select>
+            </label>
+            {map.layers.some((layer) => layer.visible) ? (
+              <fieldset className="map-export-layers">
+                <legend>Export layers</legend>
+                {map.layers
+                  .filter((layer) => layer.visible)
+                  .map((layer) => (
+                    <label key={layer.id} className="graph-check">
+                      <input
+                        type="checkbox"
+                        aria-label={`Export layer ${layer.title}`}
+                        checked={!exportExcludedLayerIds.includes(layer.id)}
+                        onChange={(event) =>
+                          setExportExcludedLayerIds((current) =>
+                            event.target.checked
+                              ? current.filter((id) => id !== layer.id)
+                              : [...current, layer.id],
+                          )
+                        }
+                      />
+                      {layer.title}
+                    </label>
+                  ))}
+              </fieldset>
+            ) : null}
+          </details>
+        ) : null}
         {map
           ? (['svg', 'png', 'jpeg', 'pdf'] as MapExportFormat[]).map((format) => (
               <button
@@ -1186,6 +1423,13 @@ export function MapView({ profiles, documents }: MapViewProps) {
               <button
                 type="button"
                 className="button button-small"
+                onClick={() => void compareSnapshot(snapshot)}
+              >
+                Compare
+              </button>
+              <button
+                type="button"
+                className="button button-small"
                 onClick={() => void restoreSnapshot(snapshot)}
               >
                 Restore
@@ -1201,6 +1445,36 @@ export function MapView({ profiles, documents }: MapViewProps) {
             </div>
           ))}
         </div>
+      ) : null}
+      {snapshotDiff && !profileId ? (
+        <section className="map-snapshot-diff" aria-label="Snapshot comparison">
+          <div className="map-snapshot-diff-head">
+            <strong>Compared with {snapshotDiff.snapshotTitle}</strong>
+            <button
+              type="button"
+              className="button button-small button-quiet"
+              onClick={() => setSnapshotDiff(null)}
+            >
+              Close comparison
+            </button>
+          </div>
+          {snapshotChangeGroups(snapshotDiff).length === 0 ? (
+            <p className="hint">No differences from the current map.</p>
+          ) : (
+            <ul>
+              {snapshotChangeGroups(snapshotDiff).map((group) => (
+                <li key={group.label}>
+                  <strong>{group.label}</strong>
+                  {group.items.map((item) => (
+                    <span key={item} className="map-snapshot-change">
+                      {group.sign} {item}
+                    </span>
+                  ))}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       ) : null}
       {!profileId && continuity.length > 0 ? (
         <section className="map-continuity" aria-label="Map continuity">
@@ -1458,6 +1732,40 @@ export function MapView({ profiles, documents }: MapViewProps) {
                   </select>
                 </label>
               ) : null}
+              {selectedMarker.entityId ? (
+                <button
+                  type="button"
+                  className="button button-small"
+                  onClick={() => void unlinkMarkerEntity()}
+                  disabled={busy}
+                >
+                  Unlink entity
+                </button>
+              ) : (
+                <div className="map-marker-entity-create">
+                  <label>
+                    New entity type
+                    <select
+                      value={newEntityTypeId}
+                      onChange={(event) => setNewEntityTypeId(event.target.value)}
+                    >
+                      {entityTypes.map((type) => (
+                        <option key={type.id} value={type.id}>
+                          {type.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button
+                    type="button"
+                    className="button button-small"
+                    onClick={() => void createEntityFromMarker()}
+                    disabled={busy || !newEntityTypeId}
+                  >
+                    Create entity from marker
+                  </button>
+                </div>
+              )}
               <button type="button" className="button button-small" onClick={() => void saveMarker()}>
                 Save marker
               </button>

@@ -224,9 +224,9 @@ releases are gated on.
   reader support, high contrast, scaling, reduced motion, color-blind-safe
   indicators, accessible labels. The Phase 1 settings expose theme, reduced
   motion, and low-resource options.
-- Automated accessibility checks run as part of the Playwright suite; the
-  specific checker is chosen when the Phase 6 accessibility work starts
-  (R-25.7).
+- `e2e/accessibility.spec.ts` verifies light and dark theme color tokens against
+  a 4.5:1 contrast threshold for body, muted, panel, accent, success, warning,
+  and error text.
 - Manual passes with keyboard only and with a screen reader are required
   before release (R-25.7, R-25.10), executed in Phase 6 (R-20.1, R-20.2 are
   phase 1+6).
@@ -246,8 +246,10 @@ COMPLETED has acceptance tests (R-2.4), and every security mitigation in
 `.github/workflows/ci.yml` runs Rust format, clippy, and tests; frontend
 dependency audit, typecheck, build, and Playwright; Rust dependency audit via
 `cargo audit`; and desktop shell checks on Ubuntu, Windows, and macOS.
-Static-analysis hardening beyond clippy, artifact validation, updater
-validation, and release packaging remain work for Phase 6. Release gates before
+`scripts/validate-release-artifacts.sh` (`pnpm release:validate`) validates APK
+hashes, signatures, ABI contents, and the Windows executable when built.
+Static-analysis hardening beyond clippy, updater validation, and release
+packaging remain work for Phase 6. Release gates before
 any GitHub Release (R-25.10): critical tests pass, no unresolved critical or
 high security findings, migrations and backups validated, builds produced,
 spoiler suite green, and documentation updated to match the release (R-28.2).

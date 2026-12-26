@@ -9,13 +9,18 @@ Changelog. Versions follow semantic versioning once releases begin.
 
 - Local device synchronization: a desktop TLS host with a per-installation CA,
   QR pairing, paired-device revocation, and selected shared projects.
-- Map layer controls for opacity, locking, ordering, and duplication, with
-  exported maps honoring layer opacity.
+ - Map layer controls for opacity, locking, ordering, and duplication, with
+   exported maps honoring layer opacity.
+- Map export options for output width, transparent PNG/SVG, grid and distance
+  bar toggles, legends, layer selection, and PDF page layout; snapshot comparison
+  against the current map; and creating or linking a wiki entity from a marker.
 - Backup preview comparison and restore into a new folder, plus scheduled
   safety backups before export and import when backup scheduling is enabled.
 - Paragraph-level conflict comparisons and paragraph merge builder in conflict
   review.
-- Local-only diagnostics report in Settings with copy and GitHub issue actions.
+ - Local-only diagnostics report in Settings with copy and GitHub issue actions.
+- Release artifact validation script for APK hashes, signatures, ABI coverage,
+  and the Windows executable, plus automated light and dark theme contrast checks.
 - Project export scope selector for whole project, current book, or current
   chapter across Markdown, DOCX, EPUB, HTML, PDF, and print output.
 - Spoiler audit report includes map markers and features; AI language checks

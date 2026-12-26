@@ -2,15 +2,28 @@ import type { MapView } from '../platform/types';
 import { readMapGrid } from './mapGrid';
 
 export type MapExportFormat = 'svg' | 'png' | 'jpeg' | 'pdf';
+export type MapPrintLayout = 'fit' | 'a4' | 'letter';
+
+export interface MapExportOptions {
+  width?: number;
+  transparent?: boolean;
+  showGrid?: boolean;
+  showScale?: boolean;
+  showLegend?: boolean;
+  excludedLayerIds?: string[];
+  printLayout?: MapPrintLayout;
+}
 
 const MAX_PIXELS = 4096;
 
-function styles(): {
+interface MapPalette {
   background: string;
   grid: string;
   marker: string;
   text: string;
-} {
+}
+
+function styles(): MapPalette {
   const sheet = getComputedStyle(document.documentElement);
   return {
     background: sheet.getPropertyValue('--surface').trim() || '#ffffff',
@@ -19,7 +32,6 @@ function styles(): {
     text: sheet.getPropertyValue('--fg').trim() || '#111827',
   };
 }
-
 
 function safeLabel(value: string): string {
   return value.replace(/[&<>"']/g, (character) => {
@@ -38,6 +50,10 @@ function safeLabel(value: string): string {
   });
 }
 
+function truncate(value: string, limit: number): string {
+  return value.length > limit ? `${value.slice(0, limit - 1)}…` : value;
+}
+
 function download(blob: Blob, title: string, extension: string): void {
   const anchor = document.createElement('a');
   anchor.href = URL.createObjectURL(blob);
@@ -46,16 +62,103 @@ function download(blob: Blob, title: string, extension: string): void {
   window.setTimeout(() => URL.revokeObjectURL(anchor.href), 1000);
 }
 
-function mapSvg(map: MapView, background?: string): string {
+function targetSize(
+  map: MapView,
+  requestedWidth?: number,
+): { width: number; height: number } {
+  const mapWidth = Math.max(map.width, 1);
+  const mapHeight = Math.max(map.height, 1);
+  const desired = Math.max(64, Math.round(requestedWidth ?? map.width));
+  const scale = Math.min(
+    desired / mapWidth,
+    MAX_PIXELS / mapWidth,
+    MAX_PIXELS / mapHeight,
+  );
+  return {
+    width: Math.max(64, Math.round(mapWidth * scale)),
+    height: Math.max(1, Math.round(mapHeight * scale)),
+  };
+}
+
+function exportMapView(map: MapView, excludedLayerIds?: string[]): MapView {
+  if (!excludedLayerIds || excludedLayerIds.length === 0) {
+    return map;
+  }
+  const excluded = new Set(excludedLayerIds);
+  return {
+    ...map,
+    layers: map.layers.filter((layer) => !excluded.has(layer.id)),
+    features: (map.features ?? []).filter(
+      (feature) => !feature.layerId || !excluded.has(feature.layerId),
+    ),
+    markers: map.markers.filter(
+      (marker) => !marker.layerId || !excluded.has(marker.layerId),
+    ),
+  };
+}
+
+function legendRows(map: MapView): Array<{ label: string; meta: string }> {
+  const rows = map.layers.map((layer) => {
+    const markers = map.markers.filter((marker) => marker.layerId === layer.id).length;
+    const features = (map.features ?? []).filter(
+      (feature) => feature.layerId === layer.id,
+    ).length;
+    return {
+      label: layer.title,
+      meta: `${markers} markers, ${features} features`,
+    };
+  });
+  const unlayeredMarkers = map.markers.filter((marker) => !marker.layerId).length;
+  const unlayeredFeatures = (map.features ?? []).filter(
+    (feature) => !feature.layerId,
+  ).length;
+  if (unlayeredMarkers + unlayeredFeatures > 0) {
+    rows.push({
+      label: 'Unlayered',
+      meta: `${unlayeredMarkers} markers, ${unlayeredFeatures} features`,
+    });
+  }
+  if (rows.length === 0) {
+    rows.push(
+      { label: 'Markers', meta: String(map.markers.length) },
+      { label: 'Features', meta: String((map.features ?? []).length) },
+    );
+  }
+  return rows;
+}
+
+function legendSvg(map: MapView, palette: MapPalette): string {
+  const rows = legendRows(map);
+  const width = 236;
+  const rowHeight = 38;
+  const height = 46 + rows.length * rowHeight;
+  const x = Math.max(12, map.width - width - 20);
+  const y = 20;
+  const body = rows
+    .map((row, index) => {
+      const rowY = y + 30 + index * rowHeight;
+      return `<text x="${x + 14}" y="${rowY}" fill="${palette.text}" font-family="sans-serif" font-size="15" font-weight="600">${safeLabel(truncate(row.label, 28))}</text>
+<text x="${x + 14}" y="${rowY + 16}" fill="${palette.grid}" font-family="sans-serif" font-size="12">${safeLabel(row.meta)}</text>`;
+    })
+    .join('\n');
+  return `<g class="map-export-legend">
+<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="8" fill="${palette.background}" fill-opacity="0.9" stroke="${palette.grid}" />
+<text x="${x + 14}" y="${y + 24}" fill="${palette.text}" font-family="sans-serif" font-size="14" font-weight="700">Legend</text>
+${body}
+</g>`;
+}
+
+function mapSvg(map: MapView, background: string | undefined, options: MapExportOptions): string {
   const palette = styles();
+  const size = targetSize(map, options.width);
   const gridSettings = readMapGrid(map.grid);
-  const size = gridSettings.size;
+  const gridSize = gridSettings.size;
   const grid: string[] = [];
-  if (gridSettings.visible) {
-    for (let x = size; x < map.width; x += size) {
+  if (options.showGrid !== false && gridSettings.visible) {
+    for (let x = gridSize; x < map.width; x += gridSize) {
       grid.push(`<line x1="${x}" y1="0" x2="${x}" y2="${map.height}" />`);
     }
-    for (let y = size; y < map.height; y += size) {
+    for (let y = gridSize; y < map.height; y += gridSize) {
       grid.push(`<line x1="0" y1="${y}" x2="${map.width}" y2="${y}" />`);
     }
   }
@@ -92,22 +195,28 @@ function mapSvg(map: MapView, background?: string): string {
   const image = background
     ? `<image href="${safeLabel(background)}" width="${map.width}" height="${map.height}" preserveAspectRatio="none" />`
     : '';
-  const scale = gridSettings.scale > 0
-    ? `<g transform="translate(28 ${map.height - 36})">
-  <rect x="-12" y="-40" width="${Math.max(size + 24, 140)}" height="58" rx="6" fill="${palette.background}" fill-opacity="0.82" stroke="${palette.grid}" />
+  const scale =
+    options.showScale !== false && gridSettings.scale > 0
+      ? `<g transform="translate(28 ${map.height - 36})">
+  <rect x="-12" y="-40" width="${Math.max(gridSize + 24, 140)}" height="58" rx="6" fill="${palette.background}" fill-opacity="0.82" stroke="${palette.grid}" />
   <text x="0" y="-20" fill="${palette.text}" font-family="sans-serif" font-size="16" font-weight="600">${gridSettings.scale} ${safeLabel(gridSettings.unit)}</text>
-  <line x1="0" y1="0" x2="${size}" y2="0" stroke="${palette.text}" stroke-width="3" />
+  <line x1="0" y1="0" x2="${gridSize}" y2="0" stroke="${palette.text}" stroke-width="3" />
   <line x1="0" y1="-6" x2="0" y2="6" stroke="${palette.text}" stroke-width="3" />
-  <line x1="${size}" y1="-6" x2="${size}" y2="6" stroke="${palette.text}" stroke-width="3" />
+  <line x1="${gridSize}" y1="-6" x2="${gridSize}" y2="6" stroke="${palette.text}" stroke-width="3" />
 </g>`
-    : '';
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${map.width} ${map.height}" width="${map.width}" height="${map.height}">
-<rect width="${map.width}" height="${map.height}" fill="${palette.background}" />
+      : '';
+  const legend = options.showLegend ? legendSvg(map, palette) : '';
+  const surface = options.transparent
+    ? ''
+    : `<rect width="${map.width}" height="${map.height}" fill="${palette.background}" />`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${map.width} ${map.height}" width="${size.width}" height="${size.height}">
+${surface}
 ${image}
 <g stroke="${palette.grid}" stroke-width="1" opacity="0.25">${grid.join('')}</g>
 ${features}
 ${scale}
 ${markers}
+${legend}
 </svg>`;
 }
 
@@ -120,35 +229,77 @@ function loadImage(url: string): Promise<HTMLImageElement> {
   return promise;
 }
 
-async function renderCanvas(map: MapView, background?: string): Promise<HTMLCanvasElement> {
-  const scale = Math.min(1, MAX_PIXELS / Math.max(map.width, map.height));
+function drawCanvasLegend(
+  context: CanvasRenderingContext2D,
+  map: MapView,
+  palette: MapPalette,
+): void {
+  const rows = legendRows(map);
+  const width = 236;
+  const rowHeight = 38;
+  const height = 46 + rows.length * rowHeight;
+  const x = Math.max(12, map.width - width - 20);
+  const y = 20;
+  context.save();
+  context.globalAlpha = 0.9;
+  context.fillStyle = palette.background;
+  context.fillRect(x, y, width, height);
+  context.globalAlpha = 1;
+  context.strokeStyle = palette.grid;
+  context.lineWidth = 1;
+  context.strokeRect(x, y, width, height);
+  context.textAlign = 'left';
+  context.fillStyle = palette.text;
+  context.font = '700 14px sans-serif';
+  context.fillText('Legend', x + 14, y + 24);
+  rows.forEach((row, index) => {
+    const rowY = y + 30 + index * rowHeight;
+    context.fillStyle = palette.text;
+    context.font = '600 15px sans-serif';
+    context.fillText(truncate(row.label, 28), x + 14, rowY);
+    context.fillStyle = palette.grid;
+    context.font = '12px sans-serif';
+    context.fillText(row.meta, x + 14, rowY + 16);
+  });
+  context.restore();
+}
+
+async function renderCanvas(
+  map: MapView,
+  background: string | undefined,
+  options: MapExportOptions,
+  transparent: boolean,
+): Promise<HTMLCanvasElement> {
+  const size = targetSize(map, options.width);
   const canvas = document.createElement('canvas');
-  canvas.width = Math.round(map.width * scale);
-  canvas.height = Math.round(map.height * scale);
+  canvas.width = size.width;
+  canvas.height = size.height;
   const context = canvas.getContext('2d');
   if (!context) {
     throw new Error('Canvas rendering is unavailable.');
   }
   const palette = styles();
-  context.scale(scale, scale);
-  context.fillStyle = palette.background;
-  context.fillRect(0, 0, map.width, map.height);
+  context.scale(size.width / Math.max(map.width, 1), size.height / Math.max(map.height, 1));
+  if (!transparent) {
+    context.fillStyle = palette.background;
+    context.fillRect(0, 0, map.width, map.height);
+  }
   if (background) {
     context.drawImage(await loadImage(background), 0, 0, map.width, map.height);
   }
   const gridSettings = readMapGrid(map.grid);
-  const size = gridSettings.size;
+  const gridSize = gridSettings.size;
   context.strokeStyle = palette.grid;
   context.globalAlpha = 0.25;
   context.lineWidth = 1;
-  if (gridSettings.visible) {
-    for (let x = size; x < map.width; x += size) {
+  if (options.showGrid !== false && gridSettings.visible) {
+    for (let x = gridSize; x < map.width; x += gridSize) {
       context.beginPath();
       context.moveTo(x, 0);
       context.lineTo(x, map.height);
       context.stroke();
     }
-    for (let y = size; y < map.height; y += size) {
+    for (let y = gridSize; y < map.height; y += gridSize) {
       context.beginPath();
       context.moveTo(0, y);
       context.lineTo(map.width, y);
@@ -160,7 +311,7 @@ async function renderCanvas(map: MapView, background?: string): Promise<HTMLCanv
     const layer = feature.layerId
       ? map.layers.find((item) => item.id === feature.layerId)
       : undefined;
-    context.globalAlpha = layer?.opacity ?? 1;
+    const layerOpacity = layer?.opacity ?? 1;
     context.beginPath();
     feature.points.forEach(([x, y], index) => {
       if (index === 0) {
@@ -171,14 +322,15 @@ async function renderCanvas(map: MapView, background?: string): Promise<HTMLCanv
     });
     if (feature.kind === 'terrain') {
       context.closePath();
-      context.globalAlpha = 0.38;
+      context.globalAlpha = layerOpacity * 0.38;
       context.fillStyle = feature.color;
       context.fill();
-      context.globalAlpha = 1;
+      context.globalAlpha = layerOpacity;
       context.lineWidth = 3;
       context.strokeStyle = feature.color;
       context.stroke();
     } else {
+      context.globalAlpha = layerOpacity;
       context.lineWidth = feature.kind === 'river' ? 8 : 4;
       context.strokeStyle = feature.color;
       context.lineCap = 'round';
@@ -189,20 +341,21 @@ async function renderCanvas(map: MapView, background?: string): Promise<HTMLCanv
       feature.points.reduce((total, [x]) => total + x, 0) / Math.max(feature.points.length, 1);
     const labelY =
       feature.points.reduce((total, [, y]) => total + y, 0) / Math.max(feature.points.length, 1);
+    context.globalAlpha = layerOpacity;
     context.fillStyle = feature.color;
     context.font = '600 18px sans-serif';
     context.textAlign = 'center';
     context.fillText(feature.label, labelX, labelY);
   }
-  if (gridSettings.scale > 0) {
+  if (options.showScale !== false && gridSettings.scale > 0) {
     const baseX = 28;
     const baseY = map.height - 36;
     context.globalAlpha = 0.82;
     context.fillStyle = palette.background;
     context.strokeStyle = palette.grid;
     context.lineWidth = 1;
-    context.fillRect(baseX - 12, baseY - 40, Math.max(size + 24, 140), 58);
-    context.strokeRect(baseX - 12, baseY - 40, Math.max(size + 24, 140), 58);
+    context.fillRect(baseX - 12, baseY - 40, Math.max(gridSize + 24, 140), 58);
+    context.strokeRect(baseX - 12, baseY - 40, Math.max(gridSize + 24, 140), 58);
     context.globalAlpha = 1;
     context.fillStyle = palette.text;
     context.font = '600 16px sans-serif';
@@ -212,11 +365,11 @@ async function renderCanvas(map: MapView, background?: string): Promise<HTMLCanv
     context.strokeStyle = palette.text;
     context.beginPath();
     context.moveTo(baseX, baseY);
-    context.lineTo(baseX + size, baseY);
+    context.lineTo(baseX + gridSize, baseY);
     context.moveTo(baseX, baseY - 6);
     context.lineTo(baseX, baseY + 6);
-    context.moveTo(baseX + size, baseY - 6);
-    context.lineTo(baseX + size, baseY + 6);
+    context.moveTo(baseX + gridSize, baseY - 6);
+    context.lineTo(baseX + gridSize, baseY + 6);
     context.stroke();
   }
   for (const marker of map.markers) {
@@ -237,6 +390,9 @@ async function renderCanvas(map: MapView, background?: string): Promise<HTMLCanv
     context.fillText(marker.label, marker.x, marker.y + 34);
   }
   context.globalAlpha = 1;
+  if (options.showLegend) {
+    drawCanvasLegend(context, map, palette);
+  }
   return canvas;
 }
 
@@ -263,7 +419,27 @@ function pdfFromJpeg(
   jpeg: Uint8Array,
   width: number,
   height: number,
+  layout: MapPrintLayout,
 ): Blob {
+  let pageWidth = width;
+  let pageHeight = height;
+  let drawWidth = width;
+  let drawHeight = height;
+  let offsetX = 0;
+  let offsetY = 0;
+  if (layout !== 'fit') {
+    const margin = 36;
+    pageWidth = layout === 'a4' ? 842 : 792;
+    pageHeight = layout === 'a4' ? 595 : 612;
+    const scale = Math.min(
+      (pageWidth - margin * 2) / width,
+      (pageHeight - margin * 2) / height,
+    );
+    drawWidth = width * scale;
+    drawHeight = height * scale;
+    offsetX = (pageWidth - drawWidth) / 2;
+    offsetY = (pageHeight - drawHeight) / 2;
+  }
   const encoder = new TextEncoder();
   const chunks: Uint8Array[] = [];
   const offsets: number[] = [];
@@ -288,14 +464,16 @@ function pdfFromJpeg(
   object(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
   object(
     3,
-    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`,
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageWidth} ${pageHeight}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`,
   );
   object(
     4,
     `<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>`,
     jpeg,
   );
-  const content = encoder.encode(`q ${width} 0 0 ${height} 0 0 cm /Im0 Do Q`);
+  const content = encoder.encode(
+    `q ${drawWidth} 0 0 ${drawHeight} ${offsetX} ${offsetY} cm /Im0 Do Q`,
+  );
   object(5, `<< /Length ${content.length} >>`, content);
   const xref = length;
   push(`xref\n0 6\n0000000000 65535 f \n`);
@@ -313,12 +491,19 @@ export async function exportMap(
   map: MapView,
   format: MapExportFormat,
   background?: string,
+  options: MapExportOptions = {},
 ): Promise<void> {
+  const selected = exportMapView(map, options.excludedLayerIds);
   if (format === 'svg') {
-    download(new Blob([mapSvg(map, background)], { type: 'image/svg+xml' }), map.title, 'svg');
+    download(
+      new Blob([mapSvg(selected, background, options)], { type: 'image/svg+xml' }),
+      map.title,
+      'svg',
+    );
     return;
   }
-  const canvas = await renderCanvas(map, background);
+  const transparent = Boolean(options.transparent && format === 'png');
+  const canvas = await renderCanvas(selected, background, options, transparent);
   if (format === 'png') {
     download(await canvasBlob(canvas, 'image/png'), map.title, 'png');
     return;
@@ -338,6 +523,14 @@ export async function exportMap(
   reader.onerror = () => rejectData(new Error('JPEG conversion failed.'));
   reader.readAsDataURL(jpeg);
   const data = await dataPromise;
-  download(pdfFromJpeg(binaryFromBase64(data), canvas.width, canvas.height), map.title, 'pdf');
+  download(
+    pdfFromJpeg(
+      binaryFromBase64(data),
+      canvas.width,
+      canvas.height,
+      options.printLayout ?? 'fit',
+    ),
+    map.title,
+    'pdf',
+  );
 }
-

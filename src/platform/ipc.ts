@@ -226,6 +226,7 @@ export interface IstoryaApi {
   deleteMapLayer(layerId: string): Promise<void>;
   createMapSnapshot(mapId: string, title: string): Promise<MapSnapshotSummary>;
   mapSnapshots(mapId: string): Promise<MapSnapshotSummary[]>;
+  mapSnapshot(snapshotId: string): Promise<MapView>;
   restoreMapSnapshot(snapshotId: string): Promise<MapView>;
   deleteMapSnapshot(snapshotId: string): Promise<void>;
   createMapFeature(input: NewMapFeatureInput): Promise<MapFeatureView>;
@@ -494,8 +495,8 @@ export const tauriApi: IstoryaApi = {
   deleteMapLayer: (layerId: string) => invoke<void>('delete_map_layer', { layerId }),
   createMapSnapshot: (mapId: string, title: string) =>
     invoke<MapSnapshotSummary>('create_map_snapshot', { mapId, title }),
-  mapSnapshots: (mapId: string) =>
-    invoke<MapSnapshotSummary[]>('map_snapshots', { mapId }),
+  mapSnapshots: (mapId: string) => invoke<MapSnapshotSummary[]>('map_snapshots', { mapId }),
+  mapSnapshot: (snapshotId: string) => invoke<MapView>('map_snapshot', { snapshotId }),
   restoreMapSnapshot: (snapshotId: string) =>
     invoke<MapView>('restore_map_snapshot', { snapshotId }),
   deleteMapSnapshot: (snapshotId: string) =>

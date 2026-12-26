@@ -2327,6 +2327,17 @@ export const browserApi: IstoryaApi = {
     if (input.x !== undefined) marker.x = input.x;
     if (input.y !== undefined) marker.y = input.y;
     if (input.layerId !== undefined) marker.layerId = input.layerId;
+    if (input.entityId !== undefined) {
+      if (input.entityId) {
+        const wiki = ensureWiki(project);
+        if (!wiki.entities.some((entity) => entity.id === input.entityId)) {
+          fail('Marker entity not found.');
+        }
+        marker.entityId = input.entityId;
+      } else {
+        marker.entityId = null;
+      }
+    }
     if (input.visibility !== undefined) marker.visibility = input.visibility;
     if (input.reveal !== undefined) marker.reveal = input.reveal;
     if (marker.x < 0 || marker.y < 0 || marker.x > map.width || marker.y > map.height) {
@@ -2665,6 +2676,18 @@ export const browserApi: IstoryaApi = {
     return (project.mapSnapshots ?? [])
       .filter((snapshot) => snapshot.mapId === mapId)
       .sort((left, right) => right.createdAt.localeCompare(left.createdAt));
+  },
+
+  async mapSnapshot(snapshotId: string) {
+    const project = activeProject(getState());
+    const snapshot = project.mapSnapshots?.find((item) => item.id === snapshotId);
+    if (!snapshot) {
+      fail('Snapshot not found.');
+    }
+    const saved = JSON.parse(snapshot.data) as BrowserMap;
+    saved.id = snapshot.mapId;
+    saved.markers = saved.markers.map((marker) => ({ ...marker, mapId: snapshot.mapId }));
+    return mapView(project, saved);
   },
 
   async restoreMapSnapshot(snapshotId: string) {

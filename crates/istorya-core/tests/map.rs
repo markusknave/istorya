@@ -1,4 +1,4 @@
-use istorya_core::map::{NewMapFeatureInput, NewMapInput, NewMapMarkerInput};
+use istorya_core::map::{NewMapFeatureInput, NewMapInput, NewMapMarkerInput, UpdateMapMarkerInput};
 use istorya_core::project::Project;
 use istorya_core::wiki::NewEntityInput;
 use serde_json::json;
@@ -247,10 +247,43 @@ fn reader_maps_hide_hidden_entities_and_author_only_markers() {
             && issue.entity_id.as_deref() == Some(south.id.as_str())
     }));
 
+    let unlinked = author
+        .markers
+        .iter()
+        .find(|marker| marker.entity_id.is_none())
+        .expect("unlinked marker")
+        .id
+        .clone();
+    let linked = project
+        .update_map_marker(
+            &unlinked,
+            &UpdateMapMarkerInput {
+                entity_id: Some(hidden.id.clone()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(linked.entity_id.as_deref(), Some(hidden.id.as_str()));
+    assert_eq!(linked.entity_name.as_deref(), Some(hidden.name.as_str()));
+    let unlinked_again = project
+        .update_map_marker(
+            &unlinked,
+            &UpdateMapMarkerInput {
+                entity_id: Some(String::new()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert!(unlinked_again.entity_id.is_none());
+    assert!(unlinked_again.entity_name.is_none());
+
     let snapshot = project
         .create_map_snapshot(&map.id, "Before edits")
         .unwrap();
     assert_eq!(snapshot.marker_count, 5);
+    let saved_view = project.map_snapshot(&snapshot.id).unwrap();
+    assert_eq!(saved_view.markers.len(), 5);
+    assert_eq!(saved_view.features.len(), 2);
     project.delete_map_marker(&author.markers[0].id).unwrap();
     assert_eq!(project.map(&map.id).unwrap().markers.len(), 4);
     let restored = project.restore_map_snapshot(&snapshot.id).unwrap();

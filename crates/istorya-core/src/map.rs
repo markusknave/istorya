@@ -168,6 +168,7 @@ pub struct UpdateMapMarkerInput {
     pub x: Option<f64>,
     pub y: Option<f64>,
     pub layer_id: Option<String>,
+    pub entity_id: Option<String>,
     pub visibility: Option<String>,
     pub reveal: Option<Value>,
 }
@@ -643,28 +644,49 @@ pub fn create_marker(db: &Connection, input: &NewMapMarkerInput) -> Result<MapMa
     Ok(marker)
 }
 
+struct MarkerState {
+    map_id: String,
+    x: f64,
+    y: f64,
+    label: String,
+    visibility: String,
+    layer_id: Option<String>,
+    entity_id: Option<String>,
+}
+
 pub fn update_marker(
     db: &Connection,
     marker_id: &str,
     input: &UpdateMapMarkerInput,
 ) -> Result<MapMarkerView> {
-    let current: Option<(String, f64, f64, String, String, Option<String>)> = db
+    let current: Option<MarkerState> = db
         .query_row(
-            "SELECT map_id, x, y, label, visibility, layer_id FROM map_markers WHERE id = ?1",
+            "SELECT map_id, x, y, label, visibility, layer_id, entity_id
+             FROM map_markers WHERE id = ?1",
             params![marker_id],
             |row| {
-                Ok((
-                    row.get(0)?,
-                    row.get(1)?,
-                    row.get(2)?,
-                    row.get(3)?,
-                    row.get(4)?,
-                    row.get(5)?,
-                ))
+                Ok(MarkerState {
+                    map_id: row.get(0)?,
+                    x: row.get(1)?,
+                    y: row.get(2)?,
+                    label: row.get(3)?,
+                    visibility: row.get(4)?,
+                    layer_id: row.get(5)?,
+                    entity_id: row.get(6)?,
+                })
             },
         )
         .optional()?;
-    let Some((map_id, x, y, label, visibility, layer_id)) = current else {
+    let Some(MarkerState {
+        map_id,
+        x,
+        y,
+        label,
+        visibility,
+        layer_id,
+        entity_id,
+    }) = current
+    else {
         return Err(IstoryaError::not_found("marker not found"));
     };
     let map = get_map(db, &map_id)?;
@@ -694,6 +716,18 @@ pub fn update_marker(
     if let Some(layer_id) = &next_layer {
         validate_layer(db, &map_id, layer_id)?;
     }
+    let next_entity = match &input.entity_id {
+        Some(value) => {
+            let trimmed = value.trim();
+            if trimmed.is_empty() {
+                None
+            } else {
+                marker_entity_name(db, trimmed)?;
+                Some(trimmed.to_string())
+            }
+        }
+        None => entity_id,
+    };
     let reveal = match &input.reveal {
         Some(value) => reveal_json(value)?,
         None => {
@@ -707,7 +741,7 @@ pub fn update_marker(
     };
     db.execute(
         "UPDATE map_markers SET label = ?1, x = ?2, y = ?3, visibility = ?4,
-           reveal_json = ?5, layer_id = ?6, updated_at = ?7 WHERE id = ?8",
+           reveal_json = ?5, layer_id = ?6, entity_id = ?7, updated_at = ?8 WHERE id = ?9",
         params![
             next_label,
             next_x,
@@ -715,6 +749,7 @@ pub fn update_marker(
             next_visibility,
             reveal,
             next_layer,
+            next_entity,
             now(),
             marker_id
         ],
@@ -1244,6 +1279,23 @@ pub fn replace_map_state(db: &Connection, map_id: &str, snapshot: MapView) -> Re
     get_map(db, map_id)
 }
 
+pub fn get_snapshot(db: &Connection, snapshot_id: &str) -> Result<MapView> {
+    let row: Option<(String, String)> = db
+        .query_row(
+            "SELECT map_id, data_json FROM map_snapshots WHERE id = ?1",
+            params![snapshot_id],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()?;
+    let Some((map_id, data_json)) = row else {
+        return Err(IstoryaError::not_found("map snapshot not found"));
+    };
+    let mut snapshot: MapView = serde_json::from_str(&data_json)
+        .map_err(|_| IstoryaError::invalid_input("map snapshot is invalid"))?;
+    snapshot.id = map_id;
+    Ok(snapshot)
+}
+
 pub fn restore_snapshot(db: &Connection, snapshot_id: &str) -> Result<MapView> {
     let (map_id, data_json): (String, String) = db
         .query_row(
@@ -1416,6 +1468,10 @@ impl Project {
 
     pub fn map_snapshots(&self, map_id: &str) -> Result<Vec<MapSnapshotSummary>> {
         list_snapshots(self.db().connection(), map_id)
+    }
+
+    pub fn map_snapshot(&self, snapshot_id: &str) -> Result<MapView> {
+        get_snapshot(self.db().connection(), snapshot_id)
     }
 
     pub fn replace_map_state(&self, map_id: &str, mut state: MapView) -> Result<MapView> {

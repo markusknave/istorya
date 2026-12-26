@@ -1143,6 +1143,11 @@ fn map_snapshots(
 }
 
 #[tauri::command]
+fn map_snapshot(state: State<'_, AppState>, snapshot_id: String) -> Result<MapView> {
+    with_project(&state, |project| project.map_snapshot(&snapshot_id))
+}
+
+#[tauri::command]
 fn restore_map_snapshot(
     state: State<'_, AppState>,
     snapshot_id: String,
@@ -1824,6 +1829,7 @@ pub fn run() {
             delete_map_layer,
             create_map_snapshot,
             map_snapshots,
+            map_snapshot,
             restore_map_snapshot,
             delete_map_snapshot,
             create_map_feature,

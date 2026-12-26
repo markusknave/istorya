@@ -568,6 +568,7 @@ export interface UpdateMapMarkerInput {
   x?: number;
   y?: number;
   layerId?: string | null;
+  entityId?: string | null;
   visibility?: string;
   reveal?: unknown;
 }
