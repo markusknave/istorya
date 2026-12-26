@@ -23,10 +23,12 @@ Changelog. Versions follow semantic versioning once releases begin.
   and the Windows executable, plus automated light and dark theme contrast checks.
 - Project export scope selector for whole project, current book, or current
   chapter across Markdown, DOCX, EPUB, HTML, PDF, and print output.
-- Spoiler audit report includes map markers and features; AI language checks
-  enforce the writing, grammar, and punctuation capabilities.
+ - Spoiler audit report includes map markers and features; AI language checks
+   enforce the writing, grammar, and punctuation capabilities.
 - Offline language check in Settings scans the manuscript for repeated words,
   spacing, and punctuation issues without loading an AI model.
+- Book export options for title page, table of contents, chapter numbering,
+  running header, and footer across EPUB, DOCX, and PDF exports.
 - CI audits frontend and Rust dependencies and reports desktop shell checks on
   Linux, Windows, and macOS.
 - Upgraded `zip` to 9.x and `serde_json` to 1.0.157 to resolve the advisories

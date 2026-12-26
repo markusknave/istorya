@@ -3074,6 +3074,28 @@ span.wiki-mention-document {
   color: var(--muted);
 }
 
+.export-options {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-2);
+}
+
+.export-options summary {
+  cursor: pointer;
+  color: var(--fg);
+}
+
+.export-options .field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
 .language-issues {
   display: flex;
   flex-direction: column;

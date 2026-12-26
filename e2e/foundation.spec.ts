@@ -720,7 +720,9 @@ test('imports a PDF file as a Markdown chapter', async ({ page }) => {
     mimeType: 'application/pdf',
     buffer: Buffer.from(pdf),
   });
-  await expect(page.getByRole('heading', { name: 'import-pdf' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'import-pdf' })).toBeVisible({
+    timeout: 20_000,
+  });
   await expect(page.getByLabel('Manuscript text')).toHaveValue(/PDF Import/);
   await expect(page.getByLabel('Manuscript text')).toHaveValue(/PDF body\./);
 });

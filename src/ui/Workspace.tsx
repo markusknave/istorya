@@ -35,6 +35,7 @@ import {
   shortcutFromEvent,
   type ShortcutMap,
 } from './shortcuts';
+import type { BookExportOptions } from './bookExport';
 import { markdownToDocx } from './docxExport';
 import { docxToMarkdown } from './docxImport';
 import { epubToMarkdown } from './epubImport';
@@ -44,6 +45,7 @@ import { buildEpub } from './epubExport';
 import { GraphView } from './Graph';
 import { buildReaderHtml, buildReaderPdf, downloadReaderFile } from './readerExport';
 import { buildTextPdf } from './textPdf';
+import { pdfToMarkdown } from './pdfImport';
 import { MapView } from './MapView';
 import { WikiView, type WikiDocumentOption, type WikiFocusRequest } from './Wiki';
 import { formatDate, messageOf } from './format';
@@ -605,6 +607,11 @@ export function Workspace({
   const [backupPreview, setBackupPreview] = useState<BackupPreview | null>(null);
   const [archiveEntries, setArchiveEntries] = useState<ArchiveEntry[]>([]);
   const [exportScope, setExportScope] = useState<'project' | 'book' | 'chapter'>('project');
+  const [exportTitlePage, setExportTitlePage] = useState(false);
+  const [exportToc, setExportToc] = useState(false);
+  const [exportNumberChapters, setExportNumberChapters] = useState(false);
+  const [exportHeader, setExportHeader] = useState('');
+  const [exportFooter, setExportFooter] = useState('');
   const [calendarOffset, setCalendarOffset] = useState(0);
   const [selectedDay, setSelectedDay] = useState(() => dayKey(new Date()));
   const [wikiFocus, setWikiFocus] = useState<WikiFocusRequest | null>(null);
@@ -1484,6 +1491,7 @@ export function Workspace({
 
   async function collectProjectMarkdown(): Promise<{
     title: string;
+    author: string;
     markdown: string;
   }> {
     await saveNow();
@@ -1507,10 +1515,15 @@ export function Workspace({
       }
     }
     const lines: string[] = [`# ${project.manifest.title}`, ''];
+    let chapterNumber = 0;
     for (const book of selectedBooks) {
       lines.push(`# ${book.title}`, '');
       for (const chapter of book.chapters) {
-        lines.push(`## ${chapter.title}`, '');
+        chapterNumber += 1;
+        const chapterTitle = exportNumberChapters
+          ? `Chapter ${chapterNumber}: ${chapter.title}`
+          : chapter.title;
+        lines.push(`## ${chapterTitle}`, '');
         const chapterDoc = await api.readDocument(chapter.id);
         if (chapterDoc.content.trim() !== '') {
           lines.push(chapterDoc.content.trimEnd(), '');
@@ -1526,7 +1539,22 @@ export function Workspace({
     }
     return {
       title: project.manifest.title,
+      author: project.manifest.author,
       markdown: lines.join('\n'),
+    };
+  }
+
+  function bookExportOptions(project: {
+    title: string;
+    author: string;
+  }): BookExportOptions {
+    return {
+      title: project.title,
+      author: project.author,
+      titlePage: exportTitlePage,
+      includeToc: exportToc,
+      header: exportHeader.trim(),
+      footer: exportFooter.trim(),
     };
   }
 
@@ -2051,7 +2079,6 @@ export function Workspace({
         } else if (isOdt) {
           raw = odtToMarkdown(await file.arrayBuffer());
         } else if (isPdf) {
-          const { pdfToMarkdown } = await import('./pdfImport');
           raw = await pdfToMarkdown(await file.arrayBuffer());
         } else {
           raw = await file.text();
@@ -2091,8 +2118,10 @@ export function Workspace({
     return body;
   }
 
-  function pdfBlocks(markdown: string): Array<{ heading?: string; text?: string }> {
-    const blocks: Array<{ heading?: string; text?: string }> = [];
+  function pdfBlocks(
+    markdown: string,
+  ): Array<{ heading?: string; text?: string; level?: number }> {
+    const blocks: Array<{ heading?: string; text?: string; level?: number }> = [];
     let paragraph: string[] = [];
     const flush = () => {
       if (paragraph.length > 0) {
@@ -2107,10 +2136,13 @@ export function Workspace({
       }
     };
     for (const line of markdown.split('\n')) {
-      const heading = /^#{1,6}\s+(.*)$/.exec(line);
+      const heading = /^(#{1,6})\s+(.*)$/.exec(line);
       if (heading) {
         flush();
-        blocks.push({ heading: heading[1] ?? '' });
+        blocks.push({
+          heading: heading[2] ?? '',
+          level: heading[1]?.length ?? 1,
+        });
       } else if (line.trim() === '') {
         flush();
       } else {
@@ -2125,7 +2157,11 @@ export function Workspace({
     void runScheduledAi('before_export');
     try {
       const project = await collectProjectMarkdown();
-      const bytes = buildTextPdf(project.title, pdfBlocks(project.markdown));
+      const bytes = buildTextPdf(
+        project.title,
+        pdfBlocks(project.markdown),
+        bookExportOptions(project),
+      );
       downloadReaderFile(
         bytes.slice().buffer,
         'application/pdf',
@@ -2140,7 +2176,7 @@ export function Workspace({
     void runScheduledAi('before_export');
     try {
       const project = await collectProjectMarkdown();
-      const bytes = markdownToDocx(project.markdown);
+      const bytes = markdownToDocx(project.markdown, bookExportOptions(project));
       const url = URL.createObjectURL(
         new Blob([bytes.buffer as ArrayBuffer], {
           type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -2164,6 +2200,7 @@ export function Workspace({
       const bytes = buildEpub(
         project.title,
         renderPreviewHtml(project.markdown),
+        bookExportOptions(project),
       );
       const url = URL.createObjectURL(
         new Blob([bytes.buffer as ArrayBuffer], { type: 'application/epub+zip' }),
@@ -4829,6 +4866,56 @@ pre { overflow-x: auto; padding: 0.75rem; background: #f4f4f4; }
                   <option value="chapter">Current chapter</option>
                 </select>
               </label>
+
+              <details className="export-options">
+                <summary>Book export options</summary>
+                <label className="checkbox-row">
+                  <input
+                    type="checkbox"
+                    checked={exportTitlePage}
+                    onChange={(event) => setExportTitlePage(event.target.checked)}
+                  />
+                  <span>Title page</span>
+                </label>
+                <label className="checkbox-row">
+                  <input
+                    type="checkbox"
+                    checked={exportToc}
+                    onChange={(event) => setExportToc(event.target.checked)}
+                  />
+                  <span>Table of contents</span>
+                </label>
+                <label className="checkbox-row">
+                  <input
+                    type="checkbox"
+                    checked={exportNumberChapters}
+                    onChange={(event) => setExportNumberChapters(event.target.checked)}
+                  />
+                  <span>Number chapters</span>
+                </label>
+                <label className="field">
+                  <span>Page header</span>
+                  <input
+                    type="text"
+                    value={exportHeader}
+                    placeholder="Optional header text"
+                    onChange={(event) => setExportHeader(event.target.value)}
+                  />
+                </label>
+                <label className="field">
+                  <span>Page footer</span>
+                  <input
+                    type="text"
+                    value={exportFooter}
+                    placeholder="Uses {page} and {pages} in PDF"
+                    onChange={(event) => setExportFooter(event.target.value)}
+                  />
+                </label>
+                <p className="hint">
+                  Applies to EPUB, DOCX, and PDF exports. Numbering changes chapter
+                  headings in every exported format.
+                </p>
+              </details>
 
               <button
                 type="button"

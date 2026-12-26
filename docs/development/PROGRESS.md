@@ -11,9 +11,9 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
 |---|---|---|
 | 1. Core foundation | Implementation complete; exit checklist open | Core and shell build, tests and CI pass; Linux, Windows, and macOS desktop shell checks pass; Android debug/release builds exist; sync, backup, and local diagnostics foundations exist. Remaining Phase 1 scope: multiple workspace folders, native folder picker, and project locking. |
 | 2. Writing and knowledge | Implemented and tested | Schema v17, editor, rich mode, layouts, statistics, canon, versions, external-change review, search, wiki, templates, mentions, links, deletion policies |
-| 3. Story intelligence and spoiler protection | Most surfaces implemented; audit/check completion open | Reader profiles, progression, nested reveal conditions, manual overrides and audit log, reader-safe search and exports, bookmarks, annotations, reader-filtered graph/map, local AI manager, permissions, evaluations, spoiler matrix tests |
+| 3. Story intelligence and spoiler protection | Most surfaces implemented; audit/check completion open | Reader profiles, progression, nested reveal conditions, manual overrides and audit log, reader-safe search and exports, bookmarks, annotations, reader-filtered graph/map, local AI manager, permissions, evaluations, spoiler matrix tests, offline language scanner |
 | 4. Visual worldbuilding | Implemented core surfaces; advanced map tooling open | Seven graph presets and five layouts, bidirectional wiki edge editing, maps with parent maps, markers, layers, terrain/river/road features, backgrounds, grid/scale, snapshots, continuity checks, exports, reader filtering, undo/redo |
-| 5. Portability and customization | Sync and data portability largely implemented; encryption and advanced production open | Desktop TLS host, QR pairing, all-project sharing, automatic download/publish sync, push/pull, conflict copies and review, backup policy/full backups, archive retention/restore, portable packages, import for nine formats, project and reader exports |
+| 5. Portability and customization | Sync and data portability largely implemented; encryption and advanced production open | Desktop TLS host, QR pairing, all-project sharing, automatic download/publish sync, push/pull, conflict copies and review, backup policy/full backups, archive retention/restore, portable packages, import for nine formats, project and reader exports, book export options |
 | 6. Stabilization and release | In progress | CI runs Rust, frontend, Playwright, and desktop shell checks on Linux, Windows, and macOS; performance and map-scale tests exist; release, updater, audits, accessibility automation, coverage, and coverage of physical-device matrix remain |
 
 ## Implemented now
@@ -85,7 +85,9 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
 - Import of Markdown, HTML, DOCX, EPUB, ODT, RTF, TXT, and PDF files as chapters;
   project exports to Markdown, DOCX, EPUB, HTML, PDF, and print/PDF with
   whole-project, current-book, or current-chapter scope; CSV history export;
-  portable `.istorya.zip` package export/import.
+  portable `.istorya.zip` package export/import. EPUB, DOCX, and PDF exports
+  support an optional title page, table of contents, chapter numbering, running
+  header, and footer; PDF replaces `{page}` and `{pages}` placeholders.
 - Backup policy per project with scheduled full backup interval, retention
   cleanup, manual full backup, database backup, last-backup timestamp, full
   backup preview comparison (chapters, scenes, words, entities, maps), and
@@ -123,7 +125,7 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
 ### Verification and CI
 
 - CI runs `cargo fmt --check`, clippy, workspace tests, frontend dependency
-  audit, typecheck/build, Rust dependency audit, 80 Playwright tests, and
+  audit, typecheck/build, Rust dependency audit, 81 Playwright tests, and
   desktop shell checks on Ubuntu, Windows, and macOS.
 - Settings includes a local-only diagnostic report with copy and manual GitHub
   issue actions.
@@ -136,7 +138,7 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
   at or above 4.5:1 for body, muted, panel, accent, success, warning, and error
   text.
 - Final local gate run on 2026-12-26: Rust tests, clippy, `pnpm typecheck`,
-  `pnpm build`, 80 Playwright tests, Android release builds, and Windows release
+  `pnpm build`, 81 Playwright tests, Android release builds, and Windows release
   build passed.
 
 ## Remaining work
@@ -168,8 +170,8 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
 
 - Encrypted manual transfer packages (R-17.5), app lock/project password, and
   optional encrypted backups (R-17.3).
-- Book-production options for front matter, TOC, numbering, headers/footers,
-  templates, and print-ready PDF; richer book exports.
+- Additional book-production templates, custom front matter, and print-ready
+  trim/bleed PDF options.
 - AI-assisted structure proposals for imports with explicit approval (R-15.2).
 - Plugin foundations: permission model, schema reservations, and security review
   inputs.

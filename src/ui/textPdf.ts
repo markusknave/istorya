@@ -1,6 +1,9 @@
+import type { BookExportOptions } from './bookExport';
+
 interface TextBlock {
   heading?: string;
   text?: string;
+  level?: number;
 }
 
 interface Line {
@@ -8,6 +11,8 @@ interface Line {
   size: number;
   bold: boolean;
   advance: number;
+  center?: boolean;
+  pageBreak?: boolean;
 }
 
 const PAGE_WIDTH = 612;
@@ -50,8 +55,42 @@ function escapePdf(value: string): string {
   return ascii(value).replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
 }
 
-function makeLines(blocks: TextBlock[]): Line[] {
+function makeLines(
+  title: string,
+  blocks: TextBlock[],
+  options: BookExportOptions,
+): Line[] {
   const lines: Line[] = [];
+  if (options.titlePage) {
+    lines.push({ text: '', size: 28, bold: true, advance: 180 });
+    for (const text of wrap(title, 26)) {
+      lines.push({ text, size: 28, bold: true, advance: 36, center: true });
+    }
+    const author = options.author?.trim();
+    if (author) {
+      lines.push({ text: '', size: 14, bold: false, advance: 24 });
+      for (const text of wrap(author, 50)) {
+        lines.push({ text, size: 14, bold: false, advance: 20, center: true });
+      }
+    }
+    lines.push({ text: '', size: 11, bold: false, advance: 0, pageBreak: true });
+  }
+  for (const text of wrap(title, 62)) {
+    lines.push({ text, size: 16, bold: true, advance: 20 });
+  }
+  lines.push({ text: '', size: 11, bold: false, advance: 8 });
+  if (options.includeToc) {
+    lines.push({ text: 'Contents', size: 16, bold: true, advance: 24 });
+    const headings = blocks
+      .map((block) => block.heading?.trim())
+      .filter((heading): heading is string => Boolean(heading));
+    for (const heading of headings) {
+      for (const text of wrap(heading, 80)) {
+        lines.push({ text, size: 11, bold: false, advance: 17 });
+      }
+    }
+    lines.push({ text: '', size: 11, bold: false, advance: 0, pageBreak: true });
+  }
   for (const block of blocks) {
     if (block.heading) {
       for (const text of wrap(block.heading, 62)) {
@@ -71,24 +110,65 @@ function makeLines(blocks: TextBlock[]): Line[] {
   return lines;
 }
 
-export function buildTextPdf(title: string, blocks: TextBlock[]): Uint8Array {
+export function buildTextPdf(
+  title: string,
+  blocks: TextBlock[],
+  options: BookExportOptions = {},
+): Uint8Array {
   const pages: string[][] = [];
   let page: string[] = [];
   let y = PAGE_HEIGHT - MARGIN;
-  const lines = makeLines([{ heading: title }, ...blocks]);
+  const lines = makeLines(title, blocks, options);
   for (const line of lines) {
+    if (line.pageBreak) {
+      if (page.length > 0) {
+        pages.push(page);
+      }
+      page = [];
+      y = PAGE_HEIGHT - MARGIN;
+      continue;
+    }
     if (y - line.advance < BOTTOM) {
       pages.push(page);
       page = [];
       y = PAGE_HEIGHT - MARGIN;
     }
     const font = line.bold ? '/F2' : '/F1';
+    const x = line.center
+      ? Math.max(MARGIN, (PAGE_WIDTH - line.text.length * line.size * 0.5) / 2)
+      : MARGIN;
     page.push(
-      `BT ${font} ${line.size} Tf ${MARGIN} ${y.toFixed(2)} Td (${escapePdf(line.text)}) Tj ET`,
+      `BT ${font} ${line.size} Tf ${x.toFixed(2)} ${y.toFixed(2)} Td (${escapePdf(line.text)}) Tj ET`,
     );
     y -= line.advance;
   }
-  pages.push(page);
+  if (page.length > 0) {
+    pages.push(page);
+  }
+  if (pages.length === 0) {
+    pages.push([]);
+  }
+  const header = options.header?.trim();
+  const footer = options.footer?.trim();
+  pages.forEach((linesOnPage, index) => {
+    if (options.titlePage && index === 0) {
+      return;
+    }
+    if (header) {
+      const text = header
+        .replaceAll('{page}', String(index + 1))
+        .replaceAll('{pages}', String(pages.length));
+      linesOnPage.push(
+        `BT /F1 9 Tf ${MARGIN} ${(PAGE_HEIGHT - 28).toFixed(2)} Td (${escapePdf(text)}) Tj ET`,
+      );
+    }
+    if (footer) {
+      const text = footer
+        .replaceAll('{page}', String(index + 1))
+        .replaceAll('{pages}', String(pages.length));
+      linesOnPage.push(`BT /F1 9 Tf ${MARGIN} 26 Td (${escapePdf(text)}) Tj ET`);
+    }
+  });
 
   const encoder = new TextEncoder();
   const chunks: Uint8Array[] = [];
