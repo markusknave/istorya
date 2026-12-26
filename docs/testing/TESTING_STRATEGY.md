@@ -245,7 +245,7 @@ COMPLETED has acceptance tests (R-2.4), and every security mitigation in
 
 `.github/workflows/ci.yml` runs Rust format, clippy, and tests; frontend
 dependency audit, typecheck, build, and Playwright; Rust dependency audit via
-`rustsec/audit-check`; and desktop shell checks on Ubuntu, Windows, and macOS.
+`cargo audit`; and desktop shell checks on Ubuntu, Windows, and macOS.
 Static-analysis hardening beyond clippy, artifact validation, updater
 validation, and release packaging remain work for Phase 6. Release gates before
 any GitHub Release (R-25.10): critical tests pass, no unresolved critical or
