@@ -23,8 +23,10 @@ Changelog. Versions follow semantic versioning once releases begin.
   new features.
 - Project asset attribution records for title, author, source URL, license, and
   notes, with add, update, list, and delete controls in the workspace.
-- Backup preview comparison and restore into a new folder, plus scheduled
-  safety backups before export and import when backup scheduling is enabled.
+ - Backup preview comparison and restore into a new folder, plus scheduled
+   safety backups before export and import when backup scheduling is enabled.
+- Encrypted scheduled automatic backups using a per-installation backup key,
+  with key reveal in the workspace and owner-only key file permissions.
 - Paragraph-level conflict comparisons and paragraph merge builder in conflict
   review.
 - Local-only diagnostics report in Settings with copy and GitHub issue actions.

@@ -7,7 +7,7 @@ use istorya_core::ai_manager::{
 };
 use istorya_core::archive::ArchiveEntry;
 use istorya_core::attribution::{AssetAttributionInput, AssetAttributionView};
-use istorya_core::backup::{BackupEntry, BackupPolicy, BackupPreview};
+use istorya_core::backup::{local_backup_key, BackupEntry, BackupPolicy, BackupPreview};
 use istorya_core::error::{IstoryaError, Result};
 use istorya_core::graph::RelationshipGraphView;
 use istorya_core::index::SearchResults;
@@ -1290,9 +1290,32 @@ fn run_full_backup(state: State<'_, AppState>) -> Result<String> {
     with_project(&state, |project| project.run_full_backup())
 }
 
+fn backup_key_path(state: &AppState) -> Result<PathBuf> {
+    let store = state.settings.lock().map_err(poison)?;
+    Ok(store.path().with_file_name("backup.key"))
+}
+
 #[tauri::command]
 fn maybe_full_backup(state: State<'_, AppState>) -> Result<Option<String>> {
-    with_project(&state, |project| project.maybe_run_full_backup())
+    let key = local_backup_key(&backup_key_path(&state)?)?;
+    with_project(&state, |project| {
+        project.maybe_run_full_backup_with_password(Some(&key))
+    })
+}
+
+#[tauri::command]
+fn backup_key(state: State<'_, AppState>) -> Result<String> {
+    local_backup_key(&backup_key_path(&state)?)
+}
+
+#[tauri::command]
+fn set_scheduled_backup_encryption(
+    state: State<'_, AppState>,
+    enabled: bool,
+) -> Result<BackupPolicy> {
+    with_project(&state, |project| {
+        project.set_scheduled_backup_encryption(enabled)
+    })
 }
 
 #[tauri::command]
@@ -1955,6 +1978,8 @@ pub fn run() {
             set_backup_policy,
             run_full_backup,
             maybe_full_backup,
+            backup_key,
+            set_scheduled_backup_encryption,
             list_asset_attributions,
             upsert_asset_attribution,
             delete_asset_attribution,

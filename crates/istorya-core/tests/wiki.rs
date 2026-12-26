@@ -552,7 +552,7 @@ fn backfills_wiki_search_when_upgrading_from_schema_three() {
         connection.pragma_update(None, "user_version", 3).unwrap();
     }
     let reopened = Project::open(&root).unwrap();
-    assert_eq!(reopened.snapshot().schema_version, 21);
+    assert_eq!(reopened.snapshot().schema_version, 22);
     let results = reopened.search_wiki("Cartwright", 20).unwrap();
     assert_eq!(results.total, 1);
     assert_eq!(results.hits[0].entity_id, mara.id);

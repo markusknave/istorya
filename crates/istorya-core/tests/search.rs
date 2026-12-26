@@ -146,7 +146,7 @@ fn migrates_a_version_one_database_and_builds_the_index() {
     }
 
     let reopened = Project::open(&root).unwrap();
-    assert_eq!(reopened.snapshot().schema_version, 21);
+    assert_eq!(reopened.snapshot().schema_version, 22);
     assert_eq!(reopened.entity_types().unwrap().len(), 14);
     let results = reopened.search("migration", 20).unwrap();
     assert_eq!(results.total, 1);

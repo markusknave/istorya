@@ -1,6 +1,8 @@
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use chrono::{DateTime, Duration, Utc};
+use rand_core::{OsRng, RngCore};
 use rusqlite::{OptionalExtension, params};
 use serde::Serialize;
 
@@ -14,6 +16,7 @@ pub struct BackupPolicy {
     pub retention_days: i64,
     pub archive_retention_days: i64,
     pub last_backup_at: Option<String>,
+    pub encrypt_scheduled: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -142,7 +145,8 @@ pub fn policy(project: &Project) -> Result<BackupPolicy> {
         .db()
         .connection()
         .query_row(
-            "SELECT interval_minutes, retention_days, archive_retention_days, last_backup_at
+            "SELECT interval_minutes, retention_days, archive_retention_days, last_backup_at,
+                    encrypt_scheduled
              FROM backup_policy WHERE id = 1",
             [],
             |row| {
@@ -151,6 +155,7 @@ pub fn policy(project: &Project) -> Result<BackupPolicy> {
                     retention_days: row.get(1)?,
                     archive_retention_days: row.get(2)?,
                     last_backup_at: row.get(3)?,
+                    encrypt_scheduled: row.get(4)?,
                 })
             },
         )
@@ -160,6 +165,7 @@ pub fn policy(project: &Project) -> Result<BackupPolicy> {
         retention_days: 30,
         archive_retention_days: 60,
         last_backup_at: None,
+        encrypt_scheduled: false,
     }))
 }
 
@@ -184,6 +190,14 @@ pub fn set_policy(
         params![interval_minutes, retention_days, Utc::now().to_rfc3339()],
     )?;
     purge(project)?;
+    policy(project)
+}
+
+pub fn set_scheduled_encryption(project: &Project, enabled: bool) -> Result<BackupPolicy> {
+    project.db().connection().execute(
+        "UPDATE backup_policy SET encrypt_scheduled = ?1, updated_at = ?2 WHERE id = 1",
+        params![enabled, Utc::now().to_rfc3339()],
+    )?;
     policy(project)
 }
 
@@ -222,6 +236,13 @@ pub fn full_backup_with_password(project: &Project, password: Option<&str>) -> R
 }
 
 pub fn maybe_full_backup(project: &Project) -> Result<Option<String>> {
+    maybe_full_backup_with_password(project, None)
+}
+
+pub fn maybe_full_backup_with_password(
+    project: &Project,
+    password: Option<&str>,
+) -> Result<Option<String>> {
     let policy = policy(project)?;
     if policy.interval_minutes <= 0 {
         return Ok(None);
@@ -235,10 +256,58 @@ pub fn maybe_full_backup(project: &Project) -> Result<Option<String>> {
         },
         None => true,
     };
-    if due {
-        Ok(Some(full_backup(project)?))
-    } else {
-        Ok(None)
+    if !due {
+        return Ok(None);
+    }
+    if !policy.encrypt_scheduled {
+        return Ok(Some(full_backup(project)?));
+    }
+    let key = password
+        .filter(|value| !value.trim().is_empty())
+        .ok_or_else(|| {
+            IstoryaError::invalid_input("encrypted scheduled backups require the backup key")
+        })?;
+    Ok(Some(full_backup_with_password(project, Some(key))?))
+}
+
+/// Load or create a per-installation random key for automatic backup encryption.
+/// The key lives beside the settings file with owner-only permissions.
+pub fn local_backup_key(path: &Path) -> Result<String> {
+    if path.is_file() {
+        let key = std::fs::read_to_string(path)?.trim().to_owned();
+        if key.len() >= 32 {
+            return Ok(key);
+        }
+    }
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let mut bytes = [0_u8; 32];
+    OsRng.fill_bytes(&mut bytes);
+    let key = hex::encode(bytes);
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    match options.open(path) {
+        Ok(mut file) => {
+            file.write_all(key.as_bytes())?;
+            file.write_all(b"\n")?;
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
+            }
+            Ok(key)
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+            let key = std::fs::read_to_string(path)?.trim().to_owned();
+            if key.len() < 32 {
+                return Err(IstoryaError::invalid_input(
+                    "local backup key file is invalid",
+                ));
+            }
+            Ok(key)
+        }
+        Err(error) => Err(error.into()),
     }
 }
 
@@ -359,6 +428,17 @@ impl Project {
 
     pub fn maybe_run_full_backup(&self) -> Result<Option<String>> {
         maybe_full_backup(self)
+    }
+
+    pub fn maybe_run_full_backup_with_password(
+        &self,
+        password: Option<&str>,
+    ) -> Result<Option<String>> {
+        maybe_full_backup_with_password(self, password)
+    }
+
+    pub fn set_scheduled_backup_encryption(&self, enabled: bool) -> Result<BackupPolicy> {
+        set_scheduled_encryption(self, enabled)
     }
 
     pub fn backup_entries(&self) -> Result<Vec<BackupEntry>> {

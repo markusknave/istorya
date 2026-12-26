@@ -20,7 +20,7 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
 
 ### Storage and editing
 
-- Per-project schema version 21 with WAL, foreign keys, migrations, pre-migration
+- Per-project schema version 22 with WAL, foreign keys, migrations, pre-migration
   `VACUUM INTO` backups, integrity checks, atomic writes, and path containment.
 - Markdown manuscript tree with books, chapters, scenes, stable UUIDs, front
   matter, external-change reconciliation, autosave, crash recovery, version
@@ -107,6 +107,9 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
   placeholders and supports Letter, A4, A5, and 6 x 9 page sizes with optional
   print bleed and TrimBox metadata. Full backups support optional ZIP AES-256
   password encryption for manual save, preview, and restore into a new folder.
+  Scheduled automatic backups can use a per-installation random backup key stored
+  beside app settings with owner-only permissions; the workspace can reveal the
+  key for manual restore.
 - Backup policy per project with scheduled full backup interval, retention
   cleanup, manual full backup, database backup, last-backup timestamp, full
   backup preview comparison (chapters, scenes, words, entities, maps), and
@@ -183,8 +186,6 @@ offline language rules and broader browser spellcheck integration.
 
 ### Phase 5
 
-- Encrypted scheduled automatic backups (manual encrypted full backups are
-  implemented, R-17.3).
 - AI-assisted structure proposals for imports with explicit approval (R-15.2).
 - Plugin execution remains post-MVP; the permission model, reserved schema, and
   security review inputs are documented in `PLUGIN_SDK.md` and `DATA_FORMAT.md`.
@@ -204,10 +205,11 @@ offline language rules and broader browser spellcheck integration.
 ## Limits
 
 - Project contents and sync credentials are not encrypted at rest; transport is
-  TLS and credentials live in app-private settings. Portable transfer packages and
-  manual full backups can be password encrypted; app lock uses an Argon2 password
-  hash in an app-private file, project files remain unencrypted, and encrypted
-  scheduled automatic backups remain open.
+  TLS and credentials live in app-private settings. Portable transfer packages,
+  manual full backups, and scheduled automatic backups can be password or key
+  encrypted; app lock uses an Argon2 password hash in an app-private file and the
+  automatic backup key is app-private with owner-only permissions, while project
+  files remain unencrypted.
 - Conflict review includes paragraph-level comparison and a paragraph merge
   builder; semantic/manual merge of arbitrary structural changes is still manual.
 - Plugins are post-MVP; no plugin execution or cache layer exists.

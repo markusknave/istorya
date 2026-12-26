@@ -168,8 +168,10 @@ host secret files are mode `0600`.
 
 - The simplest reliable backup is a copy of the whole project folder.
 - Keep copies on a different disk.
-- The workspace offers project backups, a backup schedule, full database
-  backups, archive retention and restore, and portable packages.
+- The workspace offers project backups, a backup schedule with optional
+  automatic encryption using a local backup key, full database backups, archive
+  retention and restore, and portable packages. Store the revealed backup key
+  safely: encrypted automatic backups need it for preview and restore.
 - Database backups before migrations are a safety net, not a backup plan.
 
 ## Device synchronization

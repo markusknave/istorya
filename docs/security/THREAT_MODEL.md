@@ -140,3 +140,7 @@ mitigations above.
   enforces path containment, entry count and uncompressed size caps, and project
   manifest validation; optional password protection uses ZIP AES-256, while
   wrong or missing passwords fail without opening the imported project.
+- Scheduled automatic backups can be encrypted with a random per-installation
+  key stored beside app settings with owner-only permissions; revealing the key
+  in the workspace is an explicit user action, and losing the key makes those
+  backups unreadable.

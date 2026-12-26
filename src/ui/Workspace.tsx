@@ -661,7 +661,9 @@ export function Workspace({
     retentionDays: 30,
     archiveRetentionDays: 60,
     lastBackupAt: null,
+    encryptScheduled: false,
   });
+  const [backupKey, setBackupKey] = useState<string | null>(null);
   const [backupEntries, setBackupEntries] = useState<BackupEntry[]>([]);
   const [backupPreview, setBackupPreview] = useState<BackupPreview | null>(null);
   const [assetAttributions, setAssetAttributions] = useState<AssetAttributionView[]>([]);
@@ -2117,7 +2119,12 @@ export function Workspace({
       return;
     }
     try {
-      await api.runFullBackup();
+      if (backupPolicy.encryptScheduled) {
+        const key = backupKey ?? (await api.backupKey());
+        await api.runEncryptedFullBackup(key);
+      } else {
+        await api.runFullBackup();
+      }
       setBackupEntries(await api.listFullBackups());
     } catch {
       // A failed safety backup must not block the user's export or import.
@@ -2377,13 +2384,24 @@ pre { overflow-x: auto; padding: 0.75rem; background: #f4f4f4; }
 
   async function saveBackupSchedule() {
     try {
-      const policy = await api.setBackupPolicy(
+      await api.setBackupPolicy(
         backupPolicy.intervalMinutes,
         backupPolicy.retentionDays,
+      );
+      const policy = await api.setScheduledBackupEncryption(
+        backupPolicy.encryptScheduled,
       );
       setBackupPolicy(policy);
       setBackupEntries(await api.listFullBackups());
       setMessage('Backup schedule saved.');
+    } catch (error) {
+      setMessage(messageOf(error));
+    }
+  }
+
+  async function showBackupKey() {
+    try {
+      setBackupKey(await api.backupKey());
     } catch (error) {
       setMessage(messageOf(error));
     }
@@ -5396,9 +5414,35 @@ pre { overflow-x: auto; padding: 0.75rem; background: #f4f4f4; }
                     }
                   />
                 </label>
+                <label className="checkbox-row">
+                  <input
+                    type="checkbox"
+                    checked={backupPolicy.encryptScheduled}
+                    onChange={(event) =>
+                      setBackupPolicy((current) => ({
+                        ...current,
+                        encryptScheduled: event.target.checked,
+                      }))
+                    }
+                  />
+                  <span>Encrypt automatic backups with the local backup key</span>
+                </label>
                 <button type="button" className="button button-small" onClick={() => void saveBackupSchedule()}>
                   Save backup schedule
                 </button>
+                <button
+                  type="button"
+                  className="button button-small"
+                  onClick={() => void showBackupKey()}
+                >
+                  Show backup key
+                </button>
+                {backupKey ? (
+                  <p className="hint">
+                    Store this key safely. Restoring an encrypted automatic backup
+                    requires it: <code>{backupKey}</code>
+                  </p>
+                ) : null}
                 <button type="button" className="button button-small" onClick={() => void runFullBackup()}>
                   Full backup now
                 </button>

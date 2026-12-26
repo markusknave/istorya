@@ -544,7 +544,9 @@ another sync peer.
   stores a 0 to 1 stroke pressure value.
 - Graph data uses the wiki relationship tables; no separate graph tables exist.
 - Backup and archive state use `backup_policy` and `archive_entries`
-  (migrations 15 and 16).
+  (migrations 15, 16, and 22); `backup_policy.encrypt_scheduled` enables
+  local-key encryption for scheduled automatic backups. The local backup key is
+  stored outside project folders beside app settings.
 - Sync and conflict state use project files, not new tables.
 - Asset attribution records use `asset_attributions` (migration 20) keyed by
   project-relative asset path, with title, author, source URL, license, and

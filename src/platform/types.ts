@@ -472,6 +472,7 @@ export interface BackupPolicy {
   retentionDays: number;
   archiveRetentionDays: number;
   lastBackupAt: string | null;
+  encryptScheduled: boolean;
 }
 
 export interface ArchiveEntry {

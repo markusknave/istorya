@@ -2,6 +2,7 @@ use std::fs::File;
 use std::io::Write;
 use std::time::{Duration, SystemTime};
 
+use istorya_core::backup::local_backup_key;
 use istorya_core::project::Project;
 use tempfile::tempdir;
 
@@ -18,6 +19,7 @@ fn full_backups_are_scheduled_purged_and_importable() {
     let default = project.backup_policy().unwrap();
     assert_eq!(default.interval_minutes, 0);
     assert_eq!(default.retention_days, 30);
+    assert!(!default.encrypt_scheduled);
     let policy = project.set_backup_policy(60, 1).unwrap();
     assert_eq!(policy.interval_minutes, 60);
 
@@ -119,4 +121,43 @@ fn encrypted_full_backups_require_the_password() {
         .unwrap();
     let restored = Project::open(&destination).unwrap();
     assert_eq!(restored.manifest().title, "The Salt Road");
+}
+
+#[test]
+fn scheduled_full_backups_can_use_the_local_backup_key() {
+    let dir = tempdir().unwrap();
+    let project =
+        Project::create(&dir.path().join("Salt Road"), "The Salt Road", "A. Writer").unwrap();
+    let key_path = dir.path().join("config").join("backup.key");
+    let key = local_backup_key(&key_path).unwrap();
+    assert_eq!(key.len(), 64);
+    assert_eq!(local_backup_key(&key_path).unwrap(), key);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = std::fs::metadata(&key_path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600);
+    }
+
+    project.set_backup_policy(60, 1).unwrap();
+    let policy = project.set_scheduled_backup_encryption(true).unwrap();
+    assert!(policy.encrypt_scheduled);
+    assert!(project.maybe_run_full_backup().is_err());
+
+    let archive = project
+        .maybe_run_full_backup_with_password(Some(&key))
+        .unwrap()
+        .unwrap();
+    let archive = std::path::Path::new(&archive);
+    assert!(project.preview_full_backup(archive).is_err());
+    let preview = project
+        .preview_full_backup_with_password(archive, Some(&key))
+        .unwrap();
+    assert_eq!(preview.backup_title, "The Salt Road");
+    assert!(
+        project
+            .maybe_run_full_backup_with_password(Some(&key))
+            .unwrap()
+            .is_none()
+    );
 }

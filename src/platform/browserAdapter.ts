@@ -264,7 +264,13 @@ interface BrowserProject {
   aiPermissions?: Record<string, boolean>;
   maps?: BrowserMap[];
   mapSnapshots?: BrowserMapSnapshot[];
-  backupPolicy?: { intervalMinutes: number; retentionDays: number; archiveRetentionDays: number; lastBackupAt: string | null };
+  backupPolicy?: {
+    intervalMinutes: number;
+    retentionDays: number;
+    archiveRetentionDays: number;
+    lastBackupAt: string | null;
+    encryptScheduled: boolean;
+  };
   assetAttributions?: AssetAttributionView[];
 }
 
@@ -3266,12 +3272,15 @@ export const browserApi: IstoryaApi = {
 
   async getBackupPolicy() {
     const project = activeProject(getState());
-    return project.backupPolicy ?? {
-      intervalMinutes: 0,
-      retentionDays: 30,
-      archiveRetentionDays: 60,
-      lastBackupAt: null,
-    };
+    return (
+      project.backupPolicy ?? {
+        intervalMinutes: 0,
+        retentionDays: 30,
+        archiveRetentionDays: 60,
+        lastBackupAt: null,
+        encryptScheduled: false,
+      }
+    );
   },
 
   async setBackupPolicy(intervalMinutes: number, retentionDays: number) {
@@ -3281,9 +3290,27 @@ export const browserApi: IstoryaApi = {
       retentionDays,
       archiveRetentionDays: project.backupPolicy?.archiveRetentionDays ?? 60,
       lastBackupAt: project.backupPolicy?.lastBackupAt ?? null,
+      encryptScheduled: project.backupPolicy?.encryptScheduled ?? false,
     };
     commit();
     return project.backupPolicy;
+  },
+
+  async setScheduledBackupEncryption(enabled: boolean) {
+    const project = activeProject(getState());
+    project.backupPolicy = {
+      intervalMinutes: project.backupPolicy?.intervalMinutes ?? 0,
+      retentionDays: project.backupPolicy?.retentionDays ?? 30,
+      archiveRetentionDays: project.backupPolicy?.archiveRetentionDays ?? 60,
+      lastBackupAt: project.backupPolicy?.lastBackupAt ?? null,
+      encryptScheduled: enabled,
+    };
+    commit();
+    return project.backupPolicy;
+  },
+
+  async backupKey(): Promise<string> {
+    fail('Automatic backup encryption keys are stored by the desktop application.');
   },
 
   async listAssetAttributions() {
@@ -3435,6 +3462,7 @@ export const browserApi: IstoryaApi = {
       retentionDays: 30,
       archiveRetentionDays: 60,
       lastBackupAt: null,
+      encryptScheduled: false,
     };
     project.backupPolicy = { ...policy, archiveRetentionDays: days };
     commit();

@@ -269,6 +269,8 @@ export interface IstoryaApi {
   runFullBackup(): Promise<string>;
   runEncryptedFullBackup(password: string): Promise<string>;
   maybeFullBackup(): Promise<string | null>;
+  backupKey(): Promise<string>;
+  setScheduledBackupEncryption(enabled: boolean): Promise<BackupPolicy>;
   listFullBackups(): Promise<BackupEntry[]>;
   previewFullBackup(archivePath: string): Promise<BackupPreview>;
   previewEncryptedFullBackup(
@@ -596,6 +598,9 @@ export const tauriApi: IstoryaApi = {
   runEncryptedFullBackup: (password: string) =>
     invoke<string>('run_encrypted_full_backup', { password }),
   maybeFullBackup: () => invoke<string | null>('maybe_full_backup'),
+  backupKey: () => invoke<string>('backup_key'),
+  setScheduledBackupEncryption: (enabled: boolean) =>
+    invoke<BackupPolicy>('set_scheduled_backup_encryption', { enabled }),
   listFullBackups: () => invoke<BackupEntry[]>('list_full_backups'),
   previewFullBackup: (archivePath: string) =>
     invoke<BackupPreview>('preview_full_backup', { archivePath }),
