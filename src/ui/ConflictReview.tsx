@@ -9,6 +9,74 @@ interface Props {
   onBack: () => void;
 }
 
+interface ParagraphDiff {
+  kind: 'same' | 'changed' | 'local' | 'remote';
+  local: string;
+  remote: string;
+}
+
+function paragraphs(text: string): string[] {
+  return text
+    .replaceAll('\r\n', '\n')
+    .split(/\n{2,}/)
+    .map((paragraph) => paragraph.trim())
+    .filter((paragraph) => paragraph !== '');
+}
+
+function diffParagraphs(localText: string, remoteText: string): ParagraphDiff[] {
+  const local = paragraphs(localText);
+  const remote = paragraphs(remoteText);
+  const rows = local.length + 1;
+  const columns = remote.length + 1;
+  const table = Array.from({ length: rows }, () => new Uint32Array(columns));
+  for (let i = local.length - 1; i >= 0; i -= 1) {
+    for (let j = remote.length - 1; j >= 0; j -= 1) {
+      table[i]![j] =
+        local[i] === remote[j]
+          ? table[i + 1]![j + 1]! + 1
+          : Math.max(table[i + 1]![j]!, table[i]![j + 1]!);
+    }
+  }
+  const result: ParagraphDiff[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < local.length || j < remote.length) {
+    if (i < local.length && j < remote.length && local[i] === remote[j]) {
+      result.push({ kind: 'same', local: local[i]!, remote: remote[j]! });
+      i += 1;
+      j += 1;
+    } else if (
+      i < local.length &&
+      (j >= remote.length || table[i + 1]![j]! >= table[i]![j + 1]!)
+    ) {
+      result.push({ kind: 'local', local: local[i]!, remote: '' });
+      i += 1;
+    } else {
+      result.push({ kind: 'remote', local: '', remote: remote[j]! });
+      j += 1;
+    }
+  }
+  return result;
+}
+
+function mergeLocalRemoteParagraphs(local: string, remote: string): string {
+  const diff = diffParagraphs(local, remote);
+  const result: string[] = [];
+  for (let index = 0; index < diff.length; index += 1) {
+    const item = diff[index]!;
+    const next = diff[index + 1];
+    if (item.kind === 'local' && next?.kind === 'remote') {
+      result.push(`${item.local}\n\n${next.remote}`);
+      index += 1;
+    } else if (item.local && item.remote) {
+      result.push(item.local);
+    } else {
+      result.push(item.local || item.remote);
+    }
+  }
+  return result.join('\n\n');
+}
+
 export function ConflictReview({ path, onBack }: Props) {
   const [review, setReview] = useState<ConflictReviewView | null>(null);
   const [selectedId, setSelectedId] = useState('');
@@ -48,6 +116,10 @@ export function ConflictReview({ path, onBack }: Props) {
   }, [path]);
 
   const selected = review?.documents.find((document) => document.id === selectedId) ?? null;
+  const selectedDiff =
+    selected && selected.local !== null && selected.remote !== null
+      ? diffParagraphs(selected.local, selected.remote)
+      : [];
 
   function useLocal(document: ConflictDocumentView) {
     setDrafts((current) => ({ ...current, [document.id]: document.local ?? '' }));
@@ -222,6 +294,43 @@ export function ConflictReview({ path, onBack }: Props) {
                         <pre className="conflict-pre">{selected.remote}</pre>
                       </div>
                     </div>
+
+                    <details className="conflict-paragraph-diff" open>
+                      <summary>Paragraph differences</summary>
+                      {selectedDiff.length === 0 ? (
+                        <p className="hint">Both copies have the same paragraphs.</p>
+                      ) : (
+                        <ul>
+                          {selectedDiff.map((item, index) => (
+                            <li key={`${index}-${item.kind}`} className={`is-${item.kind}`}>
+                              <strong>{item.kind === 'same' ? 'Same' : item.kind}</strong>
+                              <span>{item.local || item.remote}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      {selectedDiff.some((item) => item.kind !== 'same') ? (
+                        <button
+                          type="button"
+                          className="button button-small button-quiet"
+                          onClick={() => {
+                            setDrafts((current) => ({
+                              ...current,
+                              [selected.id]: mergeLocalRemoteParagraphs(
+                                selected.local ?? '',
+                                selected.remote ?? '',
+                              ),
+                            }));
+                            setSources((current) => ({
+                              ...current,
+                              [selected.id]: 'merge',
+                            }));
+                          }}
+                        >
+                          Build paragraph merge
+                        </button>
+                      ) : null}
+                    </details>
 
                     <label className="field">
                       <span>Merged result</span>

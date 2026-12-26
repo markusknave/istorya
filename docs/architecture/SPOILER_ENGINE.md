@@ -1,16 +1,13 @@
 # Spoiler engine
 
-Status: PARTIAL (PHASE 3). IMPLEMENTED: schema reservations; independent reader
-profiles and per-profile progression in `crates/istorya-core/src/reader.rs`;
-reveal/reset APIs; and a reader view that returns only revealed chapters and
-scenes, public entities, public or inherited fields, and public relationships.
-Content sent to Reader Mode has hidden entity link IDs stripped. Reader Mode has
-profile selection and reveal/reset controls. This document still describes the
-approved full design. Implemented since: nested reveal conditions, per-field conditions, author
-overrides/audit, reader-safe AI context and assistant execution, and
-reader filtering for search, counts, and link IDs. Remaining: autocomplete/
-export/plugin/cache filtering, graphs and maps, and the complete surface leak
-matrix.
+Status: IMPLEMENTED FOR CURRENT SURFACES (PHASE 3). The engine in
+`crates/istorya-core/src/reader.rs` drives independent profiles, progression,
+nested reveal conditions, manual overrides with audit history, reader view,
+reader search and autocomplete, reader exports, AI context, graph filtering,
+map filtering, and the spoiler audit report. `crates/istorya-core/tests/spoiler_matrix.rs`
+and the reader/map tests cover the leak matrix. Remaining: plugin and cache
+paths (plugins are post-MVP and no reader cache exists), restructuring impact
+reports, and a complete manual surface audit.
 Requirements: R-10.1 through R-10.11, R-6.11, R-6.15, R-22.5, R-25.4.
 
 ## Role
@@ -34,7 +31,7 @@ references. Schema CHECK constraint (DATA_FORMAT) uses the second column.
 | Hidden indefinitely | `hidden` | Invisible until an author action changes it, regardless of progression |
 | Custom | `custom` | Governed by an author-defined rule set attached to the subject |
 
-## Inheritance and overrides (PLANNED PHASE 3)
+## Inheritance and overrides (IMPLEMENTED PHASE 3)
 
 - An entity's state is the default for its fields; a field with its own state
   overrides the entity value (R-10.2, field overrides).
@@ -48,7 +45,7 @@ references. Schema CHECK constraint (DATA_FORMAT) uses the second column.
   field. The most restrictive applicable decision wins when two rules
   disagree.
 
-## Condition model (PLANNED PHASE 3)
+## Condition model (IMPLEMENTED PHASE 3)
 
 R-10.3. Reveal conditions compose from leaves and boolean combinators:
 
@@ -80,7 +77,7 @@ Evaluation is a pure function of:
 No wall-clock time, randomness, or environment input participates; the same
 inputs always produce the same decision, which makes leak tests deterministic.
 
-## Filtering boundary (PLANNED PHASE 3)
+## Filtering boundary (IMPLEMENTED FOR CURRENT SURFACES)
 
 Repository functions accept a `Viewer` and return only permitted rows; the UI
 never receives restricted rows to hide later (ARCHITECTURE). Every
@@ -93,7 +90,7 @@ Author surfaces receive everything, with the preview-as-reader mode
 (R-10.7, R-11.3) implemented as an ordinary `Viewer` construction rather than
 a separate code path.
 
-## Hidden by default (PLANNED PHASE 3)
+## Hidden by default (IMPLEMENTED PHASE 3)
 
 R-10.9: the existence of unrevealed entities is hidden by default.
 
@@ -105,7 +102,7 @@ R-10.9: the existence of unrevealed entities is hidden by default.
   matches, so a hidden name cannot surface through partial input.
 - Absence of a subject is indistinguishable from the subject never existing.
 
-## Caching rules (PLANNED PHASE 3)
+## Caching rules (NO READER CACHE YET)
 
 - Reader-facing caches store filtered results only. Unfiltered rows are never
   written to a cache that any reader-facing path can read (R-10.8).
@@ -121,7 +118,7 @@ R-10.9: the existence of unrevealed entities is hidden by default.
 - Phase 1 has no reader-facing caches; nothing in Phase 1 needs re-keying when
   Phase 3 lands.
 
-## Audit (PLANNED PHASE 3)
+## Audit (IMPLEMENTED FOR CURRENT SURFACES)
 
 - The Spoiler Audit tool (R-10.10) inspects fields, relationships, references,
   graphs, maps, summaries, AI outputs, and reader exports for exposure.
@@ -185,7 +182,7 @@ pub trait SpoilerEngine {
 Adapters for graphs, maps, notifications, exports, AI context, and the plugin
 API wrap the same `SpoilerEngine`; none of them re-implements a decision.
 
-## Test matrix of leak channels (PLANNED PHASE 3)
+## Test matrix of leak channels (IMPLEMENTED FOR CURRENT SURFACES)
 
 Dedicated spoiler-leak suite (R-10.11, R-25.4). Each row seeds a hidden
 subject, exercises the channel, and asserts the subject's name, existence, and
@@ -210,8 +207,11 @@ content never appear. A confirmed leak blocks release (R-25.10).
 | L-15 | Structure metadata | File listings, IDs, order, empty states | Existence of hidden subjects not inferable from structure | R-10.9 |
 | L-16 | Author preview | Preview-as-reader mode | Behaves exactly like a real reader profile | R-11.3, R-10.7 |
 
-## Phase 1 statement
+## Current implementation statement
 
-Phase 1 implements no filtering. Schema reservations exist so that Phase 3
-adds the engine through a migration rather than a rebuild; see DATA_FORMAT for
-the reserved table list.
+The spoiler engine is implemented for entities, fields, references,
+relationships, maps, graphs, search, exports, AI context, and reader mode.
+Manual override actions are recorded in `spoiler_audit`, reader filtering runs
+before rows reach reader surfaces, and the audit report covers map markers and
+features. Plugin and cache channels do not exist in the current product;
+restructuring impact reports remain an open Phase 3 item.

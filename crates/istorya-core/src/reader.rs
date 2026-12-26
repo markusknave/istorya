@@ -935,6 +935,22 @@ pub fn spoiler_report(
     let profile = get_profile(db, profile_id)?;
     let revealed: HashSet<String> = progression(db, profile_id)?.into_iter().collect();
     let manual = manual_reveals(db, profile_id)?;
+    let visible_entity_ids: HashSet<String> = wiki::list_entities(db, None)?
+        .into_iter()
+        .filter(|summary| {
+            (summary.canon_branch_id.is_none()
+                || summary.canon_branch_id.as_deref() == Some(profile.canon_branch_id.as_str()))
+                && subject_visible(
+                    &summary.visibility,
+                    &summary.reveal,
+                    "entity",
+                    &summary.id,
+                    &revealed,
+                    &manual,
+                )
+        })
+        .map(|summary| summary.id)
+        .collect();
     let mut report = Vec::new();
     for summary in wiki::list_entities(db, None)? {
         if let Some(branch) = &summary.canon_branch_id {
@@ -1043,6 +1059,77 @@ pub fn spoiler_report(
                         &manual,
                     ),
                     manual: manual_override,
+                });
+                if report.len() >= limit {
+                    return Ok(report);
+                }
+            }
+        }
+    }
+    if let Ok(maps) = crate::map::list_maps(db) {
+        for summary in maps {
+            let Ok(map) = crate::map::get_map(db, &summary.id) else {
+                continue;
+            };
+            let visible_layers: HashSet<&str> = map
+                .layers
+                .iter()
+                .filter(|layer| layer.visible)
+                .map(|layer| layer.id.as_str())
+                .collect();
+            for marker in &map.markers {
+                let layer_visible = marker
+                    .layer_id
+                    .as_deref()
+                    .map(|layer_id| visible_layers.contains(layer_id))
+                    .unwrap_or(true);
+                let entity_visible = marker
+                    .entity_id
+                    .as_deref()
+                    .map(|entity_id| visible_entity_ids.contains(entity_id))
+                    .unwrap_or(true);
+                report.push(SpoilerDecisionView {
+                    subject_type: "marker".into(),
+                    subject_id: marker.id.clone(),
+                    label: marker.label.clone(),
+                    visibility: marker.visibility.clone(),
+                    visible: layer_visible
+                        && entity_visible
+                        && subject_visible(
+                            &marker.visibility,
+                            &marker.reveal,
+                            "marker",
+                            &marker.id,
+                            &revealed,
+                            &manual,
+                        ),
+                    manual: manual.contains_key(&("marker".into(), marker.id.clone())),
+                });
+                if report.len() >= limit {
+                    return Ok(report);
+                }
+            }
+            for feature in &map.features {
+                let layer_visible = feature
+                    .layer_id
+                    .as_deref()
+                    .map(|layer_id| visible_layers.contains(layer_id))
+                    .unwrap_or(true);
+                report.push(SpoilerDecisionView {
+                    subject_type: "feature".into(),
+                    subject_id: feature.id.clone(),
+                    label: feature.label.clone(),
+                    visibility: feature.visibility.clone(),
+                    visible: layer_visible
+                        && subject_visible(
+                            &feature.visibility,
+                            &feature.reveal,
+                            "feature",
+                            &feature.id,
+                            &revealed,
+                            &manual,
+                        ),
+                    manual: manual.contains_key(&("feature".into(), feature.id.clone())),
                 });
                 if report.len() >= limit {
                     return Ok(report);

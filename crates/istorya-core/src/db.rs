@@ -4,7 +4,7 @@ use rusqlite::{Connection, params};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
-pub const SCHEMA_VERSION: i64 = 16;
+pub const SCHEMA_VERSION: i64 = 17;
 const SCHEMA_V1: &str = include_str!("schema_v1.sql");
 const SCHEMA_V2: &str = include_str!("schema_v2.sql");
 const SCHEMA_V3: &str = include_str!("schema_v3.sql");
@@ -21,6 +21,7 @@ const SCHEMA_V13: &str = include_str!("schema_v13.sql");
 const SCHEMA_V14: &str = include_str!("schema_v14.sql");
 const SCHEMA_V15: &str = include_str!("schema_v15.sql");
 const SCHEMA_V16: &str = include_str!("schema_v16.sql");
+const SCHEMA_V17: &str = include_str!("schema_v17.sql");
 pub const DEFAULT_BRANCH_ID: &str = "00000000-0000-4000-8000-000000000001";
 pub const DEFAULT_PROFILE_ID: &str = "00000000-0000-4000-8000-000000000002";
 
@@ -222,6 +223,9 @@ fn migrate(conn: &mut Connection, from: i64) -> Result<()> {
     }
     if from < 16 {
         tx.execute_batch(SCHEMA_V16)?;
+    }
+    if from < 17 {
+        tx.execute_batch(SCHEMA_V17)?;
     }
     tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
     tx.commit()?;

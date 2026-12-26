@@ -11,13 +11,14 @@ mandatory service. Apache-2.0, distributed through GitHub Releases.
 
 ## Current state
 
-The foundation is implemented and tested in the Rust core, the interface, and
-the command layer. Android packaging is built and installable, and the desktop
-shell links and opens under Xvfb and WSL. Desktop-to-Android synchronization and
-QR camera pairing are implemented and verified on the headless Docker Android
-emulator.
+The Rust core, React interface, Tauri command layer, Android packaging, and
+desktop sync host are implemented and tested. CI runs Rust checks, frontend
+checks, Playwright, and desktop shell checks on Linux, Windows, and macOS.
+Android release APKs build and were verified on the Docker Android 13 emulator
+and on a physical Android device for real-camera QR pairing and automatic map
+sync through a Windows desktop host.
 
-Working now, in the Rust core and the desktop command layer:
+Working now:
 
 - Project creation and opening with a versioned manifest, per-project SQLite
   database, and integrity report.
@@ -27,7 +28,7 @@ Working now, in the Rust core and the desktop command layer:
   manual version snapshots with restore. The editor reports word and character
   counts, reading time, words added in the current session, and an optional
   session word goal.
-- A schema v16 project database: FTS5 indexes for manuscript text and wiki
+- A schema v17 project database: FTS5 indexes for manuscript text and wiki
   entries, plus seeded entity types, editable profile fields, aliases,
   references, relationships, templates with inherited fields, canon branch
   inheritance, reveal conditions, and structured mention detection.
@@ -82,15 +83,28 @@ Working now, in the Rust core and the desktop command layer:
   full-screen manuscript drawer, and safe-area handling. See
   [Android builds](docs/development/ANDROID.md).
 - Local device sync: the desktop runs an authenticated TLS host, pairs an
-  Android device with a QR payload, shares selected projects, downloads and
-  links projects, pulls and pushes changes, and syncs on launch and reconnect.
-  When both copies change, the library offers a conflict review with side-by-side
-  text, local or desktop choice, manual merge, and a stored resolution record.
+  Android device with a QR payload, shares all projects by default with optional
+  subset selection, downloads and publishes projects automatically, pulls and
+  pushes changes, persists the host port, prefers LAN adapters over VPN and WSL
+  adapters, and syncs on launch, focus, reconnect, project close, and a
+  five-minute interval. When both copies change, the library offers a conflict
+  review with side-by-side text, local or desktop choice, manual merge, and a
+  stored resolution record. The Windows host closes its project database before
+  replacing a project folder.
+- Backup and portability: scheduled full backups, backup retention, database
+  backups, archive retention and restore for deleted wiki and map items,
+  portable `.istorya.zip` package import/export, project exports to Markdown,
+  DOCX, EPUB, HTML, and PDF, reader-filtered exports, and import of Markdown,
+  HTML, DOCX, EPUB, ODT, RTF, TXT, and PDF files as chapters.
+- Maps and graphs: seven graph presets with five layouts, edge editing,
+  reader-filtered views, map layers/markers/terrain features, parent maps,
+  backgrounds, grids and scale, snapshots, continuity checks, undo/redo, and
+  SVG/PNG/JPEG/PDF export.
 
-Not built yet: paragraph-level diffing, plugins, manual transfer packages, and a
-verified desktop package. The roadmap and the Future Implementation Registry
-track each of them. The interface says "not yet" where a later phase applies
-rather than pretending a feature exists.
+Not built yet: encrypted transfer packages, encryption at rest and app lock,
+plugins, advanced book production, a verified packaged desktop release, an
+updater, and the full Phase 6 audit and release evidence. The roadmap and
+Future Implementation Registry track them.
 
 ![First-run setup](assets/readme/onboarding.png)
 
@@ -207,23 +221,21 @@ Run `cargo test --workspace`, `pnpm typecheck`, and `pnpm test:e2e`.
   Xvfb and WSL. A packaged desktop release still needs validation on Windows,
   macOS, and Linux.
 - Android debug, universal release, and per-ABI release APKs build with the SDK,
-  NDK, and JDK listed above. Release APKs remain unsigned until a release
-  keystore is configured. The Docker Android 13 (API 33) emulator passed
-  onboarding, storage, editor persistence, wiki, map, graph, reader, settings,
-  and back-navigation checks. No physical device has run the APK. The sync host
-  and client have Rust integration coverage plus an emulator pass over real TLS
-  pairing, QR camera scanning with the real desktop payload, download, push,
-  pull, conflict review, conflict-copy hiding, duplicate conflict reuse, and
-  post-resolution push. A physical camera and physical Android device remain
-  manual checks.
+  NDK, and JDK listed above; test-signed release APKs use the Android debug
+  certificate until a release keystore is configured. The Docker Android 13
+  (API 33) emulator passed onboarding, storage, editor persistence, wiki, map,
+  graph, reader, settings, and back-navigation checks. A physical Android device
+  passed real-camera QR pairing and map sync through the Windows host on
+  2026-12-26. Remaining camera, rotation, tablet, and network-edge checks are in
+  the manual QA checklist.
 - Sync replaces a whole project bundle. When both sides change, the incoming
   copy is kept as a timestamped conflict project until the review screen
-  resolves it. The review compares manuscript chapters and scenes at document
-  level; a paragraph-level diff is FI-014. Documents added or deleted on only
-  one side are not merged automatically.
+  resolves it. The review compares manuscript chapters and scenes side by side,
+  lists paragraph-level differences, and can build a paragraph merge. Documents
+  added or deleted on only one side are not merged automatically.
 - Sync credentials, device tokens, and transport certificates live in the
   app-private settings file. Project contents are not encrypted at rest yet
-  (FI-011), and the host port is chosen by the operating system on each launch.
+  (FI-011). The desktop host now persists and reuses its port when available.
 - The writing surface edits Markdown text. An optional rich-text mode edits
   paragraphs and headings with bold, italic, strikethrough, inline code, and
   entity links, with a rich toolbar for bold, italic, strikethrough, inline code,
@@ -242,7 +254,8 @@ Run `cargo test --workspace`, `pnpm typecheck`, and `pnpm test:e2e`.
   surface, field validation rules, reveal conditions, and entity history are not
   built.
 - Plugins are later work. Research, map, and attachment search, maps, graphs,
-  the local AI manager, and local device sync are implemented.
+  the local AI manager, backups, archive, imports/exports, and local device sync
+  are implemented.
 
 ## License
 

@@ -70,12 +70,20 @@ function mapSvg(map: MapView, background?: string): string {
         feature.kind === 'terrain'
           ? `<polygon points="${points}" fill="${safeLabel(feature.color)}" fill-opacity="0.38" stroke="${safeLabel(feature.color)}" stroke-width="3" />`
           : `<polyline points="${points}" fill="none" stroke="${safeLabel(feature.color)}" stroke-width="${feature.kind === 'river' ? 8 : 4}" stroke-linecap="round" stroke-linejoin="round" />`;
-      return `${shape}<text x="${labelX}" y="${labelY}" text-anchor="middle" fill="${safeLabel(feature.color)}" font-family="sans-serif" font-size="18" font-weight="600">${safeLabel(feature.label)}</text>`;
+      const opacity =
+        (feature.layerId
+          ? map.layers.find((layer) => layer.id === feature.layerId)?.opacity
+          : 1) ?? 1;
+      return `<g opacity="${opacity}">${shape}<text x="${labelX}" y="${labelY}" text-anchor="middle" fill="${safeLabel(feature.color)}" font-family="sans-serif" font-size="18" font-weight="600">${safeLabel(feature.label)}</text></g>`;
     })
     .join('\n');
   const markers = map.markers
     .map(
-      (marker) => `<g>
+      (marker) => `<g opacity="${
+        (marker.layerId
+          ? map.layers.find((layer) => layer.id === marker.layerId)?.opacity
+          : 1) ?? 1
+      }">
   <circle cx="${marker.x}" cy="${marker.y}" r="18" fill="${palette.marker}" stroke="${palette.background}" stroke-width="3" />
   <text x="${marker.x}" y="${marker.y + 34}" text-anchor="middle" fill="${palette.text}" font-family="sans-serif" font-size="22" font-weight="600">${safeLabel(marker.label)}</text>
 </g>`,
@@ -149,6 +157,10 @@ async function renderCanvas(map: MapView, background?: string): Promise<HTMLCanv
   }
   context.globalAlpha = 1;
   for (const feature of map.features ?? []) {
+    const layer = feature.layerId
+      ? map.layers.find((item) => item.id === feature.layerId)
+      : undefined;
+    context.globalAlpha = layer?.opacity ?? 1;
     context.beginPath();
     feature.points.forEach(([x, y], index) => {
       if (index === 0) {
@@ -208,6 +220,10 @@ async function renderCanvas(map: MapView, background?: string): Promise<HTMLCanv
     context.stroke();
   }
   for (const marker of map.markers) {
+    const layer = marker.layerId
+      ? map.layers.find((item) => item.id === marker.layerId)
+      : undefined;
+    context.globalAlpha = layer?.opacity ?? 1;
     context.beginPath();
     context.arc(marker.x, marker.y, 18, 0, Math.PI * 2);
     context.fillStyle = palette.marker;
@@ -220,6 +236,7 @@ async function renderCanvas(map: MapView, background?: string): Promise<HTMLCanv
     context.textAlign = 'center';
     context.fillText(marker.label, marker.x, marker.y + 34);
   }
+  context.globalAlpha = 1;
   return canvas;
 }
 

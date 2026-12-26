@@ -11,7 +11,7 @@ cites them.
 | [Requirements index](requirements/REQUIREMENTS_INDEX.md) | Stable R-IDs and MVP phase mapping |
 | [Software requirements specification](requirements/SOFTWARE_REQUIREMENTS_SPECIFICATION.md) | Testable requirements for all 29 directive sections |
 | [Development roadmap](roadmap/DEVELOPMENT_ROADMAP.md) | Six phases, dependencies, exit criteria |
-| [MVP acceptance checklist](roadmap/MVP_ACCEPTANCE_CHECKLIST.md) | Owner sign-off list; nothing checked yet |
+| [MVP acceptance checklist](roadmap/MVP_ACCEPTANCE_CHECKLIST.md) | Owner sign-off list; Phase 2 and one reader export item checked; sign-off pending |
 | [Post-MVP roadmap](roadmap/POST_MVP_ROADMAP.md) | Proposed waves; no work authorized |
 | [Future Implementation Registry (Markdown)](roadmap/FUTURE_IMPLEMENTATIONS.md) | Human-readable deferred work |
 | [Future Implementation Registry (YAML)](roadmap/FUTURE_IMPLEMENTATIONS.yaml) | Canonical machine-readable registry |
@@ -24,8 +24,8 @@ cites them.
 | [Architecture](architecture/ARCHITECTURE.md) | Layers, modules, boundaries, environment limits |
 | [Data format](architecture/DATA_FORMAT.md) | Project folders, manifest, front matter, SQLite schema |
 | [ADRs](architecture/adr/) | Accepted technical decisions with tradeoffs |
-| [Spoiler engine](architecture/SPOILER_ENGINE.md) | Visibility, conditions, filtering boundary (planned) |
-| [AI architecture](architecture/AI_ARCHITECTURE.md) | Consent gate, runtime adapters, permissions (planned) |
+| [Spoiler engine](architecture/SPOILER_ENGINE.md) | Visibility, conditions, filtering boundary |
+| [AI architecture](architecture/AI_ARCHITECTURE.md) | Consent gate, runtime adapters, permissions |
 | [Plugin SDK](architecture/PLUGIN_SDK.md) | Sandbox, permissions, API surface (post-MVP) |
 
 ## Security and testing

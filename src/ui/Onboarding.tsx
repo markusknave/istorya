@@ -124,8 +124,8 @@ export function Onboarding({ settings, onComplete }: Props) {
               <legend>Local AI</legend>
               <p className="hint">
                 AI stays off until you turn it on here. Off means no model is loaded, no
-                index is built, and no request is sent. This foundation ships no model
-                runtime yet; turning it on records your consent for later phases.
+                index is built, and no request is sent. Turning it on allows only local
+                runtimes you install yourself; requests stay on loopback.
               </p>
               <label className="choice choice-stacked">
                 <input
@@ -197,7 +197,7 @@ export function Onboarding({ settings, onComplete }: Props) {
                 spellCheck={false}
               />
             </label>
-            <p className="hint">Importing an existing manuscript arrives with the import module.</p>
+            <p className="hint">You can import manuscripts and open an existing project after setup.</p>
           </section>
         ) : null}
 

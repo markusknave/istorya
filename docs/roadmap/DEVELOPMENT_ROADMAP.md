@@ -1,16 +1,20 @@
 # Development roadmap
 
-Status: Phase 1 foundation implemented and tested in the core and interface; the
-Tauri debug shell builds and opens a window, with CI packaging open; Android debug
-APK builds; Phase 2 implemented and tested; Phase 3 implemented for current surfaces; Phase 4
-started with the relationship graph. Last revised 2026-11-30 UTC.
+Status: Phase 1 core, interface, CI, and Android packaging are implemented; Phase
+2 is implemented and tested; Phase 3 is implemented for current reader/AI
+surfaces with audit/check completion open; Phase 4 graph and map surfaces are
+implemented with advanced map tooling open; Phase 5 sync, backups, archive,
+portable packages, and imports/exports are implemented with encryption and
+advanced production open; Phase 6 CI and initial validation tests exist. Last
+revised 2026-12-26 UTC.
 
 This document expands R-24.1 through R-24.6 into six phases with deliverables,
 module dependencies, parallel-safe work units, and exit criteria. Requirement
-IDs are cited from `docs/requirements/REQUIREMENTS_INDEX.md`. Phases 1 and 2 have
-started. Phase 1 is not complete because the desktop shell packaging is
-unverified; Android debug packaging exists. Phases 3 through 6 are planned work and are not implemented; no statement
-here claims otherwise.
+IDs are cited from `docs/requirements/REQUIREMENTS_INDEX.md`. Phase 2 is
+implemented and tested; Phase 1 implementation and CI are in place with
+remaining exit evidence open; Phases 3, 4, and 5 are partially implemented; and
+Phase 6 baseline validation exists. The status table and
+`docs/development/PROGRESS.md` are the current source of what is built.
 
 Related records: `docs/requirements/SOFTWARE_REQUIREMENTS_SPECIFICATION.md`,
 `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`,
@@ -31,12 +35,12 @@ progress record.
 
 | Phase | Title | Index ID | Status |
 |---|---|---|---|
-| 1 | Core foundation | R-24.1 | In progress |
+| 1 | Core foundation | R-24.1 | Implementation complete; exit checklist open |
 | 2 | Writing and knowledge | R-24.2 | Implemented and tested |
 | 3 | Story intelligence | R-24.3 | In progress |
 | 4 | Visual worldbuilding | R-24.4 | In progress |
-| 5 | Portability | R-24.5 | Not started |
-| 6 | Stabilization | R-24.6 | Not started |
+| 5 | Portability | R-24.5 | In progress |
+| 6 | Stabilization | R-24.6 | In progress |
 
 ---
 
@@ -116,11 +120,11 @@ consumer of it.
 ### Exit criteria
 
 - `crates/istorya-core` builds and its tests pass on this workstation.
-- `src-tauri` builds locally with a portable WebKitGTK sysroot and opens a debug
-  window; the CI build with `libwebkit2gtk-4.1-dev`, `libgtk-3-dev`, and
-  `libsoup-3.0-dev` remains to be confirmed. Android builds a universal debug
-  APK. Sync host and client flows have a Rust integration test; no physical
-  device has run pairing yet.
+- `src-tauri` builds locally and CI checks the desktop shell on Linux, Windows,
+  and macOS. Android builds universal and per-ABI debug/test-release APKs. Sync
+  host and client flows have Rust integration tests, Docker Android emulator
+  checks, and physical Android real-camera pairing and map-sync checks recorded
+  on 2026-12-26.
 - All Phase 1 requirement IDs in the checklist have evidence attached.
 - No placeholder UI claims a later phase feature exists (R-26.4, R-28.2).
 - Records listed in R-2.1 exist and are current; registry statuses are valid.
@@ -131,7 +135,7 @@ consumer of it.
 
 ## Phase 2: Writing and knowledge (R-24.2)
 
-Implemented and tested as of 2026-11-29: schema version 16; incremental manuscript
+Implemented and tested as of 2026-12-26: schema version 17; incremental manuscript
 index; wiki full-text index; unified manuscript, wiki, research, and attachment
 search; entity types and inherited templates with child overrides; field
 definitions, required and length/range validation, profiles, aliases, entity CRUD

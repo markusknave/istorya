@@ -60,6 +60,32 @@ export function SettingsScreen({ settings, onUpdate, onBack }: Props) {
   const [aiProfileInstructions, setAiProfileInstructions] = useState('');
   const [aiJobs, setAiJobs] = useState<AiJobView[]>([]);
   const [aiPermissions, setAiPermissions] = useState<AiPermissionView[]>([]);
+  const [diagnosticsCopied, setDiagnosticsCopied] = useState(false);
+
+  const diagnosticReport = [
+    'Istorya 0.1.0 local diagnostics',
+    `Generated: ${new Date().toISOString()}`,
+    `Platform: ${navigator.platform || 'unknown'}`,
+    `Language: ${navigator.language}`,
+    `Theme: ${settings.theme}`,
+    `Reduced motion: ${settings.reducedMotion}`,
+    `Low resource mode: ${settings.lowResourceMode}`,
+    `Projects folder: ${settings.projectRoot}`,
+    `Autosave: ${Math.round(settings.autosaveMs / 1000)}s`,
+    `AI consent: ${settings.aiConsent}`,
+    `Sync server: ${settings.syncServer ?? 'not paired'}`,
+    `Sync device: ${settings.syncDeviceName ?? 'none'}`,
+  ].join('\n');
+
+  async function copyDiagnostics() {
+    try {
+      await navigator.clipboard.writeText(diagnosticReport);
+      setDiagnosticsCopied(true);
+      window.setTimeout(() => setDiagnosticsCopied(false), 2000);
+    } catch {
+      setError('Clipboard access is unavailable. Select and copy the report manually.');
+    }
+  }
 
   useEffect(() => {
     setProjectRoot(settings.projectRoot);
@@ -545,7 +571,7 @@ export function SettingsScreen({ settings, onUpdate, onBack }: Props) {
               <span>
                 <strong>On</strong>
                 <span className="choice-detail">
-                  Allow local AI features when they arrive. Nothing is sent over the network.
+                  Allow local AI features on loopback runtimes. Nothing is sent over the network.
                 </span>
               </span>
             </label>
@@ -950,6 +976,30 @@ export function SettingsScreen({ settings, onUpdate, onBack }: Props) {
               </section>
             </>
           ) : null}
+        </section>
+
+        <section aria-labelledby="settings-diagnostics">
+          <h2 id="settings-diagnostics">Local diagnostics</h2>
+          <p className="hint">
+            This report stays on the device. Nothing is uploaded automatically; copy it
+            into a GitHub issue only if you choose to share it.
+          </p>
+          <pre className="diagnostic-report" aria-label="Diagnostic report">
+            {diagnosticReport}
+          </pre>
+          <div className="row-actions">
+            <button type="button" className="button button-small" onClick={() => void copyDiagnostics()}>
+              {diagnosticsCopied ? 'Copied' : 'Copy report'}
+            </button>
+            <a
+              className="button button-small button-quiet"
+              href={`https://github.com/markusknave/istorya/issues/new?body=${encodeURIComponent(diagnosticReport)}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Open GitHub issue
+            </a>
+          </div>
         </section>
       </main>
     </div>

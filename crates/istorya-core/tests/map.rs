@@ -152,6 +152,41 @@ fn reader_maps_hide_hidden_entities_and_author_only_markers() {
     project
         .update_map_layer(&layer.id, Some("Secrets"), Some(false))
         .unwrap();
+    let tuned = project
+        .set_map_layer_properties(&layer.id, Some(0.5), Some(true))
+        .unwrap();
+    assert_eq!(tuned.opacity, 0.5);
+    assert!(tuned.locked);
+    let duplicated = project.duplicate_map_layer(&layer.id).unwrap();
+    assert_eq!(duplicated.opacity, 0.5);
+    assert!(duplicated.locked);
+    assert_eq!(
+        project
+            .map(&map.id)
+            .unwrap()
+            .layers
+            .iter()
+            .position(|item| item.id == duplicated.id),
+        Some(2)
+    );
+    let moved = project.move_map_layer(&duplicated.id, -1).unwrap();
+    assert_eq!(
+        moved.iter().position(|item| item.id == duplicated.id),
+        Some(1)
+    );
+    assert_eq!(moved.iter().position(|item| item.id == layer.id), Some(2));
+    let copied_markers = project
+        .map(&map.id)
+        .unwrap()
+        .markers
+        .into_iter()
+        .filter(|marker| marker.layer_id.as_deref() == Some(duplicated.id.as_str()))
+        .map(|marker| marker.id)
+        .collect::<Vec<_>>();
+    for marker_id in copied_markers {
+        project.delete_map_marker(&marker_id).unwrap();
+    }
+    project.delete_map_layer(&duplicated.id).unwrap();
     project
         .create_map_feature(&NewMapFeatureInput {
             map_id: map.id.clone(),
@@ -191,6 +226,17 @@ fn reader_maps_hide_hidden_entities_and_author_only_markers() {
     assert_eq!(reader.markers[0].label, "North Ford");
     assert_eq!(reader.features.len(), 1);
     assert_eq!(reader.features[0].label, "Salt road");
+
+    let report = project.spoiler_report(&profile.id, 200).unwrap();
+    assert!(report.iter().any(|entry| {
+        entry.subject_type == "marker" && entry.label == "Secret crossing" && !entry.visible
+    }));
+    assert!(report.iter().any(|entry| {
+        entry.subject_type == "marker" && entry.label == "North Ford" && entry.visible
+    }));
+    assert!(report.iter().any(|entry| {
+        entry.subject_type == "feature" && entry.label == "Hidden hills" && !entry.visible
+    }));
 
     let continuity = project.map_continuity().unwrap();
     assert!(continuity.iter().any(|issue| {

@@ -439,6 +439,62 @@ export function MapView({ profiles, documents }: MapViewProps) {
     }
   }
 
+  async function setLayerOpacity(layerId: string, opacity: number) {
+    pushHistory();
+    setBusy(true);
+    setError(null);
+    try {
+      await api.setMapLayerProperties(layerId, Math.min(1, Math.max(0, opacity)), null);
+      await loadMap();
+    } catch (failure: unknown) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleLayerLock(layerId: string, locked: boolean) {
+    pushHistory();
+    setBusy(true);
+    setError(null);
+    try {
+      await api.setMapLayerProperties(layerId, null, locked);
+      await loadMap();
+    } catch (failure: unknown) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function moveLayer(layerId: string, delta: number) {
+    pushHistory();
+    setBusy(true);
+    setError(null);
+    try {
+      await api.moveMapLayer(layerId, delta);
+      await loadMap();
+    } catch (failure: unknown) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function duplicateLayer(layerId: string) {
+    pushHistory();
+    setBusy(true);
+    setError(null);
+    try {
+      await api.duplicateMapLayer(layerId);
+      await loadMap();
+    } catch (failure: unknown) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function renameLayer(layerId: string, current: string) {
     const title = window.prompt('Layer name', current);
     if (title === null || !title.trim() || title === current) {
@@ -662,6 +718,9 @@ export function MapView({ profiles, documents }: MapViewProps) {
 
   function startDrag(event: React.PointerEvent<SVGCircleElement>, marker: MapMarkerView) {
     if (profileId) {
+      return;
+    }
+    if (marker.layerId && map?.layers.find((layer) => layer.id === marker.layerId)?.locked) {
       return;
     }
     event.stopPropagation();
@@ -1027,8 +1086,11 @@ export function MapView({ profiles, documents }: MapViewProps) {
       {busy ? <p className="hint">Working…</p> : null}
       {map && !profileId ? (
         <div className="map-layers" aria-label="Map layers">
-          {map.layers.map((layer) => (
-            <div key={layer.id} className={`map-layer ${layer.visible ? '' : 'is-hidden'}`}>
+          {map.layers.map((layer, index) => (
+            <div
+              key={layer.id}
+              className={`map-layer ${layer.visible ? '' : 'is-hidden'} ${layer.locked ? 'is-locked' : ''}`}
+            >
               <input
                 type="checkbox"
                 checked={layer.visible}
@@ -1043,6 +1105,54 @@ export function MapView({ profiles, documents }: MapViewProps) {
                 title="Double click to rename"
               >
                 {layer.title}
+              </button>
+              <label className="map-layer-opacity">
+                <span>Opacity</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={Math.round(layer.opacity * 100)}
+                  aria-label={`Opacity for ${layer.title}`}
+                  onChange={(event) =>
+                    void setLayerOpacity(layer.id, Number(event.target.value) / 100)
+                  }
+                />
+              </label>
+              <label className="map-layer-lock">
+                <input
+                  type="checkbox"
+                  checked={layer.locked}
+                  aria-label={`Lock ${layer.title}`}
+                  onChange={(event) => void toggleLayerLock(layer.id, event.target.checked)}
+                />
+                <span>Lock</span>
+              </label>
+              <button
+                type="button"
+                className="button button-small button-quiet"
+                aria-label={`Move ${layer.title} up`}
+                disabled={index === 0}
+                onClick={() => void moveLayer(layer.id, -1)}
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                className="button button-small button-quiet"
+                aria-label={`Move ${layer.title} down`}
+                disabled={index === map.layers.length - 1}
+                onClick={() => void moveLayer(layer.id, 1)}
+              >
+                ↓
+              </button>
+              <button
+                type="button"
+                className="button button-small button-quiet"
+                aria-label={`Duplicate layer ${layer.title}`}
+                onClick={() => void duplicateLayer(layer.id)}
+              >
+                Copy
               </button>
               <button
                 type="button"
@@ -1155,9 +1265,13 @@ export function MapView({ profiles, documents }: MapViewProps) {
             ) : null}
             {displayMap.features.map((feature) => {
               const points = feature.points.map(([x, y]) => `${x},${y}`).join(' ');
+              const layer = feature.layerId
+                ? displayMap.layers.find((item) => item.id === feature.layerId)
+                : undefined;
               return (
                 <g
                   key={feature.id}
+                  opacity={layer?.opacity ?? 1}
                   className={`map-feature ${selectedFeatureId === feature.id ? 'is-selected' : ''}`}
                   onClick={(event) => {
                     event.stopPropagation();
@@ -1205,9 +1319,13 @@ export function MapView({ profiles, documents }: MapViewProps) {
                 dragRef.current?.markerId === marker.id && draftPosition
                   ? draftPosition
                   : { x: marker.x, y: marker.y };
+              const layer = marker.layerId
+                ? displayMap.layers.find((item) => item.id === marker.layerId)
+                : undefined;
               return (
                 <g
                   key={marker.id}
+                  opacity={layer?.opacity ?? 1}
                   className={`map-marker ${selectedMarkerId === marker.id ? 'is-selected' : ''}`}
                   onClick={(event) => {
                     event.stopPropagation();

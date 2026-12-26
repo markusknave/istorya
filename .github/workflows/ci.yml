@@ -49,11 +49,22 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Dependency audit
+        run: pnpm audit --audit-level high
       - run: pnpm typecheck
       - run: pnpm build
       - name: Install Playwright browser
         run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e
+
+  audit:
+    name: Rust dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: rustsec/audit-check@v2.0.0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
 
   shell:
     name: Desktop shell (${{ matrix.os }})

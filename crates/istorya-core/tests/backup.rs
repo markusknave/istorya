@@ -37,6 +37,36 @@ fn full_backups_are_scheduled_purged_and_importable() {
     assert_eq!(project.backup_entries().unwrap().len(), 2);
     assert!(project.maybe_run_full_backup().unwrap().is_none());
 
+    let preview = project
+        .preview_full_backup(std::path::Path::new(&first))
+        .unwrap();
+    assert_eq!(preview.backup_title, "The Salt Road");
+    assert_eq!(preview.current_title, preview.backup_title);
+    assert_eq!(preview.backup_chapters, preview.current_chapters);
+    assert_eq!(preview.backup_scenes, preview.current_scenes);
+    assert_eq!(preview.backup_words, preview.current_words);
+    assert_eq!(preview.backup_entities, preview.current_entities);
+    assert_eq!(preview.backup_maps, preview.current_maps);
+
+    let restore_path = dir.path().join("Restored copy");
+    assert!(
+        project
+            .restore_full_backup(std::path::Path::new(&first), &project.root().join("inside"))
+            .is_err()
+    );
+    let restored = project
+        .restore_full_backup(std::path::Path::new(&first), &restore_path)
+        .unwrap();
+    assert!(std::path::Path::new(&restored).is_dir());
+    let restored_project = Project::open(std::path::Path::new(&restored)).unwrap();
+    assert_eq!(
+        restored_project
+            .read_document(&restored_project.snapshot().books[0].chapters[0].id)
+            .unwrap()
+            .content,
+        "A road through the salt."
+    );
+
     let imported_path = dir.path().join("Imported");
     Project::import_portable_package(std::path::Path::new(&first), &imported_path).unwrap();
     let imported = Project::open(&imported_path).unwrap();

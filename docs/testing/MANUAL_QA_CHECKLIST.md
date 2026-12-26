@@ -10,6 +10,15 @@ device, a real camera, or per-desktop-OS packaging.
 Record the operating system, Istorya version, device model, Android version,
 WebView version, and desktop host address for each run.
 
+## Physical Android evidence recorded
+
+On 2026-12-26, a physical Android device running the signed test-release APK
+completed real-camera QR pairing with the Windows desktop host and automatic
+project sync after creating a map in an Android story. The desktop host was
+patched to prefer Wi-Fi/Ethernet over VPN adapters and to close the project
+database before Windows directory replacement. Keep the remaining physical
+checks below open until their own runs are recorded.
+
 ## Package and launch
 
 - [ ] Install the universal release APK on a physical Android 7.0 or newer
@@ -28,13 +37,14 @@ WebView version, and desktop host address for each run.
 - [ ] Desktop: Settings, Device sync, confirm all projects are shared by default,
       and select Start pairing. Confirm the QR code and pairing link appear.
 - [ ] Android: Settings, Desktop sync, Scan QR code. Grant camera permission.
-- [ ] Scan the desktop QR code. Confirm the device pairs, downloads every
+- [x] Scan the desktop QR code. Confirm the device pairs, downloads every
       desktop project, and publishes any local Android projects to the desktop.
-      (Passed on the Docker emulator with an imagefile camera on 2026-12-26;
-      real phone camera remains manual.)
-- [ ] Edit a downloaded project on Android and on the desktop separately. Confirm
+      (Passed on the Docker emulator with an imagefile camera and on a physical
+      Android device on 2026-12-26.)
+- [x] Edit a downloaded project on Android and on the desktop separately. Confirm
       automatic sync pushes and pulls changes on both sides without manual
-      project selection.
+      project selection. (Physical Android and Windows host verified on
+      2026-12-26, including creating a map on Android and syncing it.)
 - [ ] Deny camera permission. Confirm the error explains how to paste the
       pairing link instead.
 - [ ] Pair a second device while the first stays paired. Confirm both appear in

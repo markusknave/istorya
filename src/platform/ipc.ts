@@ -19,6 +19,7 @@ import type {
   ArchiveEntry,
   BackupEntry,
   BackupPolicy,
+  BackupPreview,
   CreateProjectInput,
   ConflictSummary,
   ConflictReviewView,
@@ -215,6 +216,13 @@ export interface IstoryaApi {
     title: string | null,
     visible: boolean | null,
   ): Promise<MapLayerView>;
+  setMapLayerProperties(
+    layerId: string,
+    opacity: number | null,
+    locked: boolean | null,
+  ): Promise<MapLayerView>;
+  moveMapLayer(layerId: string, delta: number): Promise<MapLayerView[]>;
+  duplicateMapLayer(layerId: string): Promise<MapLayerView>;
   deleteMapLayer(layerId: string): Promise<void>;
   createMapSnapshot(mapId: string, title: string): Promise<MapSnapshotSummary>;
   mapSnapshots(mapId: string): Promise<MapSnapshotSummary[]>;
@@ -235,6 +243,8 @@ export interface IstoryaApi {
   runFullBackup(): Promise<string>;
   maybeFullBackup(): Promise<string | null>;
   listFullBackups(): Promise<BackupEntry[]>;
+  previewFullBackup(archivePath: string): Promise<BackupPreview>;
+  restoreFullBackup(archivePath: string, destination: string): Promise<string>;
   syncClientStatus(): Promise<SyncClientStatus>;
   syncPair(payload: string, deviceName: string): Promise<SyncPairView>;
   syncUnpair(): Promise<SyncClientStatus>;
@@ -475,6 +485,12 @@ export const tauriApi: IstoryaApi = {
     invoke<MapLayerView>('create_map_layer', { mapId, title }),
   updateMapLayer: (layerId: string, title: string | null, visible: boolean | null) =>
     invoke<MapLayerView>('update_map_layer', { layerId, title, visible }),
+  setMapLayerProperties: (layerId: string, opacity: number | null, locked: boolean | null) =>
+    invoke<MapLayerView>('set_map_layer_properties', { layerId, opacity, locked }),
+  moveMapLayer: (layerId: string, delta: number) =>
+    invoke<MapLayerView[]>('move_map_layer', { layerId, delta }),
+  duplicateMapLayer: (layerId: string) =>
+    invoke<MapLayerView>('duplicate_map_layer', { layerId }),
   deleteMapLayer: (layerId: string) => invoke<void>('delete_map_layer', { layerId }),
   createMapSnapshot: (mapId: string, title: string) =>
     invoke<MapSnapshotSummary>('create_map_snapshot', { mapId, title }),
@@ -501,6 +517,10 @@ export const tauriApi: IstoryaApi = {
   runFullBackup: () => invoke<string>('run_full_backup'),
   maybeFullBackup: () => invoke<string | null>('maybe_full_backup'),
   listFullBackups: () => invoke<BackupEntry[]>('list_full_backups'),
+  previewFullBackup: (archivePath: string) =>
+    invoke<BackupPreview>('preview_full_backup', { archivePath }),
+  restoreFullBackup: (archivePath: string, destination: string) =>
+    invoke<string>('restore_full_backup', { archivePath, destination }),
   syncClientStatus: () => invoke<SyncClientStatus>('sync_client_status'),
   syncPair: (payload: string, deviceName: string) =>
     invoke<SyncPairView>('sync_pair', { payload, deviceName }),

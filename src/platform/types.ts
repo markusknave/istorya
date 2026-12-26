@@ -421,6 +421,8 @@ export interface MapLayerView {
   title: string;
   position: number;
   visible: boolean;
+  opacity: number;
+  locked: boolean;
 }
 
 export interface MapFeatureView {
@@ -480,6 +482,22 @@ export interface BackupEntry {
   path: string;
   size: number;
   modifiedAt: string;
+}
+
+export interface BackupPreview {
+  archive: string;
+  backupTitle: string;
+  currentTitle: string;
+  backupChapters: number;
+  currentChapters: number;
+  backupScenes: number;
+  currentScenes: number;
+  backupWords: number;
+  currentWords: number;
+  backupEntities: number;
+  currentEntities: number;
+  backupMaps: number;
+  currentMaps: number;
 }
 
 export interface MapContinuityIssue {

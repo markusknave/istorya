@@ -3518,6 +3518,53 @@ span.wiki-mention-document {
   letter-spacing: 0.04em;
 }
 
+.conflict-paragraph-diff {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.75rem 1rem;
+}
+.conflict-paragraph-diff summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.conflict-paragraph-diff ul {
+  display: grid;
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0.75rem 0;
+  padding: 0;
+}
+.conflict-paragraph-diff li {
+  border-left: 3px solid var(--border);
+  display: grid;
+  gap: 0.2rem;
+  padding-left: 0.65rem;
+}
+.conflict-paragraph-diff li.is-local {
+  border-left-color: var(--warning, var(--accent));
+}
+.conflict-paragraph-diff li.is-remote {
+  border-left-color: var(--accent);
+}
+.conflict-paragraph-diff li span {
+  white-space: pre-wrap;
+}
+.diagnostic-report {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 0.82rem;
+  overflow-x: auto;
+  padding: 0.75rem;
+  white-space: pre-wrap;
+}
+.backup-preview {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.75rem 1rem;
+}
 .conflict-pre {
   max-height: 38vh;
   margin: 0;

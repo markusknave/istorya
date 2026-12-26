@@ -238,7 +238,9 @@ stored once in `manuscript_docs`; FTS shadow tables hold the inverted index.
 title, path, order, word count, and body, and decides whether a write is needed.
 
 `schema_migrations` is not used; the schema version lives in `PRAGMA user_version`.
-Schema version 11 is current. Migration 1 creates the version 1 tables and seeds:
+Schema version 17 is current. Migrations 1 through 17 cover project storage,
+search indexes, wiki, reports, AI, maps, backups, archive entries, and map-layer
+properties. Migration 1 creates the version 1 tables and seeds:
 
 - `canon_branches`: `main` (default)
 - `reader_profiles`: `default` bound to `main`
@@ -339,7 +341,8 @@ Migration procedure:
 2. If it is greater than the app's schema version, refuse to open (`db` error
    with an explanation).
 3. If lower, `VACUUM INTO .istorya/backups/<timestamp>.db`.
-4. Apply the required steps in one transaction, then set `user_version` to 5.
+4. Apply the required steps in one transaction, then set `user_version` to the
+   current schema version (17).
 5. Run `PRAGMA integrity_check`; non-`ok` becomes a reported integrity issue.
 6. Reconcile the document index from Markdown. A version 1 project has no index
    rows, so opening it indexes every document.
@@ -528,12 +531,21 @@ symlink that resolves outside the root is rejected with `unsafe_path`.
 Conflict copies never carry `.istorya/sync.json`; they are review material, not
 another sync peer.
 
-## Reserved for later phases
+## Implemented schema groups
 
-- Research, map, and attachment search tables: later Phase 2 work.
-- `maps`, `map_layers`, `map_markers`: Phase 4.
-- `graph_*`: Phase 4.
-- `plugin_registry`, `plugin_permissions`: post-MVP.
-- `archive_*`: Phase 5. Sync and conflict state use project files, not new tables.
+- Research, map, and attachment search is implemented through the project
+  search indexes.
+- Map tables include `maps`, `map_layers` (with visibility, opacity, lock, and
+  ordering), `map_markers`, `map_features`, and `map_snapshots` (migrations 12
+  to 14 and 17).
+- Graph data uses the wiki relationship tables; no separate graph tables exist.
+- Backup and archive state use `backup_policy` and `archive_entries`
+  (migrations 15 and 16).
+- Sync and conflict state use project files, not new tables.
 
-Adding any of these means a new migration and an update to this file.
+## Reserved for post-MVP
+
+- `plugin_registry`, `plugin_permissions`: plugin foundations are recorded but
+  plugin execution remains post-MVP.
+
+Adding any reserved tables means a new migration and an update to this file.

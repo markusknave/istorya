@@ -180,7 +180,8 @@ it.
 If both copies changed, Istorya keeps the desktop copy as a separate project
 named with a conflict timestamp. The library shows a conflict banner. Open
 Review conflict, compare the local and desktop text for each chapter or scene,
-then choose a side or edit the merged result. Saving writes the local project,
+check the paragraph-level difference list, then choose a side, build a
+paragraph merge, or edit the merged result. Saving writes the local project,
 records the resolution under `.istorya/conflict-resolutions/`, and can remove
 the conflict copy.
 
@@ -188,17 +189,17 @@ the conflict copy.
 
 | Missing or limited | Status |
 |---|---|
-| Paragraph-level diff and granular per-paragraph merge | Post-MVP FI-014 |
+| Paragraph comparison and merge builder | Implemented; arbitrary structural merges remain manual |
 | Documents added or removed on only one sync side | Not merged by conflict review |
-| Camera QR scan on a physical device | Untested |
-| Physical Android device validation | Pending |
+| Camera QR scan on a physical device | Verified on 2026-12-26 |
+| Physical Android device validation | Main pairing and sync flow verified; remaining manual checklist open |
 | Manual encrypted transfer packages | Post-MVP FI-015 |
 | App lock, project passwords, encrypted projects | Deferred FI-011 |
 | Multiple workspaces and workspace switching | Deferred |
-| Research, map, and attachment results in unified search | Not indexed |
 | Plugins | Post-MVP |
 
 ## Getting help
 
-Recovery checkpoints and version history stay on your machine. A copyable crash
-diagnostic report is not built yet. Nothing is uploaded automatically.
+Recovery checkpoints and version history stay on your machine. Settings includes
+a local-only diagnostic report with copy and manual GitHub issue actions.
+Nothing is uploaded automatically.

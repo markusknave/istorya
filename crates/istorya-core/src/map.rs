@@ -21,6 +21,10 @@ pub struct MapSummary {
     pub height: f64,
 }
 
+fn default_layer_opacity() -> f64 {
+    1.0
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MapLayerView {
@@ -29,6 +33,10 @@ pub struct MapLayerView {
     pub title: String,
     pub position: i64,
     pub visible: bool,
+    #[serde(default = "default_layer_opacity")]
+    pub opacity: f64,
+    #[serde(default)]
+    pub locked: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -354,7 +362,7 @@ fn markers_for_map(db: &Connection, map_id: &str) -> Result<Vec<MapMarkerView>> 
 
 fn layers_for_map(db: &Connection, map_id: &str) -> Result<Vec<MapLayerView>> {
     let mut statement = db.prepare(
-        "SELECT id, map_id, title, position, visible
+        "SELECT id, map_id, title, position, visible, opacity, locked
          FROM map_layers WHERE map_id = ?1 ORDER BY position, title",
     )?;
     let rows = statement.query_map(params![map_id], |row| {
@@ -364,6 +372,8 @@ fn layers_for_map(db: &Connection, map_id: &str) -> Result<Vec<MapLayerView>> {
             title: row.get(2)?,
             position: row.get(3)?,
             visible: row.get::<_, i64>(4)? != 0,
+            opacity: row.get::<_, f64>(5)?.clamp(0.0, 1.0),
+            locked: row.get::<_, i64>(6)? != 0,
         })
     })?;
     Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
@@ -851,7 +861,30 @@ pub fn create_layer(db: &Connection, map_id: &str, title: &str) -> Result<MapLay
         title: title.to_string(),
         position,
         visible: true,
+        opacity: 1.0,
+        locked: false,
     })
+}
+
+fn layer_by_id(db: &Connection, layer_id: &str) -> Result<MapLayerView> {
+    db.query_row(
+        "SELECT id, map_id, title, position, visible, opacity, locked
+         FROM map_layers WHERE id = ?1",
+        params![layer_id],
+        |row| {
+            Ok(MapLayerView {
+                id: row.get(0)?,
+                map_id: row.get(1)?,
+                title: row.get(2)?,
+                position: row.get(3)?,
+                visible: row.get::<_, i64>(4)? != 0,
+                opacity: row.get::<_, f64>(5)?.clamp(0.0, 1.0),
+                locked: row.get::<_, i64>(6)? != 0,
+            })
+        },
+    )
+    .optional()?
+    .ok_or_else(|| IstoryaError::not_found("map layer not found"))
 }
 
 pub fn update_layer(
@@ -860,24 +893,7 @@ pub fn update_layer(
     title: Option<&str>,
     visible: Option<bool>,
 ) -> Result<MapLayerView> {
-    let current: Option<MapLayerView> = db
-        .query_row(
-            "SELECT id, map_id, title, position, visible FROM map_layers WHERE id = ?1",
-            params![layer_id],
-            |row| {
-                Ok(MapLayerView {
-                    id: row.get(0)?,
-                    map_id: row.get(1)?,
-                    title: row.get(2)?,
-                    position: row.get(3)?,
-                    visible: row.get::<_, i64>(4)? != 0,
-                })
-            },
-        )
-        .optional()?;
-    let Some(current) = current else {
-        return Err(IstoryaError::not_found("map layer not found"));
-    };
+    let current = layer_by_id(db, layer_id)?;
     let next_title = match title {
         Some(value) if !value.trim().is_empty() => value.trim().to_string(),
         Some(_) => return Err(IstoryaError::invalid_input("layer title cannot be empty")),
@@ -894,7 +910,151 @@ pub fn update_layer(
         title: next_title,
         position: current.position,
         visible: next_visible,
+        opacity: current.opacity,
+        locked: current.locked,
     })
+}
+
+pub fn set_layer_properties(
+    db: &Connection,
+    layer_id: &str,
+    opacity: Option<f64>,
+    locked: Option<bool>,
+) -> Result<MapLayerView> {
+    let current = layer_by_id(db, layer_id)?;
+    let next_opacity = opacity.unwrap_or(current.opacity);
+    if !next_opacity.is_finite() || !(0.0..=1.0).contains(&next_opacity) {
+        return Err(IstoryaError::invalid_input(
+            "layer opacity must be between 0 and 1",
+        ));
+    }
+    let next_locked = locked.unwrap_or(current.locked);
+    db.execute(
+        "UPDATE map_layers SET opacity = ?1, locked = ?2, updated_at = ?3 WHERE id = ?4",
+        params![next_opacity, i64::from(next_locked), now(), layer_id],
+    )?;
+    layer_by_id(db, layer_id)
+}
+
+pub fn move_layer(db: &Connection, layer_id: &str, delta: i32) -> Result<Vec<MapLayerView>> {
+    let current = layer_by_id(db, layer_id)?;
+    if delta == 0 {
+        return layers_for_map(db, &current.map_id);
+    }
+    let layers = layers_for_map(db, &current.map_id)?;
+    let index = layers
+        .iter()
+        .position(|layer| layer.id == layer_id)
+        .ok_or_else(|| IstoryaError::not_found("map not found"))?;
+    let next_index = if delta < 0 {
+        index.saturating_sub(delta.unsigned_abs() as usize)
+    } else {
+        (index + delta as usize).min(layers.len().saturating_sub(1))
+    };
+    if next_index == index {
+        return Ok(layers);
+    }
+    let target = layers
+        .get(next_index)
+        .ok_or_else(|| IstoryaError::invalid_input("layer cannot move farther"))?;
+    let tx = db.unchecked_transaction()?;
+    tx.execute(
+        "UPDATE map_layers SET position = ?1, updated_at = ?2 WHERE id = ?3",
+        params![target.position, now(), current.id],
+    )?;
+    tx.execute(
+        "UPDATE map_layers SET position = ?1, updated_at = ?2 WHERE id = ?3",
+        params![current.position, now(), target.id],
+    )?;
+    tx.commit()?;
+    layers_for_map(db, &current.map_id)
+}
+
+pub fn duplicate_layer(db: &Connection, layer_id: &str) -> Result<MapLayerView> {
+    let current = layer_by_id(db, layer_id)?;
+    let map = get_map(db, &current.map_id)?;
+    let new_layer_id = Uuid::new_v4().to_string();
+    let stamp = now();
+    let next_position = current.position + 1;
+    let tx = db.unchecked_transaction()?;
+    tx.execute(
+        "UPDATE map_layers SET position = position + 1, updated_at = ?1
+         WHERE map_id = ?2 AND position >= ?3",
+        params![stamp, current.map_id, next_position],
+    )?;
+    tx.execute(
+        "INSERT INTO map_layers(id, map_id, title, position, visible, opacity, locked, created_at, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)",
+        params![
+            new_layer_id,
+            current.map_id,
+            format!("{} copy", current.title),
+            next_position,
+            i64::from(current.visible),
+            current.opacity,
+            i64::from(current.locked),
+            stamp
+        ],
+    )?;
+    for marker in map
+        .markers
+        .iter()
+        .filter(|marker| marker.layer_id.as_deref() == Some(layer_id))
+    {
+        let reveal = serde_json::to_string(&marker.reveal)
+            .map_err(|_| IstoryaError::invalid_input("marker reveal is invalid"))?;
+        tx.execute(
+            "INSERT INTO map_markers(
+               id, map_id, layer_id, entity_id, label, x, y, visibility, reveal_json, created_at, updated_at
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10)",
+            params![
+                Uuid::new_v4().to_string(),
+                marker.map_id,
+                new_layer_id,
+                marker.entity_id,
+                marker.label,
+                marker.x,
+                marker.y,
+                marker.visibility,
+                reveal,
+                stamp
+            ],
+        )?;
+    }
+    for feature in map
+        .features
+        .iter()
+        .filter(|feature| feature.layer_id.as_deref() == Some(layer_id))
+    {
+        let points = serde_json::to_string(&feature.points)
+            .map_err(|_| IstoryaError::invalid_input("feature points are invalid"))?;
+        let reveal = serde_json::to_string(&feature.reveal)
+            .map_err(|_| IstoryaError::invalid_input("feature reveal is invalid"))?;
+        tx.execute(
+            "INSERT INTO map_features(
+               id, map_id, layer_id, kind, label, points_json, color, visibility,
+               reveal_json, created_at, updated_at
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10)",
+            params![
+                Uuid::new_v4().to_string(),
+                feature.map_id,
+                new_layer_id,
+                feature.kind,
+                feature.label,
+                points,
+                feature.color,
+                feature.visibility,
+                reveal,
+                stamp
+            ],
+        )?;
+    }
+    tx.execute(
+        "UPDATE maps SET updated_at = ?1 WHERE id = ?2",
+        params![stamp, current.map_id],
+    )?;
+    tx.commit()?;
+    layer_by_id(db, &new_layer_id)
 }
 
 pub fn delete_layer(db: &Connection, layer_id: &str) -> Result<()> {
@@ -991,14 +1151,17 @@ pub fn replace_map_state(db: &Connection, map_id: &str, snapshot: MapView) -> Re
     tx.execute("DELETE FROM map_layers WHERE map_id = ?1", params![map_id])?;
     for layer in &snapshot.layers {
         tx.execute(
-            "INSERT INTO map_layers(id, map_id, title, position, visible, created_at, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)",
+            "INSERT INTO map_layers(
+               id, map_id, title, position, visible, opacity, locked, created_at, updated_at
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)",
             params![
                 layer.id,
                 map_id,
                 layer.title,
                 layer.position,
                 i64::from(layer.visible),
+                layer.opacity.clamp(0.0, 1.0),
+                i64::from(layer.locked),
                 now()
             ],
         )?;
@@ -1224,6 +1387,23 @@ impl Project {
         visible: Option<bool>,
     ) -> Result<MapLayerView> {
         update_layer(self.db().connection(), layer_id, title, visible)
+    }
+
+    pub fn set_map_layer_properties(
+        &self,
+        layer_id: &str,
+        opacity: Option<f64>,
+        locked: Option<bool>,
+    ) -> Result<MapLayerView> {
+        set_layer_properties(self.db().connection(), layer_id, opacity, locked)
+    }
+
+    pub fn move_map_layer(&self, layer_id: &str, delta: i32) -> Result<Vec<MapLayerView>> {
+        move_layer(self.db().connection(), layer_id, delta)
+    }
+
+    pub fn duplicate_map_layer(&self, layer_id: &str) -> Result<MapLayerView> {
+        duplicate_layer(self.db().connection(), layer_id)
     }
 
     pub fn delete_map_layer(&self, layer_id: &str) -> Result<()> {

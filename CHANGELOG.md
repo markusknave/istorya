@@ -9,6 +9,19 @@ Changelog. Versions follow semantic versioning once releases begin.
 
 - Local device synchronization: a desktop TLS host with a per-installation CA,
   QR pairing, paired-device revocation, and selected shared projects.
+- Map layer controls for opacity, locking, ordering, and duplication, with
+  exported maps honoring layer opacity.
+- Backup preview comparison and restore into a new folder, plus scheduled
+  safety backups before export and import when backup scheduling is enabled.
+- Paragraph-level conflict comparisons and paragraph merge builder in conflict
+  review.
+- Local-only diagnostics report in Settings with copy and GitHub issue actions.
+- Project export scope selector for whole project, current book, or current
+  chapter across Markdown, DOCX, EPUB, HTML, PDF, and print output.
+- Spoiler audit report includes map markers and features; AI language checks
+  enforce the writing, grammar, and punctuation capabilities.
+- CI audits frontend and Rust dependencies and reports desktop shell checks on
+  Linux, Windows, and macOS.
 - Android pairing and sync surface with QR scanning, paste fallback, remote
   project download, local-project linking, pull/push, sync-all, automatic sync
   on launch and reconnect, and timestamped conflict copies.

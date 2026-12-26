@@ -1,25 +1,23 @@
 # AI architecture
 
-Status: design for PLANNED (PHASE 3). IMPLEMENTED (PHASE 1): the consent
-record, the central AI gate, capability checks, and their tests. Phase 1 ships
-no runtime, no model loading, no indexing, and no requests of any kind. This
-document must not be read as describing working AI features. Requirements:
-R-14.1 through R-14.16, R-3.5, R-6.20, R-7.11, R-14.2 through R-14.5.
+Status: IMPLEMENTED (PHASE 3) for the local AI manager and consent boundary.
+The core ships no bundled model weights and performs no external AI transfer;
+the user registers a loopback-only Ollama, LM Studio, or llama.cpp endpoint.
+The consent gate, permissions, diagnostics, repository isolation, capabilities,
+and advisory checks are implemented and tested. Requirements: R-14.1 through
+R-14.16, R-3.5, R-6.20, R-7.11, R-14.2 through R-14.5.
 
-## Phase 1 delivered state (IMPLEMENTED PHASE 1)
+## Current delivered state (PHASE 3)
 
 - A persisted consent record with three states, stored by the core `settings`
   module and read only through the core (ARCHITECTURE).
 - `AiGate`, the single enforcement point: `Unset` and `Disabled` deny every
   capability with the `ai_disabled` error code.
-- The onboarding wizard is the only first-run path that can move consent to
-  `Enabled` (R-14.2).
-- Capability checks exist so that Phase 3 has one enforced entry point and no
-  feature can grow its own bypass.
-
-Phase 1 ships no runtime. There is no llama.cpp integration, no Ollama or LM
-Studio client, no embeddings, no model files, and no background AI job in the
-Phase 1 tree.
+- The onboarding wizard and Settings can move consent explicitly; re-enabling
+  always requires a deliberate action (R-14.2, R-14.4).
+- Loopback-only runtime detection/registration, model refresh, task assignments,
+  findings, schedules, jobs, context profiles, permissions, and the project AI
+  index route through the gate. No model weights are bundled or downloaded.
 
 ## Consent state machine (IMPLEMENTED PHASE 1)
 
@@ -74,23 +72,23 @@ Taken from R-14.3. Each is a distinct capability the gate can deny.
 
 | Capability | Gate covers | Status |
 |---|---|---|
-| AI panels and assistants in the UI | Panels hidden, no AI state loaded | IMPLEMENTED (PHASE 1, gate check), UI itself PLANNED (PHASE 3) |
-| Continuity and grammar checks | Check jobs denied | PLANNED (PHASE 3) |
-| Entity extraction from text | Extraction denied | PLANNED (PHASE 3) |
-| Image/asset recognition | Recognition denied | PLANNED (PHASE 3) |
-| Embeddings generation | Denied; no vectors written | PLANNED (PHASE 3) |
-| Semantic search | Denied; falls back to disabled state (R-6.20) | PLANNED (PHASE 3) |
-| Index building and updates | No index writes (R-6.20) | PLANNED (PHASE 3) |
-| Summaries | Denied | PLANNED (PHASE 3) |
-| Recommendations | Denied | PLANNED (PHASE 3) |
-| Background AI jobs and scheduling | No job queued or run | PLANNED (PHASE 3) |
-| Model loading | No load attempted | PLANNED (PHASE 3) |
-| Runtime initialization | No process or connection started | PLANNED (PHASE 3) |
-| Local requests (loopback runtimes) | No socket used | PLANNED (PHASE 3) |
-| External requests (any non-loopback destination) | Denied; also requires separate explicit opt-in (R-14.15) | PLANNED (PHASE 3) |
+| AI panels and assistants in the UI | Panels hidden, no AI state loaded | IMPLEMENTED |
+| Continuity and grammar checks | Check jobs denied | IMPLEMENTED (advisory findings) |
+| Entity extraction from text | Extraction denied | IMPLEMENTED (prompt task, no automatic edits) |
+| Image/asset recognition | Recognition denied | POST-MVP |
+| Embeddings generation | Denied; no vectors written | POST-MVP |
+| Semantic search | Denied; falls back to disabled state (R-6.20) | POST-MVP |
+| Index building and updates | No index writes (R-6.20) | IMPLEMENTED |
+| Summaries | Denied | IMPLEMENTED (advisory assistant task) |
+| Recommendations | Denied | POST-MVP |
+| Background AI jobs and scheduling | No job queued or run | IMPLEMENTED |
+| Model loading | No load attempted | IMPLEMENTED (manual local runtime) |
+| Runtime initialization | No process or connection started | IMPLEMENTED (loopback only) |
+| Local requests (loopback runtimes) | No socket used | IMPLEMENTED |
+| External requests (any non-loopback destination) | Denied; also requires separate explicit opt-in (R-14.15) | Denied |
 | Plugin AI calls | Denied; plugins inherit the gate (R-16.7) | POST-MVP |
 
-## Runtime adapters (PLANNED PHASE 3)
+## Runtime adapters (IMPLEMENTED PHASE 3)
 
 Three adapters, matching R-3.5 and R-14.6:
 
@@ -106,7 +104,7 @@ cancel an in-flight request, and surface errors as core error codes. Runtime
 detection and manual registration are user actions; the app never installs a
 runtime or downloads weights (R-14.1, R-14.6).
 
-## Model registry (PLANNED PHASE 3)
+## Model registry (IMPLEMENTED PHASE 3)
 
 Central Local AI Manager (R-14.7): detection, connection, registration,
 compatibility checks, task assignments, availability status. The registry
@@ -115,7 +113,7 @@ estimated resource use, and compatibility verdict from the compatibility
 registry (R-14.9). Models are registered by the user from local paths. No
 bundled weights (R-14.1).
 
-## Task assignments (PLANNED PHASE 3)
+## Task assignments (IMPLEMENTED PHASE 3)
 
 Tasks from R-14.8: reasoning, writing analysis, extraction, recognition,
 embeddings, summarization, continuity, research, classification. Each task maps
@@ -123,7 +121,7 @@ to a registered model; assignments have application defaults and per-project
 overrides. When a task has no available model or AI is disabled, the feature
 that depends on it reports unavailability and does nothing.
 
-## Per-project index isolation (PLANNED PHASE 3)
+## Per-project index isolation (IMPLEMENTED PHASE 3)
 
 R-14.10: each project gets its own AI index, stored with the project,
 updated incrementally, with context sources inspectable by the user. Opening
@@ -131,7 +129,7 @@ one project must never serve context from another project's index (R-22.5).
 Semantic search and AI indexing are disabled whenever AI is disabled (R-6.20);
 disabling AI stops index writes as well as reads.
 
-## Context assembly (PLANNED PHASE 3)
+## Context assembly (IMPLEMENTED PHASE 3)
 
 R-14.11: session context (open documents, current selection), project
 knowledge (wiki, notes, index excerpts), and persistent user instructions
@@ -147,7 +145,7 @@ with reusable profiles. Assembly order:
    it came from (R-14.10).
 5. Send through the assigned adapter only if the gate allowed every step.
 
-## Findings (PLANNED PHASE 3)
+## Findings (IMPLEMENTED PHASE 3)
 
 Findings Center per R-14.13: each finding carries source, confidence, severity,
 and resolution state. Actions: accept, reject, dismiss, postpone, filter,
@@ -155,7 +153,7 @@ group, track. AI output never edits the manuscript directly; accepted changes
 are applied by the user (R-7.11). Findings respect spoiler filtering like any
 other reader-facing data.
 
-## Scheduling (PLANNED PHASE 3)
+## Scheduling (IMPLEMENTED PHASE 3)
 
 R-14.14 triggers: manual, after save, after N edits, on close, on an interval,
 before export. Constraints: background work never blocks writing (R-5.6),
@@ -163,14 +161,14 @@ jobs are cancellable with timeout and retry, and job logs stay local
 (R-21.3). No job may be scheduled while AI is disabled; the scheduler checks
 the gate at enqueue time and at run time.
 
-## Resource manager (PLANNED PHASE 3)
+## Resource manager (PARTIAL PHASE 3)
 
 R-14.9: hardware detection with GPU acceleration where available and CPU
 fallback (R-5.2), resource estimates before load, no two heavy models loaded
 concurrently, idle unload, a concurrency limit, and presets. Low-resource mode
 (R-5.3) lowers concurrency and defers indexing.
 
-## Spoiler filtering (PLANNED PHASE 3)
+## Spoiler filtering (IMPLEMENTED PHASE 3)
 
 AI paths are first-class consumers of the spoiler engine (R-10.1): context
 assembly, findings, summaries, and any AI-facing export read through the same
@@ -178,7 +176,7 @@ assembly, findings, summaries, and any AI-facing export read through the same
 and author-versus-reader access are enforced before any model sees content
 (R-14.15). Spoiler adherence is an explicit evaluation target (R-14.16).
 
-## Permission model (PLANNED PHASE 3)
+## Permission model (IMPLEMENTED PHASE 3)
 
 R-14.15: granular AI permissions (per assistant, per task, per data class),
 author versus reader access, spoiler enforcement, separate opt-in for any
@@ -188,7 +186,7 @@ state. Plugin AI calls inherit the same permissions and the AI gate
 
 ## Test plan proving opt-out (R-14.5, R-25.5)
 
-Gate tests exist in Phase 1; the full suite is PLANNED (PHASE 3):
+Core and Playwright tests cover the opt-out boundary:
 
 1. For consent `Unset` and `Disabled`: every capability in the table above
    returns `ai_disabled`.
@@ -204,7 +202,7 @@ Gate tests exist in Phase 1; the full suite is PLANNED (PHASE 3):
 6. A network-blocked environment must complete every non-AI workflow
    (R-1.1, R-22.4).
 
-## Evaluation plan (PLANNED PHASE 3, R-14.16)
+## Evaluation plan (IMPLEMENTED PHASE 3, R-14.16)
 
 Task-specific evaluations, each with a small versioned dataset derived from
 sample projects: extraction accuracy, structured output validity, date
@@ -213,8 +211,10 @@ summarization quality, and spoiler adherence (no unrevealed content in any
 output). Evaluation results are recorded per release; a spoiler-adherence
 regression blocks release under R-25.10 once Phase 3 ships.
 
-## Phase statement
+## Current implementation statement
 
-Phase 1 ships no runtime. Everything in sections marked PLANNED (PHASE 3) is
-design intent recorded for implementation in Phase 3; none of it is present in
-the Phase 1 tree.
+The local AI manager, loopback runtime adapters, model registry, task
+assignments, per-project index, context assembly, findings, scheduling, granular
+permissions, opt-out tests, and six evaluation fixtures are implemented. No
+bundled model weights or external processing exist. Resource-manager limits
+remain partial and plugin AI is post-MVP.

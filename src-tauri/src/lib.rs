@@ -1,6 +1,6 @@
 use istorya_core::ai::{AiGate, AiStatus};
 use istorya_core::archive::ArchiveEntry;
-use istorya_core::backup::{BackupEntry, BackupPolicy};
+use istorya_core::backup::{BackupEntry, BackupPolicy, BackupPreview};
 use istorya_core::sync::{ProjectManifest, read_sync_state};
 use istorya_core::ai_eval::{self, EvalResult};
 use istorya_core::ai_manager::{
@@ -1092,6 +1092,35 @@ fn update_map_layer(
 }
 
 #[tauri::command]
+fn set_map_layer_properties(
+    state: State<'_, AppState>,
+    layer_id: String,
+    opacity: Option<f64>,
+    locked: Option<bool>,
+) -> Result<MapLayerView> {
+    with_project(&state, |project| {
+        project.set_map_layer_properties(&layer_id, opacity, locked)
+    })
+}
+
+#[tauri::command]
+fn move_map_layer(
+    state: State<'_, AppState>,
+    layer_id: String,
+    delta: i32,
+) -> Result<Vec<MapLayerView>> {
+    with_project(&state, |project| project.move_map_layer(&layer_id, delta))
+}
+
+#[tauri::command]
+fn duplicate_map_layer(
+    state: State<'_, AppState>,
+    layer_id: String,
+) -> Result<MapLayerView> {
+    with_project(&state, |project| project.duplicate_map_layer(&layer_id))
+}
+
+#[tauri::command]
 fn delete_map_layer(state: State<'_, AppState>, layer_id: String) -> Result<()> {
     with_project(&state, |project| project.delete_map_layer(&layer_id))
 }
@@ -1208,6 +1237,27 @@ fn maybe_full_backup(state: State<'_, AppState>) -> Result<Option<String>> {
 #[tauri::command]
 fn list_full_backups(state: State<'_, AppState>) -> Result<Vec<BackupEntry>> {
     with_project(&state, |project| project.backup_entries())
+}
+
+#[tauri::command]
+fn preview_full_backup(
+    state: State<'_, AppState>,
+    archive_path: String,
+) -> Result<BackupPreview> {
+    with_project(&state, |project| {
+        project.preview_full_backup(Path::new(&archive_path))
+    })
+}
+
+#[tauri::command]
+fn restore_full_backup(
+    state: State<'_, AppState>,
+    archive_path: String,
+    destination: String,
+) -> Result<String> {
+    with_project(&state, |project| {
+        project.restore_full_backup(Path::new(&archive_path), Path::new(&destination))
+    })
 }
 
 #[tauri::command]
@@ -1768,6 +1818,9 @@ pub fn run() {
             clear_map_background,
             create_map_layer,
             update_map_layer,
+            set_map_layer_properties,
+            move_map_layer,
+            duplicate_map_layer,
             delete_map_layer,
             create_map_snapshot,
             map_snapshots,
@@ -1785,6 +1838,8 @@ pub fn run() {
             run_full_backup,
             maybe_full_backup,
             list_full_backups,
+            preview_full_backup,
+            restore_full_backup,
             set_archive_retention,
             list_archive_entries,
             restore_archive_entry,

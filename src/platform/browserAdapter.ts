@@ -179,6 +179,8 @@ interface BrowserMapLayer {
   title: string;
   position: number;
   visible: boolean;
+  opacity: number;
+  locked: boolean;
 }
 
 interface BrowserMapFeature {
@@ -501,9 +503,21 @@ function ensureMaps(project: BrowserProject): BrowserMap[] {
           title: 'Base',
           position: 0,
           visible: true,
+          opacity: 1,
+          locked: false,
         },
       ];
       commit();
+    }
+    for (const layer of map.layers) {
+      if (layer.opacity === undefined) {
+        layer.opacity = 1;
+        commit();
+      }
+      if (layer.locked === undefined) {
+        layer.locked = false;
+        commit();
+      }
     }
   }
   return project.maps;
@@ -2211,6 +2225,8 @@ export const browserApi: IstoryaApi = {
           title: 'Base',
           position: 0,
           visible: true,
+          opacity: 1,
+          locked: false,
         },
       ],
       features: [],
@@ -2407,6 +2423,8 @@ export const browserApi: IstoryaApi = {
       title: name,
       position: layers.reduce((highest, item) => Math.max(highest, item.position), -1) + 1,
       visible: true,
+      opacity: 1,
+      locked: false,
     };
     map.layers = [...layers, layer];
     commit();
@@ -2434,6 +2452,101 @@ export const browserApi: IstoryaApi = {
     }
     commit();
     return layer;
+  },
+
+  async setMapLayerProperties(
+    layerId: string,
+    opacity: number | null,
+    locked: boolean | null,
+  ) {
+    const project = activeProject(getState());
+    const map = ensureMaps(project).find((item) =>
+      (item.layers ?? []).some((layer) => layer.id === layerId),
+    );
+    const layer = map?.layers?.find((item) => item.id === layerId);
+    if (!layer) {
+      fail('Layer not found.');
+    }
+    if (opacity !== null) {
+      if (!Number.isFinite(opacity) || opacity < 0 || opacity > 1) {
+        fail('Layer opacity must be between 0 and 1.');
+      }
+      layer.opacity = opacity;
+    }
+    if (locked !== null) {
+      layer.locked = locked;
+    }
+    commit();
+    return layer;
+  },
+
+  async moveMapLayer(layerId: string, delta: number) {
+    const project = activeProject(getState());
+    const map = ensureMaps(project).find((item) =>
+      (item.layers ?? []).some((layer) => layer.id === layerId),
+    );
+    if (!map?.layers) {
+      fail('Layer not found.');
+    }
+    const layers = [...map.layers].sort((a, b) => a.position - b.position);
+    const index = layers.findIndex((layer) => layer.id === layerId);
+    if (index < 0) {
+      fail('Layer not found.');
+    }
+    const targetIndex = Math.max(0, Math.min(layers.length - 1, index + delta));
+    if (targetIndex !== index) {
+      const target = layers[targetIndex]!;
+      const current = layers[index]!;
+      const position = current.position;
+      current.position = target.position;
+      target.position = position;
+    }
+    commit();
+    return [...map.layers].sort((a, b) => a.position - b.position);
+  },
+
+  async duplicateMapLayer(layerId: string) {
+    const project = activeProject(getState());
+    const map = ensureMaps(project).find((item) =>
+      (item.layers ?? []).some((layer) => layer.id === layerId),
+    );
+    if (!map?.layers) {
+      fail('Layer not found.');
+    }
+    const source = map.layers.find((layer) => layer.id === layerId);
+    if (!source) {
+      fail('Layer not found.');
+    }
+    const id = uuid();
+    for (const layer of map.layers) {
+      if (layer.position > source.position) {
+        layer.position += 1;
+      }
+    }
+    const copy: BrowserMapLayer = {
+      id,
+      mapId: map.id,
+      title: `${source.title} copy`,
+      position: source.position + 1,
+      visible: source.visible,
+      opacity: source.opacity ?? 1,
+      locked: source.locked ?? false,
+    };
+    map.layers.push(copy);
+    map.features = [
+      ...(map.features ?? []),
+      ...(map.features ?? [])
+        .filter((feature) => feature.layerId === layerId)
+        .map((feature) => ({ ...feature, id: uuid(), layerId: id })),
+    ];
+    map.markers = [
+      ...map.markers,
+      ...map.markers
+        .filter((marker) => marker.layerId === layerId)
+        .map((marker) => ({ ...marker, id: uuid(), layerId: id })),
+    ];
+    commit();
+    return copy;
   },
 
   async deleteMapLayer(layerId: string) {
@@ -2733,6 +2846,14 @@ export const browserApi: IstoryaApi = {
 
   async listFullBackups() {
     return [];
+  },
+
+  async previewFullBackup(): Promise<never> {
+    fail('Full backup restore requires the desktop application.');
+  },
+
+  async restoreFullBackup(): Promise<never> {
+    fail('Full backup restore requires the desktop application.');
   },
 
   async syncClientStatus() {

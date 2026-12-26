@@ -24,6 +24,99 @@ pub struct BackupEntry {
     pub modified_at: String,
 }
 
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BackupPreview {
+    pub archive: String,
+    pub backup_title: String,
+    pub current_title: String,
+    pub backup_chapters: usize,
+    pub current_chapters: usize,
+    pub backup_scenes: usize,
+    pub current_scenes: usize,
+    pub backup_words: u32,
+    pub current_words: u32,
+    pub backup_entities: usize,
+    pub current_entities: usize,
+    pub backup_maps: usize,
+    pub current_maps: usize,
+}
+
+struct ProjectCounts {
+    title: String,
+    chapters: usize,
+    scenes: usize,
+    words: u32,
+    entities: usize,
+    maps: usize,
+}
+
+fn counts(project: &Project) -> Result<ProjectCounts> {
+    let snapshot = project.snapshot();
+    let chapters = snapshot.books.iter().map(|book| book.chapters.len()).sum();
+    let scenes = snapshot
+        .books
+        .iter()
+        .flat_map(|book| book.chapters.iter())
+        .map(|chapter| chapter.scenes.len())
+        .sum();
+    let entities = project.entities(None)?.len();
+    let maps = project.maps()?.len();
+    Ok(ProjectCounts {
+        title: snapshot.manifest.title,
+        chapters,
+        scenes,
+        words: snapshot.total_words,
+        entities,
+        maps,
+    })
+}
+
+pub fn preview_full_backup(project: &Project, archive: &Path) -> Result<BackupPreview> {
+    if !archive.is_file() {
+        return Err(IstoryaError::not_found("backup archive not found"));
+    }
+    let current = counts(project)?;
+    let staging = tempfile::tempdir()?;
+    let restored = staging.path().join("backup");
+    Project::import_portable_package(archive, &restored)?;
+    let backup_project = Project::open(&restored)?;
+    let backup = counts(&backup_project)?;
+    Ok(BackupPreview {
+        archive: archive.to_string_lossy().into_owned(),
+        backup_title: backup.title,
+        current_title: current.title,
+        backup_chapters: backup.chapters,
+        current_chapters: current.chapters,
+        backup_scenes: backup.scenes,
+        current_scenes: current.scenes,
+        backup_words: backup.words,
+        current_words: current.words,
+        backup_entities: backup.entities,
+        current_entities: current.entities,
+        backup_maps: backup.maps,
+        current_maps: current.maps,
+    })
+}
+
+pub fn restore_full_backup(
+    project: &Project,
+    archive: &Path,
+    destination: &Path,
+) -> Result<String> {
+    let _ = project;
+    if !archive.is_file() {
+        return Err(IstoryaError::not_found("backup archive not found"));
+    }
+    if destination.starts_with(project.root()) {
+        return Err(IstoryaError::invalid_input(
+            "restore destination must be outside the open project",
+        ));
+    }
+    Project::import_portable_package(archive, destination)?;
+    Ok(destination.to_string_lossy().into_owned())
+}
+
 fn backup_directory(root: &Path) -> PathBuf {
     root.join(".istorya").join("backups")
 }
@@ -229,5 +322,13 @@ impl Project {
 
     pub fn backup_entries(&self) -> Result<Vec<BackupEntry>> {
         entries(self)
+    }
+
+    pub fn preview_full_backup(&self, archive: &Path) -> Result<BackupPreview> {
+        preview_full_backup(self, archive)
+    }
+
+    pub fn restore_full_backup(&self, archive: &Path, destination: &Path) -> Result<String> {
+        restore_full_backup(self, archive, destination)
     }
 }

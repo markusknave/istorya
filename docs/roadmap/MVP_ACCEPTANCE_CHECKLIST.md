@@ -1,6 +1,8 @@
 # MVP acceptance checklist
 
-Status: unsigned. No item is checked. Last revised 2026-11-29 UTC.
+Status: unsigned. Phase 2 exits and reader export R-11.5 are checked; the owner
+sign-off remains pending. Implementation evidence is recorded in
+`docs/development/PROGRESS.md`. Last revised 2026-12-26 UTC.
 
 This checklist is the artifact the owner signs to confirm MVP completion
 (R-2.6). It is grouped twice: first by the twelve MVP modules required by
@@ -294,12 +296,12 @@ R-16.7, R-19.1, R-19.2. They appear only in
 
 - [ ] QR pairing over the same Wi-Fi network with a secure local connection,
   revocable devices, project-specific access (R-17.1, R-4.6) — host and client
-  implemented; Rust integration test and Android 30 emulator pairing pass;
-  QR camera scan and physical-device check pending
+  implemented; Rust integration test, Docker Android 13 emulator pass, and
+  physical Android real-camera pairing on 2026-12-26
 - [ ] Automatic and manual sync of selected projects, offline edits, sync on
   reconnect, desktop host in background (R-17.2, R-4.8) — bundle sync and
-  automatic launch/reconnect pass the integration test and Android 30 emulator
-  download, push, and pull checks
+  automatic launch/reconnect pass the integration test, Docker Android emulator
+  checks, and physical Android map-sync check on 2026-12-26
 - [ ] Encrypted transport, secure credential storage, optional encrypted
   backups, app lock, project password (R-17.3) — TLS and app-private 0600
   credentials implemented; app lock, encrypted backups, and project password
@@ -315,11 +317,14 @@ R-16.7, R-19.1, R-19.2. They appear only in
 ### Module 12: Backups, recovery, and archiving
 
 - [ ] Configurable automatic and manual backups before major changes, on
-  schedule, after edits, before sync, import, export (R-18.1) — evidence: test
+  schedule, after edits, before sync, import, export (R-18.1) — backup policy,
+  scheduled/manual full backups, and pre-sync replacement backups implemented;
+  import/export triggers remain to be added
 - [ ] Restore of files, chapters, books, projects with comparison without
   restoring (R-18.2) — evidence: test + manual check
 - [ ] Archive of deleted items with 60-day default permanent deletion,
-  configurable, with restore and early delete (R-18.3) — evidence: test
+  configurable, with restore and early delete (R-18.3) — archive retention,
+  list, restore, and permanent delete implemented and tested
 - [ ] Portable packages and full backups carrying the listed content
   (R-18.4) — evidence: test + manual check
 - [ ] Autosave after five seconds of inactivity with configurable interval

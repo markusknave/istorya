@@ -1,8 +1,7 @@
 # Testing strategy
 
-Status: Phase 1 baseline, written 2026-11-29. Layers and suites carry status
-labels. Requirements: R-25.1 through R-25.10, R-2.4, R-26.4, R-10.11,
-R-14.5.
+Status: Updated 2026-12-26. Layers and suites carry status labels. Requirements:
+R-25.1 through R-25.10, R-2.4, R-26.4, R-10.11, R-14.5.
 
 ## Four layers (R-25.1)
 
@@ -11,7 +10,7 @@ R-14.5.
 | Unit | Core functions: paths, front matter, migrations, settings, AI gate, recovery, versions | `cargo test` in `crates/istorya-core` | IMPLEMENTED (PHASE 1) |
 | Integration | Multi-module flows against real fixture projects on disk: create, open, save, migrate, snapshot, recover | `cargo test` with temp project directories | IMPLEMENTED (PHASE 1) |
 | End-to-end | Desktop workflows through the interface: onboarding, library, editor, settings, recovery banner | Playwright, suite under `e2e/` | IMPLEMENTED (PHASE 1) |
-| Acceptance | Each milestone checked against `docs/requirements/REQUIREMENTS_INDEX.md` IDs | Manual pass recorded in the progress record | PLANNED: the checklist exists, no acceptance pass has been run |
+| Acceptance | Each milestone checked against `docs/requirements/REQUIREMENTS_INDEX.md` IDs | Manual pass recorded in the progress record | IN PROGRESS: physical Android pairing and sync recorded 2026-12-26; owner sign-off pending |
 
 A feature is not done until its tests exist and pass (R-2.4). Placeholder
 implementations and sample data presented as features are test failures in
@@ -24,8 +23,8 @@ their own right (R-26.4).
   `crates/istorya-core`.
 - **Playwright.** Used for desktop workflows (R-25.2). The browser adapter in
   `src/platform/browserAdapter.ts` lets the interface run under Playwright
-  without the Tauri shell; the shell itself cannot link on this workstation
-  (see environment limits). Playwright runs through pnpm.
+  without the Tauri shell. The Tauri shell also builds and checks in CI on
+  Linux, Windows, and macOS. Playwright runs through pnpm.
 - **Vitest.** Not configured in the repository as of 2026-11-29. If frontend
   unit tests are added, Vitest is the intended runner; adding it requires a
   manifest script and a CI step, and until then frontend logic is covered
@@ -52,6 +51,9 @@ their own right (R-26.4).
   run yet.
 - The Playwright Chromium browser is installed under `~/.cache/ms-playwright`;
   run `pnpm test:e2e` normally.
+- CI (`.github/workflows/ci.yml`) runs Rust format, clippy, and tests; frontend
+  typecheck, build, and Playwright; and desktop shell checks on Ubuntu, Windows,
+  and macOS.
 
 ## Running tests in this environment
 
@@ -106,10 +108,9 @@ R-6.18, R-6.19, R-25.1.
   project open reindexing. Wiki entity and relationship search is also
   implemented. The Playwright suite covers manuscript search and a wiki result
   opening from unified search.
-- **PLANNED (PHASE 2):** research note, map, and attachment indexing; quoted
-  phrases; fielded operators; highlighting with safe markup.
-- **PLANNED (PHASE 3):** spoiler filtering before results, counts, and
-  suggestions reach a reader-facing surface.
+- **IMPLEMENTED (PHASE 2/3):** research note, map, and attachment indexing;
+  quoted phrases; fielded operators; and reader-filtered results before they
+  reach reader surfaces.
 - **PLANNED (PHASE 6):** search latency and index rebuild time at library scale,
   measured on the target hardware.
 
@@ -142,31 +143,25 @@ R-8.1 to R-8.6, R-9.1, R-9.6, R-25.1.
   and a layout test hides each panel, checks persistence across reloads, and
   restores both with Reset. Preview tests check the toggle, content, and Escape
   return. A session-statistics test checks the live word delta and goal display. A formatting test checks bold and italic shortcuts; the link flow uses Control+K. The focus test also toggles with Control+Shift+F.
-- **PLANNED (PHASE 2):** field validation rules, template editing in the
+- **IMPLEMENTED (PHASE 2/3):** field validation rules, template editing in the
   interface, entity search, automatic linking, ambiguity handling, rename
-  propagation, and history.
-- **PLANNED (PHASE 3):** visibility filtering for every entity, field, and
-  relationship read path, plus the spoiler-leak suite below.
+  propagation, and visibility filtering for entity, field, relationship, graph,
+  map, export, and AI context read paths. Entity history remains open.
 
-## Spoiler-leak suite (PLANNED PHASE 3, gate at release)
+## Spoiler-leak suite (IMPLEMENTED, gate at release)
 
-R-10.11, R-25.4. The suite seeds a hidden subject and walks every channel in
-the matrix in `docs/architecture/SPOILER_ENGINE.md` (search, autocomplete,
-wiki, counts, graphs, maps, notifications, exports, AI context, plugin API,
-caches, background work, structure metadata, author preview). Each test
-asserts the subject's name, existence, and content never reach a reader-facing
-surface. A confirmed leak blocks release (R-25.10). Until Phase 3 ships, this
-suite does not exist and the gate is vacuous; the release checklist keeps the
-item visible.
+R-10.11, R-25.4. `crates/istorya-core/tests/spoiler_matrix.rs` covers view,
+search, exported text, AI context, audit decisions, manual overrides, and
+independent profiles. Reader graph and map filters have dedicated tests. The
+plugin and cache paths are absent because plugins are post-MVP; the release
+checklist keeps the remaining manual audit visible.
 
-## AI opt-out suite (gate tests IMPLEMENTED PHASE 1, suite PLANNED PHASE 3)
+## AI opt-out suite (IMPLEMENTED)
 
-R-14.5, R-25.5. Phase 1 covers the gate: every capability returns
-`ai_disabled` while consent is `Unset` or `Disabled`, and onboarding is the
-only enable path. The Phase 3 suite extends this to prove complete inactivity:
-no runtime initialization, no model loading, no indexing or embeddings, no
-background jobs, no plugin AI, and no requests of any kind. The plan is
-specified in `docs/architecture/AI_ARCHITECTURE.md`.
+R-14.5, R-25.5. Core and Playwright tests prove the consent gate refuses every
+capability while consent is `Unset` or `Disabled`, no runtime is initialized,
+no index is built, no background job runs, and no request is sent. Plugin AI is
+absent because plugin execution is post-MVP.
 
 ## Backup, recovery, corruption, and sync tests
 
@@ -174,18 +169,20 @@ specified in `docs/architecture/AI_ARCHITECTURE.md`.
   hash comparison, restore offer, deletion on save), version snapshot and
   restore, migration with pre-migration `VACUUM INTO` backup, schema version 11
   migration, and refusal to open a newer schema.
-- **PLANNED (PHASE 5, R-25.8):** interrupted writes, database corruption
-  detected by `integrity_check` with confirmation before destructive repair
-  (R-6.13), conflict preservation, restore of individual files and projects,
-  archive and restore of deleted content (R-18.x).
+- **IMPLEMENTED (PHASE 5):** backup policy and retained full backups, archive
+  retention/restore/delete, portable packages, schema migration backups,
+  integrity checks, conflict preservation/review/records, and Windows-safe
+  project replacement. Full-backup restore/compare and interrupted-write
+  coverage remain open.
 - **IMPLEMENTED (PHASE 5, R-17.x):** certificate fingerprint mismatch is
   refused; pairing, download, push, and pull run against the host; a two-sided
   change leaves a marked conflict copy; repeated conflict sync reuses that copy;
   conflict review compares, merges, records, refreshes the sync baseline, and
   removes the copy. The full path, including real-payload QR camera scanning,
   ran on the Docker Android 13 emulator on 2026-12-26.
-- **PLANNED (PHASE 6, R-25.8):** cross-platform backup, recovery, and
-  migration runs on Windows, macOS, and Linux (R-25.3).
+- **IN PROGRESS (PHASE 6, R-25.8):** Windows desktop sync replacement verified;
+  cross-platform backup, recovery, and migration runs on Windows, macOS, and
+  Linux remain open.
 
 ## Performance budgets
 
@@ -244,13 +241,13 @@ invent percentages. What holds from day one: every requirement marked
 COMPLETED has acceptance tests (R-2.4), and every security mitigation in
 `docs/security/THREAT_MODEL.md` names its validation method.
 
-## CI gates (PLANNED, R-27.2, R-25.10)
+## CI gates (IMPLEMENTED BASELINE, R-27.2, R-25.10)
 
-No workflow files exist under `.github/` as of 2026-11-29. The planned CI
-runs: formatting, clippy, the Rust test suite, the Playwright suite, a
-dependency audit, vulnerability checks, static analysis, artifact validation,
-and release packaging (R-27.2). Release gates before any GitHub Release
-(R-25.10): critical tests pass, no unresolved critical or high security
-findings, migrations and backups validated, builds produced, spoiler suite
-green once Phase 3 exists, and documentation updated to match the release
-(R-28.2).
+`.github/workflows/ci.yml` runs Rust format, clippy, and tests; frontend
+dependency audit, typecheck, build, and Playwright; Rust dependency audit via
+`rustsec/audit-check`; and desktop shell checks on Ubuntu, Windows, and macOS.
+Static-analysis hardening beyond clippy, artifact validation, updater
+validation, and release packaging remain work for Phase 6. Release gates before
+any GitHub Release (R-25.10): critical tests pass, no unresolved critical or
+high security findings, migrations and backups validated, builds produced,
+spoiler suite green, and documentation updated to match the release (R-28.2).

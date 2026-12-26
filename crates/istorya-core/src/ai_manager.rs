@@ -560,6 +560,8 @@ pub fn run_language_check(
     prompt: &str,
 ) -> Result<AiFindingView> {
     ensure_permission(db, gate, AiCapability::WritingAssistant)?;
+    ensure_permission(db, gate, AiCapability::Grammar)?;
+    ensure_permission(db, gate, AiCapability::Punctuation)?;
     let result = run_assistant(
         db,
         manuscript,

@@ -8,6 +8,7 @@ import type {
   ArchiveEntry,
   BackupEntry,
   BackupPolicy,
+  BackupPreview,
   AppSettings,
   CanonBranch,
   DocumentPayload,
@@ -601,7 +602,9 @@ export function Workspace({
     lastBackupAt: null,
   });
   const [backupEntries, setBackupEntries] = useState<BackupEntry[]>([]);
+  const [backupPreview, setBackupPreview] = useState<BackupPreview | null>(null);
   const [archiveEntries, setArchiveEntries] = useState<ArchiveEntry[]>([]);
+  const [exportScope, setExportScope] = useState<'project' | 'book' | 'chapter'>('project');
   const [calendarOffset, setCalendarOffset] = useState(0);
   const [selectedDay, setSelectedDay] = useState(() => dayKey(new Date()));
   const [wikiFocus, setWikiFocus] = useState<WikiFocusRequest | null>(null);
@@ -1484,9 +1487,27 @@ export function Workspace({
     markdown: string;
   }> {
     await saveNow();
+    await backupBeforeChange();
     const project = snapshotRef.current;
+    const currentId = docRef.current?.id;
+    let selectedBooks = project.books;
+    if (exportScope !== 'project' && currentId) {
+      for (const book of project.books) {
+        const chapter = book.chapters.find(
+          (item) => item.id === currentId || item.scenes.some((scene) => scene.id === currentId),
+        );
+        if (!chapter) {
+          continue;
+        }
+        selectedBooks =
+          exportScope === 'book'
+            ? [book]
+            : [{ ...book, chapters: [chapter] }];
+        break;
+      }
+    }
     const lines: string[] = [`# ${project.manifest.title}`, ''];
-    for (const book of project.books) {
+    for (const book of selectedBooks) {
       lines.push(`# ${book.title}`, '');
       for (const chapter of book.chapters) {
         lines.push(`## ${chapter.title}`, '');
@@ -1987,6 +2008,18 @@ export function Workspace({
     }
   }
 
+  async function backupBeforeChange() {
+    if (backupPolicy.intervalMinutes <= 0) {
+      return;
+    }
+    try {
+      await api.runFullBackup();
+      setBackupEntries(await api.listFullBackups());
+    } catch {
+      // A failed safety backup must not block the user's export or import.
+    }
+  }
+
   async function importMarkdownFiles(files: File[]) {
     const book = snapshotRef.current.books[0];
     if (!book) {
@@ -1994,6 +2027,7 @@ export function Workspace({
       return;
     }
     try {
+      await backupBeforeChange();
       let lastId: string | null = null;
       for (const file of files) {
         const fallbackTitle =
@@ -2248,6 +2282,37 @@ pre { overflow-x: auto; padding: 0.75rem; background: #f4f4f4; }
       setBackupPolicy(await api.getBackupPolicy());
       setBackupEntries(await api.listFullBackups());
       setMessage(`Full backup saved to ${target}.`);
+    } catch (error) {
+      setMessage(messageOf(error));
+    }
+  }
+
+  async function previewBackup(entry: BackupEntry) {
+    try {
+      const preview = await api.previewFullBackup(entry.path);
+      setBackupPreview(preview);
+      setMessage(
+        `Backup "${preview.backupTitle}": ${preview.backupChapters} chapters, ${preview.backupScenes} scenes, ${preview.backupWords} words; current project: ${preview.currentChapters} chapters, ${preview.currentScenes} scenes, ${preview.currentWords} words.`,
+      );
+    } catch (error) {
+      setMessage(messageOf(error));
+    }
+  }
+
+  async function restoreBackup(entry: BackupEntry) {
+    const destination = window.prompt(
+      'Restore this backup into a new project folder (the current project is not overwritten)',
+      `${snapshotRef.current.projectPath}-restored`,
+    );
+    if (!destination) {
+      return;
+    }
+    if (!window.confirm(`Restore backup into "${destination}"?`)) {
+      return;
+    }
+    try {
+      const target = await api.restoreFullBackup(entry.path, destination);
+      setMessage(`Backup restored to ${target}. Open it from the library.`);
     } catch (error) {
       setMessage(messageOf(error));
     }
@@ -4751,6 +4816,20 @@ pre { overflow-x: auto; padding: 0.75rem; background: #f4f4f4; }
                 )}
               </section>
 
+              <label className="field">
+                <span>Export scope</span>
+                <select
+                  value={exportScope}
+                  onChange={(event) =>
+                    setExportScope(event.target.value as 'project' | 'book' | 'chapter')
+                  }
+                >
+                  <option value="project">Whole project</option>
+                  <option value="book">Current book</option>
+                  <option value="chapter">Current chapter</option>
+                </select>
+              </label>
+
               <button
                 type="button"
                 className="button button-quiet"
@@ -4853,6 +4932,47 @@ pre { overflow-x: auto; padding: 0.75rem; background: #f4f4f4; }
                     ? ` ${backupEntries.length} stored backup${backupEntries.length === 1 ? '' : 's'}.`
                     : ''}
                 </p>
+                {backupEntries.length > 0 ? (
+                  <ul className="archive-list" aria-label="Full backup archives">
+                    {backupEntries.map((entry) => (
+                      <li key={entry.path}>
+                        <span>
+                          {new Date(entry.modifiedAt).toLocaleString()} ·{' '}
+                          {Math.round(entry.size / 1024)} KB
+                        </span>
+                        <button
+                          type="button"
+                          className="button button-small button-quiet"
+                          onClick={() => void previewBackup(entry)}
+                        >
+                          Preview
+                        </button>
+                        <button
+                          type="button"
+                          className="button button-small"
+                          onClick={() => void restoreBackup(entry)}
+                        >
+                          Restore copy
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                {backupPreview ? (
+                  <div className="backup-preview" aria-label="Backup comparison">
+                    <strong>{backupPreview.backupTitle}</strong>
+                    <span>
+                      Backup: {backupPreview.backupChapters} chapters,{' '}
+                      {backupPreview.backupScenes} scenes, {backupPreview.backupWords} words,{' '}
+                      {backupPreview.backupEntities} entities, {backupPreview.backupMaps} maps.
+                    </span>
+                    <span>
+                      Current: {backupPreview.currentChapters} chapters,{' '}
+                      {backupPreview.currentScenes} scenes, {backupPreview.currentWords} words,{' '}
+                      {backupPreview.currentEntities} entities, {backupPreview.currentMaps} maps.
+                    </span>
+                  </div>
+                ) : null}
                 <label className="field">
                   <span>Archive keep (days, 0 keeps forever)</span>
                   <input
