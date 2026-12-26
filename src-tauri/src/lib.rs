@@ -36,7 +36,10 @@ use istorya_core::wiki::{
     UpdateRelationshipInput, WikiSearchResults,
 };
 use istorya_sync::client::{SyncClient, pair as pair_device, server_url};
-use istorya_sync::engine::{download_project as download_sync_project, link_project, sync_project as run_sync_project};
+use istorya_sync::engine::{
+    download_project as download_sync_project, link_project, sync_all_projects,
+    sync_project as run_sync_project,
+};
 use istorya_sync::protocol::{
     HostStatus, PairingOffer, RemoteProject, SyncOutcome,
 };
@@ -1533,32 +1536,30 @@ async fn sync_all(state: State<'_, AppState>) -> Result<Vec<SyncBatchItem>> {
     let server = settings.sync_server.as_deref().unwrap_or_default();
     let root = PathBuf::from(&settings.project_root);
     let open = state.open_root.lock().map_err(poison)?.clone();
-    let mut results = Vec::new();
-    for summary in scan_projects(&root) {
-        let path = PathBuf::from(&summary.path);
-        if read_sync_state(&path)?.is_none() {
-            continue;
-        }
-        match run_sync_project(&client, server, &path, open.as_deref()).await {
-            Ok(outcome) => results.push(SyncBatchItem {
-                path: summary.path.clone(),
-                title: summary.title.clone(),
+    let outcomes = sync_all_projects(&client, server, &root, open.as_deref())
+        .await
+        .map_err(sync_error)?;
+    Ok(outcomes
+        .into_iter()
+        .map(|item| match item.result {
+            Ok(outcome) => SyncBatchItem {
+                path: item.path.to_string_lossy().into_owned(),
+                title: item.title,
                 status: Some(outcome.status.as_str().to_string()),
                 message: Some(outcome.message),
                 error: None,
                 conflict_path: outcome.conflict_path,
-            }),
-            Err(error) => results.push(SyncBatchItem {
-                path: summary.path.clone(),
-                title: summary.title.clone(),
+            },
+            Err(error) => SyncBatchItem {
+                path: item.path.to_string_lossy().into_owned(),
+                title: item.title,
                 status: None,
                 message: None,
                 error: Some(error.to_string()),
                 conflict_path: None,
-            }),
-        }
-    }
-    Ok(results)
+            },
+        })
+        .collect())
 }
 
 #[cfg(not(target_os = "android"))]

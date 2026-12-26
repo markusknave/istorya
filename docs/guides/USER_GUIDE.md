@@ -160,15 +160,18 @@ host secret files are mode `0600`.
 
 ## Device synchronization
 
-Desktop and Android can exchange selected projects over the local network.
+Desktop and Android exchange projects over the local network. All desktop
+projects are shared by default.
 
-1. On desktop, open Settings, choose the projects to share under Device sync,
-   and select Start pairing.
+1. On desktop, open Settings and select Start pairing. The host address field
+   shows the Wi-Fi or Ethernet address used in the pairing link; change it if
+   Istorya picked a VPN or virtual adapter.
 2. On Android, open Settings, scan the QR code, or paste the pairing link.
-3. Download a shared project to the Android library, or link an existing copy
-   with the same project identity.
-4. Use Sync now for a manual pass. Android also checks at launch, when the
-   network returns, and every five minutes while running.
+   Istorya immediately downloads all desktop projects and publishes local
+   Android projects to the desktop.
+3. Later updates sync automatically at launch, when the app regains focus or
+   the network returns, when a project closes, and every five minutes. Use Sync
+   now for a manual pass.
 
 The desktop chooses the port at startup; allow it through the host firewall.
 After changing the desktop projects folder, restart Istorya so the host rescans

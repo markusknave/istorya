@@ -11,7 +11,9 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use chrono::{Duration, Utc};
 use istorya_core::project::Project;
-use istorya_core::sync::{export_bundle, manifest_for_root, replace_with_bundle};
+use istorya_core::sync::{
+    ProjectManifest, export_bundle, import_bundle, manifest_for_root, replace_with_bundle,
+};
 use rand::RngCore;
 use rcgen::{
     BasicConstraints, CertificateParams, DnType, ExtendedKeyUsagePurpose, IsCa, Issuer, KeyPair,
@@ -24,12 +26,32 @@ use std::net::{IpAddr, Ipv4Addr, TcpListener};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration as StdDuration;
+use uuid::Uuid;
 
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+fn share_all_default() -> bool {
+    true
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct HostFile {
+    #[serde(default = "share_all_default")]
+    share_all: bool,
+    #[serde(default)]
+    port: u16,
     devices: Vec<PairedDevice>,
     shared_projects: Vec<String>,
+}
+
+impl Default for HostFile {
+    fn default() -> Self {
+        Self {
+            share_all: true,
+            port: 0,
+            devices: Vec::new(),
+            shared_projects: Vec::new(),
+        }
+    }
 }
 
 struct PairingSession {
@@ -47,6 +69,7 @@ struct HostState {
     fingerprint: String,
     host_name: String,
     devices: Mutex<Vec<PairedDevice>>,
+    share_all: Mutex<bool>,
     shared: Mutex<Vec<String>>,
     pairing: Mutex<Option<PairingSession>>,
     sync_lock: tokio::sync::Mutex<()>,
@@ -166,6 +189,11 @@ fn host_sans(interfaces: &[(String, IpAddr)], host: &str) -> Vec<String> {
 
 fn save_file(state: &HostState) -> Result<()> {
     let file = HostFile {
+        share_all: *state
+            .share_all
+            .lock()
+            .map_err(|_| SyncError::Protocol("share setting lock poisoned".into()))?,
+        port: state.port,
         devices: state
             .devices
             .lock()
@@ -197,6 +225,42 @@ fn load_file(config_dir: &Path) -> HostFile {
         return HostFile::default();
     };
     serde_json::from_str(&text).unwrap_or_default()
+}
+
+fn project_ids_in_root(root: &Path) -> Vec<String> {
+    let Ok(entries) = std::fs::read_dir(root) else {
+        return Vec::new();
+    };
+    let mut ids = Vec::new();
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if entry.file_name().to_string_lossy().starts_with('.')
+            || !path.join(istorya_core::project::MANIFEST_FILE).is_file()
+        {
+            continue;
+        }
+        if let Ok(project) = Project::open(&path) {
+            ids.push(project.manifest().project_id.to_string());
+        }
+    }
+    ids.sort();
+    ids.dedup();
+    ids
+}
+
+fn share_all(state: &HostState) -> bool {
+    state.share_all.lock().map(|value| *value).unwrap_or(true)
+}
+
+fn project_is_shared(state: &HostState, project_id: &str) -> bool {
+    if share_all(state) {
+        return true;
+    }
+    state
+        .shared
+        .lock()
+        .map(|ids| ids.iter().any(|id| id == project_id))
+        .unwrap_or(false)
 }
 
 fn ensure_ca(config_dir: &Path) -> Result<(String, Issuer<'static, KeyPair>)> {
@@ -295,12 +359,7 @@ fn api_error(status: StatusCode, code: &str, message: impl Into<String>) -> Resp
 }
 
 fn find_project(state: &HostState, project_id: &str) -> std::result::Result<PathBuf, ApiError> {
-    let shared = state
-        .shared
-        .lock()
-        .map_err(|_| ApiError::new("unavailable", "shared project lock poisoned"))?
-        .clone();
-    if !shared.iter().any(|id| id == project_id) {
+    if !project_is_shared(state, project_id) {
         return Err(ApiError::new("not_shared", "project is not shared"));
     }
     let entries = std::fs::read_dir(&state.projects_root)
@@ -323,6 +382,7 @@ fn find_project(state: &HostState, project_id: &str) -> std::result::Result<Path
 }
 
 fn shared_projects(state: &HostState) -> Vec<RemoteProject> {
+    let all = share_all(state);
     let shared = state
         .shared
         .lock()
@@ -343,7 +403,7 @@ fn shared_projects(state: &HostState) -> Vec<RemoteProject> {
             continue;
         };
         let id = project.manifest().project_id.to_string();
-        if !shared.iter().any(|shared_id| shared_id == &id) {
+        if !all && !shared.iter().any(|shared_id| shared_id == &id) {
             continue;
         }
         if let Ok(manifest) = istorya_core::sync::project_manifest(&project) {
@@ -542,6 +602,129 @@ async fn push(
     }
 }
 
+fn project_folder_name(title: &str) -> String {
+    let mut name = String::new();
+    let mut dash = false;
+    for character in title.chars() {
+        if character.is_ascii_alphanumeric() {
+            name.push(character);
+            dash = false;
+        } else if !dash && !name.is_empty() {
+            name.push('-');
+            dash = true;
+        }
+    }
+    let name = name.trim_matches('-');
+    if name.is_empty() {
+        "Project".into()
+    } else {
+        name.to_string()
+    }
+}
+
+async fn import_project(
+    State(state): State<Arc<HostState>>,
+    headers: HeaderMap,
+    Query(query): Query<HashMap<String, String>>,
+    body: Bytes,
+) -> Response {
+    if let Err(error) = auth(&state, &headers) {
+        return (StatusCode::UNAUTHORIZED, Json(error)).into_response();
+    }
+    let Some(expected_id) = query
+        .get("project_id")
+        .map(|value| value.trim())
+        .filter(|value| !value.is_empty())
+        .map(str::to_string)
+    else {
+        return api_error(
+            StatusCode::BAD_REQUEST,
+            "invalid_input",
+            "project_id is required",
+        );
+    };
+    if body.is_empty() {
+        return api_error(
+            StatusCode::BAD_REQUEST,
+            "invalid_input",
+            "project bundle is empty",
+        );
+    }
+    let _guard = state.sync_lock.lock().await;
+    if project_ids_in_root(&state.projects_root)
+        .iter()
+        .any(|id| id == &expected_id)
+    {
+        return api_error(
+            StatusCode::CONFLICT,
+            "already_exists",
+            "project already exists on the desktop",
+        );
+    }
+    let directory = match tempfile::tempdir() {
+        Ok(directory) => directory,
+        Err(error) => return api_error(StatusCode::INTERNAL_SERVER_ERROR, "io", error.to_string()),
+    };
+    let archive = directory.path().join("project.istorya.zip");
+    if let Err(error) = tokio::fs::write(&archive, body).await {
+        return api_error(StatusCode::INTERNAL_SERVER_ERROR, "io", error.to_string());
+    }
+    let root = state.projects_root.clone();
+    let archive_path = archive.clone();
+    let result =
+        tokio::task::spawn_blocking(move || -> std::result::Result<ProjectManifest, String> {
+            let staging = root.join(format!(".istorya-import-{}", Uuid::new_v4()));
+            if let Err(error) = import_bundle(&archive_path, &staging) {
+                let _ = std::fs::remove_dir_all(&staging);
+                return Err(error.to_string());
+            }
+            let manifest = match manifest_for_root(&staging) {
+                Ok(manifest) => manifest,
+                Err(error) => {
+                    let _ = std::fs::remove_dir_all(&staging);
+                    return Err(error.to_string());
+                }
+            };
+            if manifest.project_id != expected_id {
+                let _ = std::fs::remove_dir_all(&staging);
+                return Err("project identity does not match".into());
+            }
+            let base = project_folder_name(&manifest.title);
+            let mut destination = root.join(&base);
+            let mut suffix = 2;
+            while destination.exists() {
+                destination = root.join(format!("{base}-{suffix}"));
+                suffix += 1;
+            }
+            if let Err(error) = std::fs::rename(&staging, &destination) {
+                let _ = std::fs::remove_dir_all(&staging);
+                return Err(error.to_string());
+            }
+            Ok(manifest)
+        })
+        .await;
+    let manifest = match result {
+        Ok(Ok(manifest)) => manifest,
+        Ok(Err(error)) => return api_error(StatusCode::BAD_REQUEST, "import", error),
+        Err(error) => return api_error(StatusCode::INTERNAL_SERVER_ERROR, "io", error.to_string()),
+    };
+    if !share_all(&state) {
+        if let Ok(mut shared) = state.shared.lock() {
+            if !shared.iter().any(|id| id == &manifest.project_id) {
+                shared.push(manifest.project_id.clone());
+            }
+        }
+        if let Err(error) = save_file(&state) {
+            return api_error(StatusCode::INTERNAL_SERVER_ERROR, "io", error.to_string());
+        }
+    }
+    Json(PushResponse {
+        manifest,
+        backup: String::new(),
+    })
+    .into_response()
+}
+
 impl SyncHost {
     pub fn start(
         config_dir: PathBuf,
@@ -561,7 +744,12 @@ impl SyncHost {
         let chain = format!("{leaf_pem}{ca_pem}");
         let stored = load_file(&config_dir);
 
-        let listener = TcpListener::bind(("0.0.0.0", 0))?;
+        let listener = if stored.port == 0 {
+            TcpListener::bind(("0.0.0.0", 0))?
+        } else {
+            TcpListener::bind(("0.0.0.0", stored.port))
+                .or_else(|_| TcpListener::bind(("0.0.0.0", 0)))?
+        };
         listener.set_nonblocking(true)?;
         let port = listener.local_addr()?.port();
         let host_name = format!(
@@ -578,13 +766,15 @@ impl SyncHost {
             fingerprint,
             host_name,
             devices: Mutex::new(stored.devices),
+            share_all: Mutex::new(stored.share_all),
             shared: Mutex::new(stored.shared_projects),
             pairing: Mutex::new(None),
             sync_lock: tokio::sync::Mutex::new(()),
         });
+        save_file(&state)?;
         let app = Router::new()
             .route("/pair", post(pair))
-            .route("/projects", get(projects))
+            .route("/projects", get(projects).post(import_project))
             .route("/projects/{project_id}/manifest", get(manifest))
             .route("/projects/{project_id}/bundle", get(bundle).post(push))
             .layer(DefaultBodyLimit::max(512 * 1024 * 1024))
@@ -622,12 +812,15 @@ impl SyncHost {
             host: self.state.host.clone(),
             port: self.state.port,
             fingerprint: self.state.fingerprint.clone(),
-            shared_projects: self
-                .state
-                .shared
-                .lock()
-                .map(|shared| shared.clone())
-                .unwrap_or_default(),
+            shared_projects: if share_all(&self.state) {
+                project_ids_in_root(&self.state.projects_root)
+            } else {
+                self.state
+                    .shared
+                    .lock()
+                    .map(|shared| shared.clone())
+                    .unwrap_or_default()
+            },
             paired_devices: self
                 .state
                 .devices
@@ -676,11 +869,24 @@ impl SyncHost {
     }
 
     pub fn set_shared_projects(&self, project_ids: Vec<String>) -> Result<()> {
+        let all_ids = project_ids_in_root(&self.state.projects_root);
+        let mut normalized: Vec<String> = project_ids
+            .into_iter()
+            .filter(|id| all_ids.iter().any(|existing| existing == id))
+            .collect();
+        normalized.sort();
+        normalized.dedup();
+        let all_selected = all_ids.is_empty() || normalized.len() == all_ids.len();
+        *self
+            .state
+            .share_all
+            .lock()
+            .map_err(|_| SyncError::Protocol("share setting lock poisoned".into()))? = all_selected;
         *self
             .state
             .shared
             .lock()
-            .map_err(|_| SyncError::Protocol("shared project lock poisoned".into()))? = project_ids;
+            .map_err(|_| SyncError::Protocol("shared project lock poisoned".into()))? = normalized;
         save_file(&self.state)
     }
 

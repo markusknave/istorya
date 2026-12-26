@@ -82,10 +82,19 @@ export function App() {
     const run = () => {
       void api.syncAll().catch(() => []);
     };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        run();
+      }
+    };
     window.addEventListener('online', run);
+    window.addEventListener('focus', run);
+    document.addEventListener('visibilitychange', onVisibility);
     const interval = window.setInterval(run, 5 * 60 * 1000);
     return () => {
       window.removeEventListener('online', run);
+      window.removeEventListener('focus', run);
+      document.removeEventListener('visibilitychange', onVisibility);
       window.clearInterval(interval);
     };
   }, [settings?.syncServer]);
@@ -147,10 +156,15 @@ export function App() {
     setView('workspace');
   }
 
-  function closeProject(): void {
+  async function closeProject(): Promise<void> {
+    await api.closeProject();
+    if (isTauri() && settings?.syncServer) {
+      const timeout = Promise.withResolvers<void>();
+      window.setTimeout(timeout.resolve, 5000);
+      await Promise.race([api.syncAll().catch(() => []), timeout.promise]);
+    }
     setSnapshot(null);
     setView('library');
-    void api.closeProject();
   }
 
   function openSettings(): void {
@@ -235,7 +249,7 @@ export function App() {
         snapshot={snapshot}
         settings={settings}
         onSnapshotChange={setSnapshot}
-        onBack={closeProject}
+        onBack={() => void closeProject()}
         onOpenSettings={openSettings}
       />
     );

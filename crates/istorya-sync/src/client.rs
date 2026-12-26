@@ -157,6 +157,25 @@ impl SyncClient {
             .map_err(|error| SyncError::Http(format!("{error:?}")))
     }
 
+    pub async fn create_project(&self, project_id: &str, bundle: Vec<u8>) -> Result<PushResponse> {
+        let response = self
+            .request(
+                reqwest::Method::POST,
+                &format!("/projects?project_id={project_id}"),
+            )
+            .body(bundle)
+            .send()
+            .await
+            .map_err(|error| SyncError::Http(format!("{error:?}")))?;
+        if !response.status().is_success() {
+            return Err(api_error(response).await);
+        }
+        response
+            .json()
+            .await
+            .map_err(|error| SyncError::Http(format!("{error:?}")))
+    }
+
     pub async fn push(
         &self,
         project_id: &str,

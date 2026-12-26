@@ -3,7 +3,7 @@
 use istorya_core::project::Project;
 use istorya_core::sync::read_sync_state;
 use istorya_sync::client::{SyncClient, pair, server_url};
-use istorya_sync::engine::{download_project, sync_project};
+use istorya_sync::engine::{download_project, sync_all_projects, sync_project};
 use istorya_sync::host::SyncHost;
 use istorya_sync::protocol::{SyncOutcome, SyncStatus};
 use std::path::{Path, PathBuf};
@@ -173,4 +173,99 @@ async fn pairs_downloads_pushes_pulls_and_preserves_conflicts() {
         })
         .count();
     assert_eq!(conflict_count, 1);
+}
+
+#[tokio::test]
+async fn auto_sync_downloads_all_desktop_projects_and_publishes_android_projects() {
+    let desktop_root = TempDir::new().unwrap();
+    let android_root = TempDir::new().unwrap();
+    let road = Project::create(
+        &desktop_root.path().join("Desktop Road"),
+        "Desktop Road",
+        "Tester",
+    )
+    .unwrap();
+    write_text(road.root(), "desktop road");
+    let salt = Project::create(
+        &desktop_root.path().join("Desktop Salt"),
+        "Desktop Salt",
+        "Tester",
+    )
+    .unwrap();
+    write_text(salt.root(), "desktop salt");
+
+    let host_config = desktop_root.path().join("host-config");
+    let host_projects = desktop_root.path().to_path_buf();
+    let host = tokio::task::spawn_blocking(move || {
+        SyncHost::start(host_config, host_projects, Arc::new(Mutex::new(None)))
+    })
+    .await
+    .unwrap()
+    .unwrap();
+    assert_eq!(host.status().shared_projects.len(), 2);
+
+    let offer = host.start_pairing(Some("127.0.0.1".into())).unwrap();
+    let paired = pair(&offer, "android-device", "Android").await.unwrap();
+    assert_eq!(paired.projects.len(), 2);
+    let client = SyncClient::new(&server_url(&offer), &offer.ca_pem, &paired.device_token).unwrap();
+    let server = server_url(&offer);
+
+    let downloaded = sync_all_projects(&client, &server, android_root.path(), None)
+        .await
+        .unwrap();
+    assert_eq!(downloaded.len(), 2);
+    assert!(downloaded.iter().all(|item| {
+        matches!(
+            &item.result,
+            Ok(outcome) if outcome.status == SyncStatus::Downloaded
+        )
+    }));
+    let local_road = android_root.path().join("Desktop-Road");
+    let local_salt = android_root.path().join("Desktop-Salt");
+    assert_eq!(read_text(&local_road), "desktop road");
+    assert_eq!(read_text(&local_salt), "desktop salt");
+
+    write_text(&local_road, "android road update");
+    let pushed = sync_all_projects(&client, &server, android_root.path(), None)
+        .await
+        .unwrap();
+    let road_outcome = pushed
+        .iter()
+        .find(|item| item.title == "Desktop Road")
+        .unwrap();
+    assert!(matches!(
+        &road_outcome.result,
+        Ok(outcome) if outcome.status == SyncStatus::Pushed
+    ));
+    assert_eq!(read_text(road.root()), "android road update");
+
+    let android_project = Project::create(
+        &android_root.path().join("Android Road"),
+        "Android Road",
+        "Tester",
+    )
+    .unwrap();
+    write_text(android_project.root(), "android only story");
+    let created = sync_all_projects(&client, &server, android_root.path(), None)
+        .await
+        .unwrap();
+    let android_outcome = created
+        .iter()
+        .find(|item| item.title == "Android Road")
+        .expect("new android project sync outcome");
+    assert!(
+        matches!(
+            &android_outcome.result,
+            Ok(outcome) if outcome.status == SyncStatus::Pushed
+        ),
+        "unexpected outcome: {:?}",
+        android_outcome.result
+    );
+    let desktop_android = desktop_root.path().join("Android-Road");
+    assert_eq!(read_text(&desktop_android), "android only story");
+    assert!(
+        host.status()
+            .shared_projects
+            .contains(&android_project.manifest().project_id.to_string())
+    );
 }

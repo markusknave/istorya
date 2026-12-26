@@ -32,6 +32,11 @@ Changelog. Versions follow semantic versioning once releases begin.
   other virtual adapters when choosing its pairing address. The pairing form
   also lets you edit the advertised address, and the host certificate includes
   every local IPv4 address so an override still verifies.
+- Desktop sync shares all projects by default. Scanning the pairing QR code
+  downloads every desktop project, publishes local Android projects to the
+  desktop, and triggers automatic sync at launch, on focus, on reconnect, on
+  project close, and every five minutes. The host reuses its port across
+  restarts when available so existing pairings keep working.
 - Global headless Android testing through the Docker `docker-android` image at
   `~/projects/docker-android`, with the `android-emulator` helper and camera
   image support.

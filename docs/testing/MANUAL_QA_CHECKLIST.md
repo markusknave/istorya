@@ -25,12 +25,16 @@ WebView version, and desktop host address for each run.
 
 ## QR camera pairing
 
-- [ ] Desktop: Settings, Device sync, select at least one shared project, and
-      Start pairing. Confirm the QR code and pairing link appear.
+- [ ] Desktop: Settings, Device sync, confirm all projects are shared by default,
+      and select Start pairing. Confirm the QR code and pairing link appear.
 - [ ] Android: Settings, Desktop sync, Scan QR code. Grant camera permission.
-- [ ] Scan the desktop QR code. Confirm the device pairs and the remote project
-      list appears. (Passed on the Docker emulator with an imagefile camera on
-      2026-12-26; real phone camera remains manual.)
+- [ ] Scan the desktop QR code. Confirm the device pairs, downloads every
+      desktop project, and publishes any local Android projects to the desktop.
+      (Passed on the Docker emulator with an imagefile camera on 2026-12-26;
+      real phone camera remains manual.)
+- [ ] Edit a downloaded project on Android and on the desktop separately. Confirm
+      automatic sync pushes and pulls changes on both sides without manual
+      project selection.
 - [ ] Deny camera permission. Confirm the error explains how to paste the
       pairing link instead.
 - [ ] Pair a second device while the first stays paired. Confirm both appear in

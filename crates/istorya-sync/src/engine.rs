@@ -2,14 +2,22 @@ use crate::client::SyncClient;
 use crate::error::{Result, SyncError};
 use crate::protocol::{SyncOutcome, SyncStatus};
 use chrono::Utc;
-use istorya_core::project::Project;
+use istorya_core::project::{Project, list_projects};
 use istorya_core::sync::{
     ConflictMarker, ProjectManifest, ProjectSyncState, clear_sync_state, conflict_destination,
     export_bundle, import_bundle, manifest_for_root, read_conflict_marker, read_sync_state,
     replace_with_bundle, write_conflict_marker, write_sync_state,
 };
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use tempfile::{Builder, TempDir};
+
+#[derive(Debug)]
+pub struct SyncAllOutcome {
+    pub path: PathBuf,
+    pub title: String,
+    pub result: Result<SyncOutcome>,
+}
 
 fn same_path(left: &Path, right: &Path) -> bool {
     let left = std::fs::canonicalize(left).unwrap_or_else(|_| left.to_path_buf());
@@ -345,4 +353,126 @@ pub async fn download_project(
     let local = manifest_for_root(&destination)?;
     write_sync_state(&destination, &state_for(server_url, &remote, &local))?;
     Ok((destination, remote))
+}
+
+fn visible_local_projects(root: &Path) -> Vec<(PathBuf, String, String)> {
+    list_projects(root)
+        .into_iter()
+        .filter_map(|summary| {
+            let path = PathBuf::from(&summary.path);
+            if read_conflict_marker(&path).ok().flatten().is_some() {
+                return None;
+            }
+            Some((path, summary.title, summary.id))
+        })
+        .collect()
+}
+
+async fn publish_new_project(
+    client: &SyncClient,
+    server_url: &str,
+    root: &Path,
+    project_id: &str,
+) -> Result<SyncOutcome> {
+    let local = manifest_for_root(root)?;
+    if local.project_id != project_id {
+        return Err(SyncError::Protocol(
+            "local project identity changed during sync".into(),
+        ));
+    }
+    let directory = tempdir_near(root)?;
+    let archive = directory.path().join("project.istorya.zip");
+    let project = Project::open(root)?;
+    export_bundle(&project, &archive)?;
+    let response = client
+        .create_project(&local.project_id, std::fs::read(&archive)?)
+        .await?;
+    let state = state_for(server_url, &response.manifest, &local);
+    write_sync_state(root, &state)?;
+    Ok(SyncOutcome {
+        status: SyncStatus::Pushed,
+        message: format!("Created {} on the desktop.", local.title),
+        local_revision: local.revision,
+        remote_revision: response.manifest.revision,
+        conflict_path: None,
+    })
+}
+
+pub async fn sync_all_projects(
+    client: &SyncClient,
+    server_url: &str,
+    projects_root: &Path,
+    open_project: Option<&Path>,
+) -> Result<Vec<SyncAllOutcome>> {
+    let remote_projects = client.projects().await?;
+    let mut remote_ids: HashSet<String> = remote_projects
+        .iter()
+        .map(|project| project.project_id.clone())
+        .collect();
+    let local_before = visible_local_projects(projects_root);
+    let local_ids: HashSet<String> = local_before.iter().map(|(_, _, id)| id.clone()).collect();
+    let mut outcomes = Vec::new();
+    let mut downloaded = HashSet::new();
+
+    for remote in &remote_projects {
+        if local_ids.contains(&remote.project_id) {
+            continue;
+        }
+        match download_project(client, server_url, &remote.project_id, projects_root).await {
+            Ok((path, manifest)) => {
+                downloaded.insert(path.clone());
+                outcomes.push(SyncAllOutcome {
+                    path,
+                    title: manifest.title.clone(),
+                    result: Ok(SyncOutcome {
+                        status: SyncStatus::Downloaded,
+                        message: format!("Downloaded {} from the desktop.", manifest.title),
+                        local_revision: manifest.revision.clone(),
+                        remote_revision: manifest.revision,
+                        conflict_path: None,
+                    }),
+                });
+            }
+            Err(error) => outcomes.push(SyncAllOutcome {
+                path: PathBuf::new(),
+                title: remote.title.clone(),
+                result: Err(error),
+            }),
+        }
+    }
+
+    for (path, title, project_id) in visible_local_projects(projects_root) {
+        if downloaded.contains(&path) {
+            continue;
+        }
+        if read_sync_state(&path)?.is_some() {
+            let result = sync_project(client, server_url, &path, open_project).await;
+            outcomes.push(SyncAllOutcome {
+                path,
+                title,
+                result,
+            });
+            continue;
+        }
+        if remote_ids.contains(&project_id) {
+            outcomes.push(SyncAllOutcome {
+                path,
+                title,
+                result: Err(SyncError::Protocol(
+                    "this project already exists on the desktop; link it in Desktop sync".into(),
+                )),
+            });
+            continue;
+        }
+        let result = publish_new_project(client, server_url, &path, &project_id).await;
+        if result.is_ok() {
+            remote_ids.insert(project_id);
+        }
+        outcomes.push(SyncAllOutcome {
+            path,
+            title,
+            result,
+        });
+    }
+    Ok(outcomes)
 }

@@ -143,18 +143,20 @@ control and in the release owner's secret storage.
 
 ## Device sync
 
-1. On desktop, open Settings, choose the projects to share, and start pairing.
+1. On desktop, open Settings and start pairing. All desktop projects are shared
+   by default; the editable host address field lets you override the automatic
+   Wi-Fi or Ethernet choice.
 2. On Android, open Settings, scan the QR code, or paste the pairing link.
-3. Download a shared project to the app-private library, or link an existing
-   project with the same identity.
-4. Use Sync now for a manual pass. Android also syncs at launch, when
-   connectivity returns, and every five minutes while running.
+   Istorya downloads every desktop project and publishes local Android projects
+   to the desktop immediately.
+3. Edits sync automatically at launch, when focus or connectivity returns, when
+   a project closes, and every five minutes. Use Sync now for a manual pass.
 
 The desktop picks a port and reads the project folder when it starts. Restart
 Istorya after changing the projects folder so the host rescans it. A host
-firewall must allow the port shown in the pairing panel. A project that changed on both sides leaves the
-incoming project bundle as a timestamped conflict project; the local project is
-not overwritten.
+firewall must allow the port shown in the pairing panel. A project that changed
+on both sides leaves the incoming project bundle as a timestamped conflict
+project; the local project is not overwritten.
 
 ## Device verification
 

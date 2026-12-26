@@ -306,8 +306,24 @@ function ClientSync({ settings, refresh }: { settings: AppSettings; refresh: () 
       setRemote(result.projects);
       setPayload('');
       await refresh();
+      let items: SyncBatchItem[] = [];
+      let syncFailure: string | null = null;
+      try {
+        items = await api.syncAll();
+        setResults(items);
+      } catch (failure) {
+        syncFailure = messageOf(failure);
+      }
       await load();
-      setMessage('Paired. Download a project or link an existing one.');
+      if (syncFailure) {
+        setError(`Paired, but the first sync failed: ${syncFailure}`);
+      } else {
+        setMessage(
+          items.length === 0
+            ? 'Paired. No desktop stories were available to sync yet.'
+            : `Paired and synced ${items.length} storie${items.length === 1 ? '' : 's'}.`,
+        );
+      }
     } catch (failure) {
       setError(messageOf(failure));
     } finally {
