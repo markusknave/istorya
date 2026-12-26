@@ -201,6 +201,7 @@ interface BrowserMapFeature {
   visibility: string;
   reveal: unknown;
   texture?: string;
+  pressure?: number;
 }
 
 interface BrowserMapMarker {
@@ -2964,6 +2965,12 @@ export const browserApi: IstoryaApi = {
     if (!['', 'grass', 'water', 'hatch', 'dots'].includes(texture)) {
       fail('Feature texture is not supported.');
     }
+    if (
+      input.pressure !== undefined &&
+      (!Number.isFinite(input.pressure) || input.pressure < 0 || input.pressure > 1)
+    ) {
+      fail('Feature pressure must be between 0 and 1.');
+    }
     const feature: BrowserMapFeature = {
       id: uuid(),
       mapId: map.id,
@@ -2977,6 +2984,7 @@ export const browserApi: IstoryaApi = {
       visibility: input.visibility ?? 'public',
       reveal: input.reveal ?? {},
       texture,
+      pressure: input.pressure ?? 0.5,
     };
     map.features = [...(map.features ?? []), feature];
     commit();
@@ -3003,6 +3011,12 @@ export const browserApi: IstoryaApi = {
         fail('Feature texture is not supported.');
       }
       feature.texture = input.texture;
+    }
+    if (input.pressure !== undefined) {
+      if (!Number.isFinite(input.pressure) || input.pressure < 0 || input.pressure > 1) {
+        fail('Feature pressure must be between 0 and 1.');
+      }
+      feature.pressure = input.pressure;
     }
     if (feature.points.some(([x, y]) => x < 0 || y < 0 || x > map.width || y > map.height)) {
       fail('A feature point is outside the map.');

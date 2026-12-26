@@ -537,10 +537,11 @@ another sync peer.
   search indexes.
 - Map tables include `maps`, `map_layers` (with visibility, opacity, lock,
   ordering, blend mode, and group name), `map_markers`, `map_features`, and
-  `map_snapshots` (migrations 12 to 14, 17, 18, and 19). The
+  `map_snapshots` (migrations 12 to 14, 17, 18, 19, and 21). The
   `maps.grid_json` object stores grid size, visibility, scale, unit, and shape
   (`square` or `hex`); `map_features.texture` stores an optional terrain
-  texture (`grass`, `water`, `hatch`, or `dots`).
+  texture (`grass`, `water`, `hatch`, or `dots`) and `map_features.pressure`
+  stores a 0 to 1 stroke pressure value.
 - Graph data uses the wiki relationship tables; no separate graph tables exist.
 - Backup and archive state use `backup_policy` and `archive_entries`
   (migrations 15 and 16).

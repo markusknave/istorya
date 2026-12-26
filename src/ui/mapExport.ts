@@ -226,14 +226,15 @@ function mapSvg(map: MapView, background: string | undefined, options: MapExport
         feature.points.reduce((total, [x]) => total + x, 0) / Math.max(feature.points.length, 1);
       const labelY =
         feature.points.reduce((total, [, y]) => total + y, 0) / Math.max(feature.points.length, 1);
+      const pressureFactor = 0.5 + (feature.pressure ?? 0.5);
       const shape =
         feature.kind === 'terrain'
           ? `<polygon points="${points}" fill="${
               feature.texture
                 ? `url(#export-texture-${safeLabel(feature.id)})`
                 : safeLabel(feature.color)
-            }" fill-opacity="${feature.texture ? 1 : 0.38}" stroke="${safeLabel(feature.color)}" stroke-width="3" />`
-          : `<polyline points="${points}" fill="none" stroke="${safeLabel(feature.color)}" stroke-width="${feature.kind === 'river' ? 8 : 4}" stroke-linecap="round" stroke-linejoin="round" />`;
+            }" fill-opacity="${feature.texture ? 1 : 0.38}" stroke="${safeLabel(feature.color)}" stroke-width="${3 * pressureFactor}" />`
+          : `<polyline points="${points}" fill="none" stroke="${safeLabel(feature.color)}" stroke-width="${(feature.kind === 'river' ? 8 : 4) * pressureFactor}" stroke-linecap="round" stroke-linejoin="round" />`;
       const layer = feature.layerId
         ? map.layers.find((item) => item.id === feature.layerId)
         : undefined;
@@ -499,6 +500,7 @@ async function renderCanvas(
       ? map.layers.find((item) => item.id === feature.layerId)
       : undefined;
     const layerOpacity = layer?.opacity ?? 1;
+    const pressureFactor = 0.5 + (feature.pressure ?? 0.5);
     context.globalCompositeOperation = compositeOperation(layer?.blendMode);
     context.beginPath();
     feature.points.forEach(([x, y], index) => {
@@ -517,13 +519,13 @@ async function renderCanvas(
       }
       context.fill();
       context.globalAlpha = layerOpacity;
-      context.lineWidth = 3;
+      context.lineWidth = 3 * pressureFactor;
       context.strokeStyle = feature.color;
       context.stroke();
       drawTextureOverlay(context, feature, layerOpacity);
     } else {
       context.globalAlpha = layerOpacity;
-      context.lineWidth = feature.kind === 'river' ? 8 : 4;
+      context.lineWidth = (feature.kind === 'river' ? 8 : 4) * pressureFactor;
       context.strokeStyle = feature.color;
       context.lineCap = 'round';
       context.lineJoin = 'round';

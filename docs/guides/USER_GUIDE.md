@@ -79,9 +79,9 @@ password for encrypted manual transfer and storage.
   relationships, references, custom fields, canon branches, reveal conditions,
   and mention scanning.
 - Maps have markers, layers with opacity, locks, blend modes, and group labels,
-  backgrounds, features and terrain presets with grass, water, hatch, and dot
-  textures, map templates for blank, regional, city, and dungeon maps, square
-  and hex grids, snapshots with comparison and single-layer restore, continuity
+  backgrounds, features and terrain presets with textures and pressure-aware
+  strokes, map templates for blank, regional, city, and dungeon maps, square and
+  hex grids, snapshots with comparison and single-layer restore, continuity
   checks, new entities created from markers, and export options for size,
   transparent background, grid, distance bar, legend, layer selection, and PDF
   page layout.

@@ -261,6 +261,9 @@ test('terrain tools draw a polygon and include it in exports', async ({ page }) 
   await page.locator('.map-feature polygon').click();
   await expect(page.getByLabel('Texture')).toHaveValue('grass');
   await page.getByLabel('Texture').selectOption('dots');
+  await page.getByLabel('Pressure').focus();
+  await page.keyboard.press('End');
+  await expect(page.getByLabel('Pressure')).toHaveValue('100');
   await page.getByRole('button', { name: 'Save feature' }).click();
 
   const downloadPromise = page.waitForEvent('download');
@@ -276,6 +279,7 @@ test('terrain tools draw a polygon and include it in exports', async ({ page }) 
   expect(exported).toContain('export-grid');
   expect(exported).toContain('#4f7a52');
   expect(exported).toContain('export-texture-');
+  expect(exported).toContain('stroke-width="4.5"');
   expect(exported).not.toMatch(/<svg[^>]*>\n<rect /);
 });
 

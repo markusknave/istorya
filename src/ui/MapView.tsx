@@ -125,6 +125,7 @@ export function MapView({ profiles, documents }: MapViewProps) {
   const [featureLabel, setFeatureLabel] = useState('');
   const [featureColor, setFeatureColor] = useState('#6b8f71');
   const [featureTexture, setFeatureTexture] = useState('');
+  const [featurePressure, setFeaturePressure] = useState(0.5);
   const [continuity, setContinuity] = useState<MapContinuityIssue[]>([]);
   const [checking, setChecking] = useState(false);
   const [historyVersion, setHistoryVersion] = useState(0);
@@ -815,6 +816,7 @@ export function MapView({ profiles, documents }: MapViewProps) {
     setFeatureLabel(feature.label);
     setFeatureColor(feature.color);
     setFeatureTexture(feature.texture ?? '');
+    setFeaturePressure(feature.pressure ?? 0.5);
     setSelectedLayerId(feature.layerId ?? '');
   }
 
@@ -823,6 +825,16 @@ export function MapView({ profiles, documents }: MapViewProps) {
       return;
     }
     const point = toSvg(event);
+    const native = event.nativeEvent as MouseEvent & { pressure?: number };
+    const measured =
+      typeof native.pressure === 'number' && native.pressure > 0
+        ? Math.min(1, Math.max(0, native.pressure))
+        : 0.5;
+    setFeaturePressure((current) =>
+      draftPoints.length === 0
+        ? measured
+        : (current * draftPoints.length + measured) / (draftPoints.length + 1),
+    );
     setDraftPoints((current) => [...current, [point.x, point.y]]);
   }
 
@@ -846,6 +858,7 @@ export function MapView({ profiles, documents }: MapViewProps) {
         points: draftPoints,
         color: featureColor,
         texture: tool === 'terrain' ? featureTexture : '',
+        pressure: featurePressure,
       });
       setDraftPoints([]);
       setTool('select');
@@ -870,6 +883,7 @@ export function MapView({ profiles, documents }: MapViewProps) {
         color: featureColor,
         layerId: selectedLayerId || null,
         texture: selectedFeature.kind === 'terrain' ? featureTexture : '',
+        pressure: featurePressure,
       });
       await loadMap();
     } catch (failure: unknown) {
@@ -1163,6 +1177,7 @@ export function MapView({ profiles, documents }: MapViewProps) {
                     setTool(preset.kind);
                     setFeatureColor(preset.color);
                     setFeatureTexture(preset.texture);
+                    setFeaturePressure(0.5);
                     setDraftPoints([]);
                   }
                 }}
@@ -1823,14 +1838,17 @@ export function MapView({ profiles, documents }: MapViewProps) {
                       }
                       fillOpacity={feature.texture ? 1 : 0.38}
                       stroke={feature.color}
-                      strokeWidth={3}
+                      strokeWidth={3 * (0.5 + (feature.pressure ?? 0.5))}
                     />
                   ) : (
                     <polyline
                       points={points}
                       fill="none"
                       stroke={feature.color}
-                      strokeWidth={feature.kind === 'river' ? 8 : 4}
+                      strokeWidth={
+                        (feature.kind === 'river' ? 8 : 4) *
+                        (0.5 + (feature.pressure ?? 0.5))
+                      }
                       strokeLinecap="round"
                       strokeLinejoin="round"
                     />
@@ -1844,7 +1862,7 @@ export function MapView({ profiles, documents }: MapViewProps) {
                 points={draftPoints.map(([x, y]) => `${x},${y}`).join(' ')}
                 fill={tool === 'terrain' ? 'rgba(107,143,113,0.3)' : 'none'}
                 stroke={featureColor}
-                strokeWidth={tool === 'river' ? 8 : 3}
+                strokeWidth={(tool === 'river' ? 8 : 3) * (0.5 + featurePressure)}
               />
             ) : null}
             {grid.scale > 0 ? (
@@ -1917,6 +1935,18 @@ export function MapView({ profiles, documents }: MapViewProps) {
                   type="color"
                   value={featureColor}
                   onChange={(event) => setFeatureColor(event.target.value)}
+                />
+              </label>
+              <label>
+                Pressure
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={Math.round(featurePressure * 100)}
+                  onChange={(event) =>
+                    setFeaturePressure(Number(event.target.value) / 100)
+                  }
                 />
               </label>
               {selectedFeature.kind === 'terrain' ? (

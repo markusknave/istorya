@@ -199,6 +199,7 @@ fn reader_maps_hide_hidden_entities_and_author_only_markers() {
             visibility: None,
             reveal: None,
             texture: None,
+            pressure: None,
         })
         .unwrap();
     project
@@ -212,6 +213,7 @@ fn reader_maps_hide_hidden_entities_and_author_only_markers() {
             visibility: None,
             reveal: None,
             texture: None,
+            pressure: None,
         })
         .unwrap();
 
@@ -363,6 +365,7 @@ fn map_feature_textures_validate_and_survive_updates() {
             visibility: None,
             reveal: None,
             texture: Some("grass".into()),
+            pressure: Some(0.8),
         })
         .unwrap();
     assert_eq!(feature.texture, "grass");
@@ -378,6 +381,7 @@ fn map_feature_textures_validate_and_survive_updates() {
                 visibility: None,
                 reveal: None,
                 texture: Some("invalid".into()),
+                pressure: None,
             })
             .is_err()
     );
@@ -391,6 +395,28 @@ fn map_feature_textures_validate_and_survive_updates() {
         )
         .unwrap();
     assert_eq!(updated.texture, "dots");
+    assert_eq!(updated.pressure, 0.8);
+    assert!(
+        project
+            .update_map_feature(
+                &feature.id,
+                &istorya_core::map::UpdateMapFeatureInput {
+                    pressure: Some(1.5),
+                    ..Default::default()
+                },
+            )
+            .is_err()
+    );
+    let pressured = project
+        .update_map_feature(
+            &feature.id,
+            &istorya_core::map::UpdateMapFeatureInput {
+                pressure: Some(0.2),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(pressured.pressure, 0.2);
     let snapshot = project.create_map_snapshot(&map.id, "Textures").unwrap();
     let duplicated = project.duplicate_map_layer(&map.layers[0].id).unwrap();
     let copied = project
@@ -403,6 +429,7 @@ fn map_feature_textures_validate_and_survive_updates() {
     assert_eq!(copied.texture, "dots");
     let restored = project.restore_map_snapshot(&snapshot.id).unwrap();
     assert_eq!(restored.features[0].texture, "dots");
+    assert_eq!(restored.features[0].pressure, 0.2);
 }
 
 #[test]

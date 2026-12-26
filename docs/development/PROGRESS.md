@@ -20,7 +20,7 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
 
 ### Storage and editing
 
-- Per-project schema version 20 with WAL, foreign keys, migrations, pre-migration
+- Per-project schema version 21 with WAL, foreign keys, migrations, pre-migration
   `VACUUM INTO` backups, integrity checks, atomic writes, and path containment.
 - Markdown manuscript tree with books, chapters, scenes, stable UUIDs, front
   matter, external-change reconciliation, autosave, crash recovery, version
@@ -44,10 +44,9 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
   edge editing, wiki navigation, and reader-filtered graphs.
 - Maps with parent/child relationships, markers linked to wiki entities and
   progression-based visibility, layers, terrain/river/road features with terrain
-  presets and grass, water, hatch, and dot textures, map templates with seeded
-  layers and grid defaults, square and hex grid settings with scale/unit, blend
-  modes and group labels, asset attribution records per project asset, background
-  image
+  presets, textures, pressure-aware strokes, map templates with seeded layers
+  and grid defaults, square and hex grid settings with scale/unit, blend modes
+  and group labels, asset attribution records per project asset, background image
   import,
   snapshot create/compare/restore/delete with single-layer restore, continuity
   warnings, reader-filtered view, undo/redo, and SVG, PNG, JPEG, and PDF export.
@@ -179,8 +178,8 @@ offline language rules and broader browser spellcheck integration.
 
 ### Phase 4
 
-- True layer grouping, stylus pressure, and Android tablet touch/stylus
-  verification at the hardware level.
+- True layer grouping and Android tablet touch/stylus verification at the
+  hardware level.
 
 ### Phase 5
 

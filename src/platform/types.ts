@@ -438,6 +438,7 @@ export interface MapFeatureView {
   visibility: string;
   reveal: unknown;
   texture?: string;
+  pressure?: number;
 }
 
 export interface MapMarkerView {
@@ -531,6 +532,7 @@ export interface NewMapFeatureInput {
   visibility?: string;
   reveal?: unknown;
   texture?: string;
+  pressure?: number;
 }
 
 export interface UpdateMapFeatureInput {
@@ -541,6 +543,7 @@ export interface UpdateMapFeatureInput {
   visibility?: string;
   reveal?: unknown;
   texture?: string;
+  pressure?: number;
 }
 
 export interface NewMapInput {

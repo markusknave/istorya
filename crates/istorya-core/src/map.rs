@@ -25,6 +25,10 @@ fn default_layer_opacity() -> f64 {
     1.0
 }
 
+fn default_feature_pressure() -> f64 {
+    0.5
+}
+
 fn default_layer_blend_mode() -> String {
     "normal".to_string()
 }
@@ -68,6 +72,8 @@ pub struct MapFeatureView {
     pub reveal: Value,
     #[serde(default)]
     pub texture: String,
+    #[serde(default = "default_feature_pressure")]
+    pub pressure: f64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -136,6 +142,8 @@ pub struct NewMapFeatureInput {
     pub reveal: Option<Value>,
     #[serde(default)]
     pub texture: Option<String>,
+    #[serde(default)]
+    pub pressure: Option<f64>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -148,6 +156,7 @@ pub struct UpdateMapFeatureInput {
     pub visibility: Option<String>,
     pub reveal: Option<Value>,
     pub texture: Option<String>,
+    pub pressure: Option<f64>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -252,6 +261,15 @@ fn clean_title(value: &str) -> Result<String> {
         return Err(IstoryaError::invalid_input("map title cannot be empty"));
     }
     Ok(value.to_string())
+}
+
+fn validate_pressure(pressure: f64) -> Result<()> {
+    if !pressure.is_finite() || !(0.0..=1.0).contains(&pressure) {
+        return Err(IstoryaError::invalid_input(
+            "feature pressure must be between 0 and 1",
+        ));
+    }
+    Ok(())
 }
 
 fn validate_texture(texture: &str) -> Result<()> {
@@ -502,13 +520,14 @@ fn feature_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<MapFeatureView>
         visibility: row.get(7)?,
         reveal: serde_json::from_str(&reveal_json).unwrap_or_else(|_| serde_json::json!({})),
         texture: row.get(9)?,
+        pressure: row.get::<_, f64>(10)?.clamp(0.0, 1.0),
     })
 }
 
 fn features_for_map(db: &Connection, map_id: &str) -> Result<Vec<MapFeatureView>> {
     let mut statement = db.prepare(
         "SELECT id, map_id, layer_id, kind, label, points_json, color, visibility,
-                reveal_json, texture
+                reveal_json, texture, pressure
          FROM map_features WHERE map_id = ?1 ORDER BY created_at, label",
     )?;
     let rows = statement.query_map(params![map_id], feature_from_row)?;
@@ -568,6 +587,8 @@ pub fn create_feature(db: &Connection, input: &NewMapFeatureInput) -> Result<Map
     validate_visibility(&visibility)?;
     let texture = input.texture.clone().unwrap_or_default();
     validate_texture(&texture)?;
+    let pressure = input.pressure.unwrap_or_else(default_feature_pressure);
+    validate_pressure(pressure)?;
     let reveal = input
         .reveal
         .clone()
@@ -580,8 +601,8 @@ pub fn create_feature(db: &Connection, input: &NewMapFeatureInput) -> Result<Map
     db.execute(
         "INSERT INTO map_features(
            id, map_id, layer_id, kind, label, points_json, color, visibility,
-           reveal_json, texture, created_at, updated_at
-         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?11)",
+           reveal_json, texture, pressure, created_at, updated_at
+         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12)",
         params![
             id,
             input.map_id,
@@ -593,6 +614,7 @@ pub fn create_feature(db: &Connection, input: &NewMapFeatureInput) -> Result<Map
             visibility,
             reveal_json,
             texture,
+            pressure,
             created
         ],
     )?;
@@ -643,6 +665,8 @@ pub fn update_feature(
         .clone()
         .unwrap_or_else(|| current.texture.clone());
     validate_texture(&texture)?;
+    let pressure = input.pressure.unwrap_or(current.pressure);
+    validate_pressure(pressure)?;
     let reveal = match &input.reveal {
         Some(value) => reveal_json(value)?,
         None => serde_json::to_string(&current.reveal)
@@ -653,7 +677,7 @@ pub fn update_feature(
     db.execute(
         "UPDATE map_features SET layer_id = ?1, label = ?2, points_json = ?3,
            color = ?4, visibility = ?5, reveal_json = ?6, texture = ?7,
-           updated_at = ?8 WHERE id = ?9",
+           pressure = ?8, updated_at = ?9 WHERE id = ?10",
         params![
             layer_id,
             label,
@@ -662,6 +686,7 @@ pub fn update_feature(
             visibility,
             reveal,
             texture,
+            pressure,
             now(),
             feature_id
         ],
@@ -1218,8 +1243,8 @@ pub fn duplicate_layer(db: &Connection, layer_id: &str) -> Result<MapLayerView> 
         tx.execute(
             "INSERT INTO map_features(
                id, map_id, layer_id, kind, label, points_json, color, visibility,
-               reveal_json, texture, created_at, updated_at
-             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?11)",
+               reveal_json, texture, pressure, created_at, updated_at
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12)",
             params![
                 Uuid::new_v4().to_string(),
                 feature.map_id,
@@ -1231,6 +1256,7 @@ pub fn duplicate_layer(db: &Connection, layer_id: &str) -> Result<MapLayerView> 
                 feature.visibility,
                 reveal,
                 feature.texture,
+                feature.pressure,
                 stamp
             ],
         )?;
@@ -1371,8 +1397,8 @@ pub fn replace_map_state(db: &Connection, map_id: &str, snapshot: MapView) -> Re
         tx.execute(
             "INSERT INTO map_features(
                id, map_id, layer_id, kind, label, points_json, color, visibility,
-               reveal_json, texture, created_at, updated_at
-             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?11)",
+               reveal_json, texture, pressure, created_at, updated_at
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12)",
             params![
                 feature.id,
                 map_id,
@@ -1384,6 +1410,7 @@ pub fn replace_map_state(db: &Connection, map_id: &str, snapshot: MapView) -> Re
                 feature.visibility,
                 reveal_json,
                 feature.texture,
+                feature.pressure,
                 now()
             ],
         )?;

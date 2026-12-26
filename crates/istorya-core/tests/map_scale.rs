@@ -69,6 +69,7 @@ fn ten_layers_two_hundred_markers_and_snapshots_stay_interactive() {
                 visibility: None,
                 reveal: None,
                 texture: None,
+                pressure: None,
             })
             .unwrap();
     }

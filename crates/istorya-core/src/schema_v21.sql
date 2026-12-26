@@ -1,0 +1,1 @@
+ALTER TABLE map_features ADD COLUMN pressure REAL NOT NULL DEFAULT 0.5;

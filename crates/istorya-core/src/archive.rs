@@ -257,6 +257,7 @@ pub fn restore(project: &Project, archive_id: &str) -> Result<String> {
                 visibility: Some(feature.visibility),
                 reveal: Some(feature.reveal),
                 texture: Some(feature.texture),
+                pressure: Some(feature.pressure),
             })?;
             remove(project, archive_id)?;
             Ok(created.id)

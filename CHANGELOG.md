@@ -17,9 +17,10 @@ Changelog. Versions follow semantic versioning once releases begin.
   against the current map; single-layer restore from snapshots; and creating or
   linking a wiki entity from a marker.
 - Map hex grids, terrain presets and grass, water, hatch, and dot terrain
-  textures, map templates for blank, regional, city, and dungeon maps with
-  seeded layers and grid defaults, and feature colors applied when drawing new
-  features.
+  textures, pressure-aware feature strokes with stylus pressure capture and a
+  pressure control, map templates for blank, regional, city, and dungeon maps
+  with seeded layers and grid defaults, and feature colors applied when drawing
+  new features.
 - Project asset attribution records for title, author, source URL, license, and
   notes, with add, update, list, and delete controls in the workspace.
 - Backup preview comparison and restore into a new folder, plus scheduled
