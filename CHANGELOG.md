@@ -28,6 +28,10 @@ Changelog. Versions follow semantic versioning once releases begin.
   bundled QR scanner works after R8 minification.
 - Desktop pairing QR codes render as crisp SVG with a full quiet zone at a
   larger size, improving scanning reliability on high-DPI and scaled displays.
+- Desktop sync host prefers Wi-Fi and Ethernet over VPN, ZeroTier, WSL, and
+  other virtual adapters when choosing its pairing address. The pairing form
+  also lets you edit the advertised address, and the host certificate includes
+  every local IPv4 address so an override still verifies.
 - Global headless Android testing through the Docker `docker-android` image at
   `~/projects/docker-android`, with the `android-emulator` helper and camera
   image support.

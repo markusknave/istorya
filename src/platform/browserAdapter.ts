@@ -2794,7 +2794,7 @@ export const browserApi: IstoryaApi = {
     };
   },
 
-  async syncStartPairing(): Promise<never> {
+  async syncStartPairing(_hostOverride?: string): Promise<never> {
     fail('The sync host runs in the desktop application.');
   },
 

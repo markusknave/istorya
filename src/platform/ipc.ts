@@ -252,7 +252,7 @@ export interface IstoryaApi {
     removeCopy: boolean,
   ): Promise<ConflictResolutionReport>;
   syncHostStatus(): Promise<SyncHostStatus>;
-  syncStartPairing(): Promise<PairingOffer>;
+  syncStartPairing(hostOverride?: string): Promise<PairingOffer>;
   syncSetSharedProjects(projectIds: string[]): Promise<SyncHostStatus>;
   syncRevokeDevice(deviceId: string): Promise<SyncHostStatus>;
   setArchiveRetention(days: number): Promise<BackupPolicy>;
@@ -519,7 +519,8 @@ export const tauriApi: IstoryaApi = {
   syncResolveConflict: (path: string, documents: ConflictResolutionInput[], removeCopy: boolean) =>
     invoke<ConflictResolutionReport>('sync_resolve_conflict', { path, documents, removeCopy }),
   syncHostStatus: () => invoke<SyncHostStatus>('sync_host_status'),
-  syncStartPairing: () => invoke<PairingOffer>('sync_start_pairing'),
+  syncStartPairing: (hostOverride?: string) =>
+    invoke<PairingOffer>('sync_start_pairing', { hostOverride: hostOverride ?? null }),
   syncSetSharedProjects: (projectIds: string[]) =>
     invoke<SyncHostStatus>('sync_set_shared_projects', { projectIds }),
   syncRevokeDevice: (deviceId: string) =>

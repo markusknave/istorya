@@ -55,6 +55,7 @@ function HostSync({ refresh }: { refresh: () => Promise<AppSettings> }) {
   const [status, setStatus] = useState<SyncHostStatus | null>(null);
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [shared, setShared] = useState<string[]>([]);
+  const [hostAddress, setHostAddress] = useState('');
   const [offer, setOffer] = useState<PairingOffer | null>(null);
   const [qr, setQr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -66,6 +67,7 @@ function HostSync({ refresh }: { refresh: () => Promise<AppSettings> }) {
       setStatus(host);
       setProjects(library);
       setShared(host.sharedProjects);
+      setHostAddress((current) => current || host.host);
     } catch (failure) {
       setError(messageOf(failure));
     }
@@ -119,8 +121,9 @@ function HostSync({ refresh }: { refresh: () => Promise<AppSettings> }) {
     setBusy(true);
     setError(null);
     try {
-      const next = await api.syncStartPairing();
+      const next = await api.syncStartPairing(hostAddress.trim() || undefined);
       setOffer(next);
+      setHostAddress(next.host);
       setStatus(await api.syncHostStatus());
     } catch (failure) {
       setError(messageOf(failure));
@@ -178,6 +181,20 @@ function HostSync({ refresh }: { refresh: () => Promise<AppSettings> }) {
         </button>
       </fieldset>
 
+      <label className="field">
+        <span>Host address shown in the pairing link</span>
+        <input
+          type="text"
+          value={hostAddress}
+          onChange={(event) => setHostAddress(event.target.value)}
+          spellCheck={false}
+          placeholder={status?.host ?? '192.168.1.100'}
+        />
+      </label>
+      <p className="hint">
+        Use the Wi-Fi or Ethernet address when the phone is on the same network. Istorya skips VPN and
+        virtual adapter addresses automatically.
+      </p>
       <div className="row-actions">
         <button type="button" className="button" onClick={() => void startPairing()} disabled={busy}>
           Start pairing

@@ -20,7 +20,7 @@ use rcgen::{
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
-use std::net::TcpListener;
+use std::net::{IpAddr, Ipv4Addr, TcpListener};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration as StdDuration;
@@ -61,6 +61,107 @@ fn random_token() -> String {
     let mut bytes = [0_u8; 32];
     rand::rng().fill_bytes(&mut bytes);
     hex::encode(bytes)
+}
+
+const VIRTUAL_INTERFACE_MARKERS: &[&str] = &[
+    "vpn",
+    "radmin",
+    "zerotier",
+    "tailscale",
+    "wireguard",
+    "wsl",
+    "vethernet",
+    "hyper-v",
+    "hyperv",
+    "docker",
+    "vmware",
+    "vmnet",
+    "vbox",
+    "virtualbox",
+    "virtual",
+    "loopback",
+    "hamachi",
+    "openvpn",
+    "nordlynx",
+    "proton",
+    "mullvad",
+    "tunnel",
+    "clash",
+    "sing-box",
+    "outline",
+    "bridge",
+];
+
+const VIRTUAL_INTERFACE_PREFIXES: &[&str] = &[
+    "tun", "tap", "utun", "wg", "zt", "veth", "br-", "virbr", "awdl", "llw",
+];
+
+fn interface_score(name: &str, ip: Ipv4Addr) -> Option<u8> {
+    if ip.is_loopback() || ip.is_link_local() || ip.is_unspecified() || ip.is_multicast() {
+        return None;
+    }
+    let lower = name.to_ascii_lowercase();
+    let virtual_adapter = VIRTUAL_INTERFACE_MARKERS
+        .iter()
+        .any(|marker| lower.contains(marker))
+        || VIRTUAL_INTERFACE_PREFIXES
+            .iter()
+            .any(|prefix| lower.starts_with(prefix));
+    let wifi = lower.contains("wi-fi")
+        || lower.contains("wifi")
+        || lower.contains("wlan")
+        || lower.starts_with("wl")
+        || lower.contains("无线");
+    let ethernet = lower.contains("ethernet")
+        || lower.starts_with("eth")
+        || lower.starts_with("en")
+        || lower.contains("以太");
+    let mut score = if virtual_adapter {
+        50
+    } else if wifi {
+        0
+    } else if ethernet {
+        5
+    } else {
+        10
+    };
+    if !ip.is_private() {
+        score += 20;
+    }
+    Some(score)
+}
+
+fn choose_host_address(interfaces: &[(String, IpAddr)]) -> Option<IpAddr> {
+    interfaces
+        .iter()
+        .filter_map(|(name, ip)| match ip {
+            IpAddr::V4(address) => interface_score(name, *address).map(|score| (score, *ip)),
+            IpAddr::V6(_) => None,
+        })
+        .min_by_key(|(score, _)| *score)
+        .map(|(_, ip)| ip)
+}
+
+fn host_sans(interfaces: &[(String, IpAddr)], host: &str) -> Vec<String> {
+    let mut sans = vec![
+        host.to_string(),
+        "127.0.0.1".to_string(),
+        "localhost".to_string(),
+    ];
+    for (_, ip) in interfaces {
+        if let IpAddr::V4(address) = ip {
+            if !address.is_loopback()
+                && !address.is_link_local()
+                && !address.is_unspecified()
+                && !address.is_multicast()
+            {
+                sans.push(address.to_string());
+            }
+        }
+    }
+    sans.sort();
+    sans.dedup();
+    sans
 }
 
 fn save_file(state: &HostState) -> Result<()> {
@@ -145,13 +246,18 @@ fn ensure_ca(config_dir: &Path) -> Result<(String, Issuer<'static, KeyPair>)> {
     Ok((pem, issuer))
 }
 
-fn leaf_certificate(issuer: &Issuer<'static, KeyPair>, host: &str) -> Result<(String, String)> {
-    let mut params = CertificateParams::new(vec![
-        host.to_string(),
-        "127.0.0.1".to_string(),
-        "localhost".to_string(),
-    ])
-    .map_err(|error| SyncError::Protocol(error.to_string()))?;
+fn leaf_certificate(
+    issuer: &Issuer<'static, KeyPair>,
+    host: &str,
+    sans: &[String],
+) -> Result<(String, String)> {
+    let names = if sans.is_empty() {
+        vec![host.to_string()]
+    } else {
+        sans.to_vec()
+    };
+    let mut params =
+        CertificateParams::new(names).map_err(|error| SyncError::Protocol(error.to_string()))?;
     params.is_ca = IsCa::NoCa;
     params.distinguished_name.push(DnType::CommonName, host);
     params
@@ -443,12 +549,15 @@ impl SyncHost {
         open_project: Arc<Mutex<Option<PathBuf>>>,
     ) -> Result<Self> {
         std::fs::create_dir_all(&config_dir)?;
-        let host = local_ip_address::local_ip()
-            .map(|ip| ip.to_string())
-            .unwrap_or_else(|_| "127.0.0.1".into());
+        let interfaces = local_ip_address::list_afinet_netifas().unwrap_or_default();
+        let host = choose_host_address(&interfaces)
+            .or_else(|| local_ip_address::local_ip().ok())
+            .unwrap_or(IpAddr::V4(Ipv4Addr::LOCALHOST))
+            .to_string();
+        let sans = host_sans(&interfaces, &host);
         let (ca_pem, issuer) = ensure_ca(&config_dir)?;
         let fingerprint = hex::encode(Sha256::digest(ca_pem.as_bytes()));
-        let (leaf_pem, leaf_key) = leaf_certificate(&issuer, &host)?;
+        let (leaf_pem, leaf_key) = leaf_certificate(&issuer, &host, &sans)?;
         let chain = format!("{leaf_pem}{ca_pem}");
         let stored = load_file(&config_dir);
 
@@ -551,6 +660,9 @@ impl SyncHost {
                 expires_at,
             });
         }
+        let host_override = host_override
+            .map(|value| value.trim().to_string())
+            .filter(|value| !value.is_empty());
         Ok(PairingOffer {
             version: PAIRING_VERSION,
             host: host_override.unwrap_or_else(|| self.state.host.clone()),
@@ -592,5 +704,71 @@ impl SyncHost {
     #[allow(dead_code)]
     fn _keep_duration() -> StdDuration {
         StdDuration::from_secs(1)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn interface(name: &str, ip: &str) -> (String, IpAddr) {
+        (
+            name.to_string(),
+            ip.parse::<IpAddr>().expect("valid test address"),
+        )
+    }
+
+    #[test]
+    fn host_address_prefers_wifi_over_vpn_and_virtual_adapters() {
+        let interfaces = vec![
+            interface("vEthernet (WSL (Hyper-V firewall))", "172.29.192.1"),
+            interface("ZeroTier One [9e1948db63187b99]", "10.147.17.213"),
+            interface("Radmin VPN", "26.247.54.69"),
+            interface("Loopback Pseudo-Interface 1", "127.0.0.1"),
+            interface("Wi-Fi", "192.168.1.104"),
+        ];
+        assert_eq!(
+            choose_host_address(&interfaces),
+            Some("192.168.1.104".parse::<IpAddr>().expect("valid address"))
+        );
+    }
+
+    #[test]
+    fn host_address_prefers_wifi_over_ethernet_on_ties() {
+        let interfaces = vec![
+            interface("Ethernet", "10.0.0.8"),
+            interface("Wi-Fi", "192.168.1.104"),
+        ];
+        assert_eq!(
+            choose_host_address(&interfaces),
+            Some("192.168.1.104".parse::<IpAddr>().expect("valid address"))
+        );
+    }
+
+    #[test]
+    fn host_address_keeps_a_virtual_adapter_when_no_lan_is_available() {
+        let interfaces = vec![
+            interface("Loopback Pseudo-Interface 1", "127.0.0.1"),
+            interface("Radmin VPN", "26.247.54.69"),
+        ];
+        assert_eq!(
+            choose_host_address(&interfaces),
+            Some("26.247.54.69".parse::<IpAddr>().expect("valid address"))
+        );
+    }
+
+    #[test]
+    fn host_sans_include_every_local_address_for_overrides() {
+        let interfaces = vec![
+            interface("Wi-Fi", "192.168.1.104"),
+            interface("Radmin VPN", "26.247.54.69"),
+            interface("Loopback Pseudo-Interface 1", "127.0.0.1"),
+        ];
+        let sans = host_sans(&interfaces, "192.168.1.104");
+        assert!(sans.contains(&"192.168.1.104".to_string()));
+        assert!(sans.contains(&"26.247.54.69".to_string()));
+        assert!(sans.contains(&"127.0.0.1".to_string()));
+        assert!(sans.contains(&"localhost".to_string()));
+        assert_eq!(sans.iter().filter(|san| *san == "192.168.1.104").count(), 1);
     }
 }
