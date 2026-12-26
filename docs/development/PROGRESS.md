@@ -193,8 +193,9 @@ offline language rules and broader browser spellcheck integration.
 ### Phase 6
 
 - Cross-platform release packaging and updater channels (R-27.4).
-- Broader performance measurements recorded in `TESTING_STRATEGY.md` against the
-  target hardware; current tests cover series-scale and map-scale budgets.
+- Target-hardware startup, memory, and broader performance measurements; a
+  development core baseline is recorded in `TESTING_STRATEGY.md`, and current
+  tests cover series-scale and map-scale budgets.
 - Manual keyboard and screen reader accessibility passes; automated contrast and
   150% text scaling checks run in CI.
 - Security review, threat-model review, frontend coverage and coverage

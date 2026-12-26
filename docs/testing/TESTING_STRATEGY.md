@@ -197,9 +197,9 @@ is not enforced; no figure is asserted here.
 | Budget item | Value | Status |
 |---|---|---|
 | Startup to interactive window | pending baseline | PLANNED (PHASE 6, R-25.6, NFR-PF-3); startup must not initialize AI, sync, or indexing |
-| Project open, 50-chapter project | pending baseline | PLANNED (PHASE 6, R-25.6, NFR-PF-1) |
-| Chapter load | pending baseline | PLANNED (PHASE 6, R-25.6) |
-| Search and wiki queries at library scale | pending baseline | PLANNED (PHASE 6, R-25.6, NFR-PF-5) |
+| Project open, 50-chapter project | pending target hardware; dev baseline 45.8 ms | Dev baseline recorded 2026-12-26; target hardware pending (R-25.6, NFR-PF-1) |
+| Chapter load | pending target hardware; dev baseline 3.2 ms | Dev baseline recorded 2026-12-26; target hardware pending (R-25.6) |
+| Search and wiki queries at library scale | pending target hardware; dev search 4.5 ms, wiki 1.1 ms | Dev baseline recorded 2026-12-26; target hardware pending (R-25.6, NFR-PF-5) |
 | Memory ceiling for the largest supported manuscript, graph, and map | pending baseline | PLANNED (PHASE 6, R-25.6, NFR-PF-4) |
 | Keystroke-to-paint latency under background load | qualitative: editor stays interactive | Binding now (NFR-PF-2, R-5.6) |
 | CI minutes per week | pending baseline; overruns trigger a workflow review | PLANNED (PHASE 6, AC-27.3, R-27.3) |
@@ -214,9 +214,16 @@ Timing contracts that already exist and are enforced by tests:
 | SQLite busy timeout | 5000 ms | DATA_FORMAT |
 | Background work | Never blocks the active editor | R-5.6 |
 
-Phase 6 measurement also covers autosave, wiki, maps, graphs, database
-operations, and indexing (R-25.6), and publishes the thresholds that future
-releases are gated on.
+ Phase 6 measurement also covers autosave, wiki, maps, graphs, database
+ operations, and indexing (R-25.6), and publishes the thresholds that future
+ releases are gated on.
+
+Development baseline measured on 2026-12-26 in a WSL2 Linux x64 environment
+with `cargo test -p istorya-core --test performance -- --nocapture` in the debug
+profile: writing 49 chapters 2278.2 ms, opening a 50-chapter project 45.8 ms,
+reading a chapter 3.2 ms, searching 49 documents 4.5 ms, and wiki query 1.1 ms.
+These are development baselines, not the target hardware run; startup, memory,
+and target laptop measurements remain pending.
 
 ## Accessibility (R-20.1, R-20.2, R-25.7)
 
