@@ -243,7 +243,13 @@ export interface IstoryaApi {
   mapContinuity(): Promise<MapContinuityIssue[]>;
   replaceMapState(mapId: string, state: MapView): Promise<MapView>;
   exportPortablePackage(): Promise<string>;
+  exportEncryptedPortablePackage(password: string): Promise<string>;
   importPortablePackage(archivePath: string, destination: string): Promise<string>;
+  importEncryptedPortablePackage(
+    archivePath: string,
+    destination: string,
+    password: string,
+  ): Promise<string>;
   getBackupPolicy(): Promise<BackupPolicy>;
   setBackupPolicy(intervalMinutes: number, retentionDays: number): Promise<BackupPolicy>;
   runFullBackup(): Promise<string>;
@@ -520,8 +526,20 @@ export const tauriApi: IstoryaApi = {
   replaceMapState: (mapId: string, state: MapView) =>
     invoke<MapView>('replace_map_state', { mapId, mapState: state }),
   exportPortablePackage: () => invoke<string>('export_portable_package'),
+  exportEncryptedPortablePackage: (password: string) =>
+    invoke<string>('export_encrypted_portable_package', { password }),
   importPortablePackage: (archivePath: string, destination: string) =>
     invoke<string>('import_portable_package', { archivePath, destination }),
+  importEncryptedPortablePackage: (
+    archivePath: string,
+    destination: string,
+    password: string,
+  ) =>
+    invoke<string>('import_encrypted_portable_package', {
+      archivePath,
+      destination,
+      password,
+    }),
   getBackupPolicy: () => invoke<BackupPolicy>('get_backup_policy'),
   setBackupPolicy: (intervalMinutes: number, retentionDays: number) =>
     invoke<BackupPolicy>('set_backup_policy', { intervalMinutes, retentionDays }),

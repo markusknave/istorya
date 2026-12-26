@@ -3,13 +3,14 @@ use std::io::{Read, Write};
 use std::path::{Component, Path, PathBuf};
 
 use chrono::Utc;
-use zip::write::SimpleFileOptions;
-use zip::{CompressionMethod, ZipArchive, ZipWriter};
+use zip::write::FileOptions;
+use zip::{AesMode, CompressionMethod, ZipArchive, ZipWriter};
 
 use crate::error::{IstoryaError, Result};
 use crate::project::{MANIFEST_FILE, Project};
 
 const MAX_ENTRY_BYTES: u64 = 512 * 1024 * 1024;
+const MAX_ENTRIES: usize = 10_000;
 
 fn archive_name(path: &Path) -> String {
     path.to_string_lossy().replace('\\', "/")
@@ -30,11 +31,11 @@ fn slug(value: &str) -> String {
     text.trim_matches('-').to_string()
 }
 
-fn add_tree(
+fn add_tree<'key, 'name>(
     zip: &mut ZipWriter<File>,
     root: &Path,
     relative: &Path,
-    options: SimpleFileOptions,
+    options: FileOptions<'key, 'name, ()>,
 ) -> Result<()> {
     let directory = root.join(relative);
     if !directory.exists() {
@@ -73,6 +74,14 @@ fn safe_path(name: &str) -> Result<PathBuf> {
 
 impl Project {
     pub fn export_portable_package(&self, destination: Option<&Path>) -> Result<PathBuf> {
+        self.export_portable_package_with_password(destination, None)
+    }
+
+    pub fn export_portable_package_with_password(
+        &self,
+        destination: Option<&Path>,
+        password: Option<&str>,
+    ) -> Result<PathBuf> {
         let target = match destination {
             Some(path) => {
                 if path.is_dir() {
@@ -103,7 +112,12 @@ impl Project {
         }
         let temporary = tempfile::tempdir()?;
         let database = self.db().backup_to(temporary.path())?;
-        let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
+        let password = password.map(str::trim).filter(|value| !value.is_empty());
+        let plain = FileOptions::default().compression_method(CompressionMethod::Deflated);
+        let options = match password {
+            Some(password) => plain.with_aes_encryption(AesMode::Aes256, password),
+            None => plain,
+        };
         let mut zip = ZipWriter::new(File::create(&target)?);
         let manifest = self.root().join(MANIFEST_FILE);
         if manifest.exists() {
@@ -132,6 +146,14 @@ impl Project {
     }
 
     pub fn import_portable_package(archive: &Path, destination: &Path) -> Result<PathBuf> {
+        Self::import_portable_package_with_password(archive, destination, None)
+    }
+
+    pub fn import_portable_package_with_password(
+        archive: &Path,
+        destination: &Path,
+        password: Option<&str>,
+    ) -> Result<PathBuf> {
         if destination.exists() {
             let mut entries = std::fs::read_dir(destination)?;
             if entries.next().is_some() {
@@ -143,11 +165,22 @@ impl Project {
         std::fs::create_dir_all(destination)?;
         let mut zip = ZipArchive::new(File::open(archive)?)
             .map_err(|error| IstoryaError::invalid_project(error.to_string()))?;
+        if zip.len() > MAX_ENTRIES {
+            return Err(IstoryaError::invalid_project(
+                "portable package has too many entries",
+            ));
+        }
         let mut total = 0_u64;
+        let password = password.map(str::trim).filter(|value| !value.is_empty());
         for index in 0..zip.len() {
-            let mut entry = zip
-                .by_index(index)
-                .map_err(|error| IstoryaError::invalid_project(error.to_string()))?;
+            let mut entry = match password {
+                Some(password) => zip
+                    .by_index_decrypt(index, password.as_bytes())
+                    .map_err(|error| IstoryaError::invalid_project(error.to_string()))?,
+                None => zip
+                    .by_index(index)
+                    .map_err(|error| IstoryaError::invalid_project(error.to_string()))?,
+            };
             total += entry.size();
             if total > MAX_ENTRY_BYTES {
                 return Err(IstoryaError::invalid_project(

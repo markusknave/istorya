@@ -1265,6 +1265,32 @@ fn import_portable_package(archive_path: String, destination: String) -> Result<
 }
 
 #[tauri::command]
+fn export_encrypted_portable_package(
+    state: State<'_, AppState>,
+    password: String,
+) -> Result<String> {
+    with_project(&state, |project| {
+        project
+            .export_portable_package_with_password(None, Some(&password))
+            .map(|path| path.to_string_lossy().to_string())
+    })
+}
+
+#[tauri::command]
+fn import_encrypted_portable_package(
+    archive_path: String,
+    destination: String,
+    password: String,
+) -> Result<String> {
+    Project::import_portable_package_with_password(
+        Path::new(&archive_path),
+        Path::new(&destination),
+        Some(&password),
+    )
+    .map(|path| path.to_string_lossy().to_string())
+}
+
+#[tauri::command]
 fn map_continuity(state: State<'_, AppState>) -> Result<Vec<MapContinuityIssue>> {
     with_project(&state, |project| project.map_continuity())
 }
@@ -1815,6 +1841,8 @@ pub fn run() {
             replace_map_state,
             export_portable_package,
             import_portable_package,
+            export_encrypted_portable_package,
+            import_encrypted_portable_package,
             get_backup_policy,
             set_backup_policy,
             run_full_backup,

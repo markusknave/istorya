@@ -27,6 +27,8 @@ Changelog. Versions follow semantic versioning once releases begin.
   150% text scaling checks.
 - Project export scope selector for whole project, current book, or current
   chapter across Markdown, DOCX, EPUB, HTML, PDF, and print output.
+- Password-protected portable transfer packages with ZIP AES-256 encryption,
+  entry count limits, size limits, and wrong-password rejection.
 - Spoiler audit report includes entity summaries, map markers, features,
   reader-export decisions, and AI-output decisions; AI language checks enforce
   the writing, grammar, and punctuation capabilities.

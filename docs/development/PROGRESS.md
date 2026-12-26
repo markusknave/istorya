@@ -93,7 +93,9 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
 - Import of Markdown, HTML, DOCX, EPUB, ODT, RTF, TXT, and PDF files as chapters;
   project exports to Markdown, DOCX, EPUB, HTML, PDF, and print/PDF with
   whole-project, current-book, or current-chapter scope; CSV history export;
-  portable `.istorya.zip` package export/import. EPUB, DOCX, and PDF exports
+  portable `.istorya.zip` package export/import with optional ZIP AES-256
+  password protection, entry count cap, uncompressed size cap, and path
+  containment. EPUB, DOCX, and PDF exports
   support an optional title page, table of contents, chapter numbering, running
   header, footer, and custom front matter; PDF replaces `{page}` and `{pages}`
   placeholders and supports Letter, A4, A5, and 6 x 9 page sizes with optional
@@ -140,8 +142,9 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
 - Settings includes a local-only diagnostic report with copy and manual GitHub
   issue actions.
 - Dedicated tests cover spoiler matrix, AI manager/opt-out, reader, canon, maps,
-  map scale, graphs, search, mentions, archive, backups, portable packages, and
-  sync pair/download/push/pull/conflict/auto-sync.
+  map scale, graphs, search, mentions, archive, backups, portable packages
+  including encrypted packages, and sync
+  pair/download/push/pull/conflict/auto-sync.
 - `pnpm release:validate` verifies APK signatures, hashes, universal ABI
   coverage, arm64-only packaging, and the Windows executable when present.
 - The Playwright accessibility spec verifies light and dark theme token contrast
@@ -174,8 +177,7 @@ offline language rules and broader browser spellcheck integration.
 
 ### Phase 5
 
-- Encrypted manual transfer packages (R-17.5), app lock/project password, and
-  optional encrypted backups (R-17.3).
+- App lock or project password and optional encrypted backups (R-17.3).
 - Additional book layout and front-matter templates.
 - AI-assisted structure proposals for imports with explicit approval (R-15.2).
 - Plugin execution remains post-MVP; the permission model, reserved schema, and
@@ -195,7 +197,8 @@ offline language rules and broader browser spellcheck integration.
 ## Limits
 
 - Project contents and sync credentials are not encrypted at rest; transport is
-  TLS and credentials live in app-private settings.
+  TLS and credentials live in app-private settings. Portable transfer packages
+  can be password encrypted; app lock and encrypted backups remain open.
 - Conflict review includes paragraph-level comparison and a paragraph merge
   builder; semantic/manual merge of arbitrary structural changes is still manual.
 - Plugins are post-MVP; no plugin execution or cache layer exists.

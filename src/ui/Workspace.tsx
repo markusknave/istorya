@@ -2423,6 +2423,44 @@ pre { overflow-x: auto; padding: 0.75rem; background: #f4f4f4; }
     }
   }
 
+  async function exportEncryptedPortablePackage() {
+    const password = window.prompt('Password for the encrypted portable package');
+    if (!password || password.trim() === '') {
+      return;
+    }
+    try {
+      const target = await api.exportEncryptedPortablePackage(password);
+      setMessage(`Encrypted portable package saved to ${target}.`);
+    } catch (error) {
+      setMessage(messageOf(error));
+    }
+  }
+
+  async function importEncryptedPortablePackage() {
+    const archive = window.prompt('Encrypted package path');
+    if (!archive) {
+      return;
+    }
+    const destination = window.prompt('Destination folder for the imported project');
+    if (!destination) {
+      return;
+    }
+    const password = window.prompt('Package password');
+    if (!password) {
+      return;
+    }
+    try {
+      const target = await api.importEncryptedPortablePackage(
+        archive,
+        destination,
+        password,
+      );
+      setMessage(`Imported project to ${target}. Open it from the library.`);
+    } catch (error) {
+      setMessage(messageOf(error));
+    }
+  }
+
   async function importPortablePackage() {
     const archive = window.prompt('Portable package path');
     if (!archive) {
@@ -5152,9 +5190,25 @@ pre { overflow-x: auto; padding: 0.75rem; background: #f4f4f4; }
               <button
                 type="button"
                 className="button button-quiet"
+                onClick={() => void exportEncryptedPortablePackage()}
+              >
+                Export encrypted package
+              </button>
+
+              <button
+                type="button"
+                className="button button-quiet"
                 onClick={() => void importPortablePackage()}
               >
                 Import package
+              </button>
+
+              <button
+                type="button"
+                className="button button-quiet"
+                onClick={() => void importEncryptedPortablePackage()}
+              >
+                Import encrypted package
               </button>
 
               <button

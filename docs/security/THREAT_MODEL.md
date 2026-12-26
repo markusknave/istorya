@@ -136,3 +136,7 @@ mitigations above.
   and TLS-authenticated; external AI processing remains opt-in and carries its
   own review. No telemetry or automatic upload exists.
 - Post-MVP collaboration (R-19.x) is outside this model until it is designed.
+- Portable transfer packages are user-selected archives: import enforces path
+  containment, entry count and uncompressed size caps, and project manifest
+  validation; optional password protection uses ZIP AES-256, while wrong or
+  missing passwords fail without opening the imported project.

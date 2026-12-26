@@ -3228,8 +3228,16 @@ export const browserApi: IstoryaApi = {
     fail('Portable project packages require the desktop application.');
   },
 
+  async exportEncryptedPortablePackage(): Promise<string> {
+    fail('Encrypted project packages require the desktop application.');
+  },
+
   async importPortablePackage(): Promise<string> {
     fail('Portable project packages require the desktop application.');
+  },
+
+  async importEncryptedPortablePackage(): Promise<string> {
+    fail('Encrypted project packages require the desktop application.');
   },
 
   async readerMap(profileId: string, mapId: string) {

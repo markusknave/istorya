@@ -53,3 +53,33 @@ fn portable_package_round_trips_manuscript_database_and_assets() {
         b"asset"
     );
 }
+
+#[test]
+fn encrypted_portable_package_requires_password() {
+    let dir = tempdir().unwrap();
+    let project =
+        Project::create(&dir.path().join("Salt Road"), "The Salt Road", "A. Writer").unwrap();
+    let archive = dir.path().join("protected.istorya.zip");
+    project
+        .export_portable_package_with_password(Some(&archive), Some("correct horse"))
+        .unwrap();
+
+    let no_password = dir.path().join("NoPassword");
+    assert!(Project::import_portable_package(&archive, &no_password).is_err());
+
+    let wrong_password = dir.path().join("WrongPassword");
+    assert!(
+        Project::import_portable_package_with_password(
+            &archive,
+            &wrong_password,
+            Some("wrong password"),
+        )
+        .is_err()
+    );
+
+    let destination = dir.path().join("Imported");
+    Project::import_portable_package_with_password(&archive, &destination, Some("correct horse"))
+        .unwrap();
+    let imported = Project::open(&destination).unwrap();
+    assert_eq!(imported.manifest().title, "The Salt Road");
+}
