@@ -466,7 +466,9 @@ R-16.7, R-19.1, R-19.2. They appear only in
 - [ ] CI cost optimized with no assumption of unlimited minutes (R-27.3) —
   evidence: document
 - [ ] Integrated updater with stable, beta, development channels and
-  user-confirmed installation (R-27.4) — evidence: manual check
+  user-confirmed installation (R-27.4) — implemented with signed channel
+  manifests, confirmation, and tests; evidence: manual check on a tagged release
+  pending
 - [ ] Required documentation set exists (R-28.1) — evidence: document
 - [ ] Documentation reflects the implementation; planned work not described as
   existing (R-28.2) — evidence: document
@@ -615,8 +617,9 @@ definitions. Nothing here is checked until the evidence exists.
 - [ ] Documentation set complete and accurate (R-26.5, R-28.1, R-28.2) —
   evidence: document
 - [ ] Packaging and release pipeline on GitHub Releases only, with CI cost
-  control and updater channels (R-1.3, R-27.2, R-27.3, R-27.4) — evidence: test
-  + document
+  control and updater channels (R-1.3, R-27.2, R-27.3, R-27.4) — release
+  workflow implemented for tagged desktop builds and channel manifests; first
+  tagged run and manual updater check pending; evidence: test + document
 - [ ] Android verification status recorded honestly against R-1.2 and R-25.2 —
   evidence: document
 - [ ] Phase 6 checklist items in Part A carry evidence (R-26.1) — evidence:

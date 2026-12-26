@@ -33,9 +33,15 @@ Changelog. Versions follow semantic versioning once releases begin.
 - Paragraph-level conflict comparisons and paragraph merge builder in conflict
   review.
 - Local-only diagnostics report in Settings with copy and GitHub issue actions.
- - Release artifact validation script for APK hashes, signatures, ABI coverage,
-   and the Windows executable, plus automated light and dark theme contrast and
-   150% text scaling checks.
+- Channel-aware desktop updater with stable, beta, and development channels,
+  signed update verification, and explicit confirmation before download or
+  installation.
+- Tag-driven desktop release workflow that builds signed bundles for Windows,
+  Linux, and macOS, publishes them to GitHub Releases, and updates rolling
+  channel manifests.
+- Release artifact validation script for APK hashes, signatures, ABI coverage,
+  and the Windows executable, plus automated light and dark theme contrast and
+  150% text scaling checks.
 - Playwright frontend coverage collection with `monocart-reporter`, CI artifact
   upload, and enforced statement, line, branch, and function thresholds.
 - Project export scope selector for whole project, current book, or current

@@ -15,6 +15,8 @@ import type {
   DetectedRuntime,
   SettingsPatch,
   Theme,
+  UpdateChannel,
+  UpdateInfo,
 } from '../platform/types';
 import { messageOf } from './format';
 import { ArrowLeftIcon } from './Icons';
@@ -79,6 +81,9 @@ export function SettingsScreen({
   const [newAppLockPassword, setNewAppLockPassword] = useState('');
   const [confirmAppLockPassword, setConfirmAppLockPassword] = useState('');
   const [appLockMessage, setAppLockMessage] = useState('');
+  const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
+  const [updateBusy, setUpdateBusy] = useState(false);
+  const [updateMessage, setUpdateMessage] = useState<string | null>(null);
 
   const diagnosticReport = [
     'Istorya 0.1.0 local diagnostics',
@@ -88,6 +93,7 @@ export function SettingsScreen({
     `Theme: ${settings.theme}`,
     `Reduced motion: ${settings.reducedMotion}`,
     `Low resource mode: ${settings.lowResourceMode}`,
+    `Update channel: ${settings.updateChannel}`,
     `Projects folder: ${settings.projectRoot}`,
     `Autosave: ${Math.round(settings.autosaveMs / 1000)}s`,
     `AI consent: ${settings.aiConsent}`,
@@ -108,6 +114,40 @@ export function SettingsScreen({
   useEffect(() => {
     setProjectRoot(settings.projectRoot);
   }, [settings.projectRoot]);
+
+  async function checkForUpdates() {
+    setError(null);
+    setUpdateBusy(true);
+    setUpdateInfo(null);
+    setUpdateMessage('Checking for updates…');
+    try {
+      const info = await api.updaterCheck(settings.updateChannel);
+      if (info) {
+        setUpdateInfo(info);
+        setUpdateMessage(`Istorya ${info.version} is available on the ${info.channel} channel.`);
+      } else {
+        setUpdateMessage('Istorya is up to date on this channel.');
+      }
+    } catch (failure) {
+      setError(messageOf(failure));
+      setUpdateMessage(null);
+    } finally {
+      setUpdateBusy(false);
+    }
+  }
+
+  async function installUpdate() {
+    setError(null);
+    setUpdateBusy(true);
+    setUpdateMessage('Downloading and installing the update. Istorya will restart when ready.');
+    try {
+      await api.updaterInstall(settings.updateChannel);
+    } catch (failure) {
+      setError(messageOf(failure));
+      setUpdateMessage('The update was not installed. The current version is unchanged.');
+      setUpdateBusy(false);
+    }
+  }
 
   async function update(patch: SettingsPatch) {
     setError(null);
@@ -1132,6 +1172,77 @@ export function SettingsScreen({
                 )}
               </section>
             </>
+          ) : null}
+        </section>
+
+        <section aria-labelledby="settings-updates">
+          <h2 id="settings-updates">Updates</h2>
+          <p className="hint">
+            Checks GitHub Releases for the selected channel. Installation always asks
+            for confirmation; Istorya never installs an update in the background.
+          </p>
+          <label className="field">
+            <span>Update channel</span>
+            <select
+              value={settings.updateChannel}
+              onChange={(event) =>
+                void update({ updateChannel: event.target.value as UpdateChannel })
+              }
+            >
+              <option value="stable">Stable</option>
+              <option value="beta">Beta</option>
+              <option value="development">Development</option>
+            </select>
+          </label>
+          <div className="row-actions">
+            <button
+              type="button"
+              className="button button-small"
+              onClick={() => void checkForUpdates()}
+              disabled={updateBusy}
+            >
+              {updateBusy && !updateInfo ? 'Checking…' : 'Check for updates'}
+            </button>
+          </div>
+          {updateMessage ? (
+            <p className="hint" role="status">
+              {updateMessage}
+            </p>
+          ) : null}
+          {updateInfo ? (
+            <div role="dialog" aria-label="Confirm update installation">
+              <p>
+                <strong>Istorya {updateInfo.version}</strong> is available. Current version:{' '}
+                {updateInfo.currentVersion}.
+              </p>
+              {updateInfo.notes ? <p>{updateInfo.notes}</p> : null}
+              {updateInfo.publishedAt ? (
+                <p className="hint">
+                  Published {new Date(updateInfo.publishedAt * 1000).toLocaleDateString()}
+                </p>
+              ) : null}
+              <div className="row-actions">
+                <button
+                  type="button"
+                  className="button"
+                  onClick={() => void installUpdate()}
+                  disabled={updateBusy}
+                >
+                  {updateBusy ? 'Installing…' : 'Download and install'}
+                </button>
+                <button
+                  type="button"
+                  className="button button-quiet"
+                  onClick={() => {
+                    setUpdateInfo(null);
+                    setUpdateMessage('Update postponed. The current version is unchanged.');
+                  }}
+                  disabled={updateBusy}
+                >
+                  Not now
+                </button>
+              </div>
+            </div>
           ) : null}
         </section>
 

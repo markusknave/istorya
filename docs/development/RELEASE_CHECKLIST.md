@@ -1,8 +1,18 @@
 # Release checklist
 
-Status: procedure. No release exists yet. Use this list for every release
-candidate and every stable release. Requirements: R-25.10, R-26.7, R-27.2,
-R-27.4, R-28.1.
+ Status: procedure. No release exists yet. Use this list for every release
+ candidate and every stable release. Requirements: R-25.10, R-26.7, R-27.2,
+ R-27.4, R-28.1.
+
+The release workflow is `.github/workflows/release.yml`, triggered by tags
+`v<version>` that match `package.json`, `src-tauri/tauri.conf.json`, and
+`src-tauri/Cargo.toml`. Stable tags use only `v<major>.<minor>.<patch>`; beta
+tags include `-beta` or `-rc`; development tags include `-alpha` or `-dev`.
+Repository configuration required once: variable `UPDATER_PUBKEY` (the minisign
+public key) and secrets `TAURI_SIGNING_PRIVATE_KEY` and
+`TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. The workflow publishes each tagged release
+and copies its `latest.json` to the rolling channel release tag
+`updater-stable`, `updater-beta`, or `updater-development`.
 
 ## Version and scope
 
@@ -65,7 +75,8 @@ R-27.4, R-28.1.
 
 - [ ] Installers and archives are built from the tagged commit.
 - [ ] Checksums are published next to artifacts.
-- [ ] Signatures exist for update packages, when signing is implemented.
+- [ ] Signatures exist for updater packages and `latest.json` merged the Linux,
+  Windows, and both macOS targets.
 - [ ] Artifacts contain no secrets, test projects, local paths, or build caches.
 - [ ] Download and install each artifact once from the release page.
 
@@ -75,8 +86,10 @@ R-27.4, R-28.1.
 - [ ] Upgrade and rollback instructions are included.
 - [ ] Known limitations match `docs/development/PROGRESS.md`.
 - [ ] GitHub Release is published only after the owner or release manager signs
-  off.
-- [ ] Post-release: verify update check from the previous stable version.
+   off.
+- [ ] Post-release: verify update check from the previous stable version, test
+  declining the update leaves the installed build unchanged, then confirm the
+  update on desktop; check the beta and development channel selectors as well.
 
 ## Rollback plan
 

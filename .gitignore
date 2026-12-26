@@ -4,6 +4,8 @@ target/
 src-tauri/target/
 src-tauri/gen/*
 !src-tauri/gen/android/
+src-tauri/tauri.release.conf.json
+coverage/
 .istorya/
 *.log
 .DS_Store

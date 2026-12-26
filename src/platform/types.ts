@@ -1,6 +1,7 @@
 export type Theme = 'light' | 'dark' | 'system';
 export type AiConsent = 'unset' | 'enabled' | 'disabled';
 export type DocType = 'book' | 'chapter' | 'scene';
+export type UpdateChannel = 'stable' | 'beta' | 'development';
 
 export interface AppSettings {
   schemaVersion: number;
@@ -11,6 +12,7 @@ export interface AppSettings {
   lowResourceMode: boolean;
   autosaveMs: number;
   reducedMotion: boolean;
+  updateChannel: UpdateChannel;
   syncServer: string | null;
   syncCaPem: string | null;
   syncDeviceToken: string | null;
@@ -26,11 +28,20 @@ export interface SettingsPatch {
   lowResourceMode?: boolean;
   autosaveMs?: number;
   reducedMotion?: boolean;
+  updateChannel?: UpdateChannel;
   syncServer?: string | null;
   syncCaPem?: string | null;
   syncDeviceToken?: string | null;
   syncDeviceId?: string | null;
   syncDeviceName?: string | null;
+}
+
+export interface UpdateInfo {
+  currentVersion: string;
+  version: string;
+  notes: string | null;
+  publishedAt: number | null;
+  channel: UpdateChannel;
 }
 
 export interface AiStatus {

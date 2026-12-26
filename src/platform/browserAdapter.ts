@@ -62,6 +62,8 @@ import type {
   SearchHit,
   SearchResults,
   SettingsPatch,
+  UpdateChannel,
+  UpdateInfo,
   UpdateEntityInput,
   UpdateEntityTypeInput,
   VersionInfo,
@@ -77,6 +79,24 @@ import type { IstoryaApi } from './ipc';
 
 const STORAGE_KEY = 'istorya.browser.v1';
 const SETTINGS_SCHEMA_VERSION = 1;
+const PREVIEW_VERSION = '0.1.0';
+const UPDATE_MANIFESTS: Record<UpdateChannel, string> = {
+  stable: 'https://github.com/markusknave/istorya/releases/download/updater-stable/latest.json',
+  beta: 'https://github.com/markusknave/istorya/releases/download/updater-beta/latest.json',
+  development: 'https://github.com/markusknave/istorya/releases/download/updater-development/latest.json',
+};
+
+function compareVersions(left: string, right: string): number {
+  const leftParts = left.replace(/^v/, '').split('-')[0]!.split('.').map((value) => Number(value) || 0);
+  const rightParts = right.replace(/^v/, '').split('-')[0]!.split('.').map((value) => Number(value) || 0);
+  for (let index = 0; index < Math.max(leftParts.length, rightParts.length); index += 1) {
+    const leftPart = leftParts[index] ?? 0;
+    const rightPart = rightParts[index] ?? 0;
+    if (leftPart > rightPart) return 1;
+    if (leftPart < rightPart) return -1;
+  }
+  return 0;
+}
 
 interface BrowserDoc {
   id: string;
@@ -871,6 +891,7 @@ function defaultSettings(): AppSettings {
     lowResourceMode: false,
     autosaveMs: 5000,
     reducedMotion: false,
+    updateChannel: 'stable',
     syncServer: null,
     syncCaPem: null,
     syncDeviceToken: null,
@@ -1301,6 +1322,52 @@ export const browserApi: IstoryaApi = {
     return { ...getState().settings };
   },
 
+  async updaterCheck(channel: UpdateChannel): Promise<UpdateInfo | null> {
+    let response: Response;
+    try {
+      response = await fetch(UPDATE_MANIFESTS[channel], {
+        headers: { Accept: 'application/json' },
+      });
+    } catch {
+      fail('Could not reach the update channel. Check your connection and try again.');
+    }
+    if (response.status === 204 || response.status === 404) {
+      return null;
+    }
+    if (!response.ok) {
+      fail(`Update check failed with status ${response.status}.`);
+    }
+    const manifest = (await response.json()) as {
+      version?: unknown;
+      notes?: unknown;
+      pub_date?: unknown;
+    };
+    if (typeof manifest.version !== 'string' || manifest.version.trim() === '') {
+      fail('The update channel returned an invalid manifest.');
+    }
+    if (compareVersions(manifest.version, PREVIEW_VERSION) <= 0) {
+      return null;
+    }
+    let publishedAt: number | null = null;
+    if (typeof manifest.pub_date === 'string') {
+      const parsed = Date.parse(manifest.pub_date);
+      if (Number.isFinite(parsed)) {
+        publishedAt = Math.floor(parsed / 1000);
+      }
+    }
+    return {
+      currentVersion: PREVIEW_VERSION,
+      version: manifest.version,
+      notes: typeof manifest.notes === 'string' ? manifest.notes : null,
+      publishedAt,
+      channel,
+    };
+  },
+
+  async updaterInstall(): Promise<void> {
+    fail('Updates install only in the desktop application.');
+  },
+
   async updateSettings(patch: SettingsPatch) {
     const current = getState().settings;
     const merged: AppSettings = {
@@ -1316,6 +1383,7 @@ export const browserApi: IstoryaApi = {
         : {}),
       ...(patch.autosaveMs !== undefined ? { autosaveMs: patch.autosaveMs } : {}),
       ...(patch.reducedMotion !== undefined ? { reducedMotion: patch.reducedMotion } : {}),
+      ...(patch.updateChannel !== undefined ? { updateChannel: patch.updateChannel } : {}),
     };
     merged.autosaveMs = Math.min(30_000, Math.max(1_000, merged.autosaveMs));
     if (merged.projectRoot.trim() === '') {

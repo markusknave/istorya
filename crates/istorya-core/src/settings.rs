@@ -1,6 +1,7 @@
 use crate::ai::AiConsent;
 use crate::error::{IstoryaError, Result};
 use crate::paths::atomic_write;
+use crate::updater::UpdateChannel;
 use argon2::Argon2;
 use argon2::password_hash::{
     PasswordHash, PasswordHasher, PasswordVerifier, SaltString, rand_core::OsRng,
@@ -43,6 +44,8 @@ pub struct AppSettings {
     #[serde(default)]
     pub reduced_motion: bool,
     #[serde(default)]
+    pub update_channel: UpdateChannel,
+    #[serde(default)]
     pub sync_server: Option<String>,
     #[serde(default)]
     pub sync_ca_pem: Option<String>,
@@ -80,6 +83,7 @@ impl Default for AppSettings {
             low_resource_mode: false,
             autosave_ms: DEFAULT_AUTOSAVE_MS,
             reduced_motion: false,
+            update_channel: UpdateChannel::Stable,
             sync_server: None,
             sync_ca_pem: None,
             sync_device_token: None,
@@ -115,6 +119,7 @@ pub struct SettingsPatch {
     pub low_resource_mode: Option<bool>,
     pub autosave_ms: Option<u32>,
     pub reduced_motion: Option<bool>,
+    pub update_channel: Option<UpdateChannel>,
     #[serde(default)]
     pub sync_server: Option<Option<String>>,
     #[serde(default)]
@@ -149,6 +154,9 @@ impl SettingsPatch {
         }
         if let Some(value) = self.reduced_motion {
             settings.reduced_motion = value;
+        }
+        if let Some(value) = self.update_channel {
+            settings.update_channel = value;
         }
         if let Some(value) = self.sync_server {
             settings.sync_server = value;

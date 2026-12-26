@@ -10,11 +10,11 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
 | Phase | Status | Evidence |
 |---|---|---|
 | 1. Core foundation | Implementation complete; exit checklist open | Core and shell build, tests and CI pass; Linux, Windows, and macOS desktop shell checks pass; Android debug/release builds exist; sync, backup, and local diagnostics foundations exist. Remaining Phase 1 scope: multiple workspace folders, native folder picker, and project locking. |
-| 2. Writing and knowledge | Implemented and tested | Schema v17, editor, rich mode, layouts, statistics, canon, versions, external-change review, search, wiki, templates, mentions, links, deletion policies |
+| 2. Writing and knowledge | Implemented and tested | Schema v21, editor, rich mode, layouts, statistics, canon, versions, external-change review, search, wiki, templates, mentions, links, deletion policies |
 | 3. Story intelligence and spoiler protection | Implemented and tested | Reader profiles, progression, nested reveal conditions, manual overrides and audit log, reader-safe search and exports, bookmarks, annotations, reader-filtered graph/map, local AI manager, permissions, evaluations, spoiler matrix tests, progression-impact preview, offline language scanner |
-| 4. Visual worldbuilding | Implemented core surfaces; advanced map tooling open | Seven graph presets and five layouts, bidirectional wiki edge editing, maps with parent maps, markers, layers, terrain/river/road features and presets, backgrounds, square and hex grids with scale, snapshot comparison and layer restore, continuity checks, rich exports, reader filtering, undo/redo |
-| 5. Portability and customization | Sync and data portability largely implemented; encryption and advanced production open | Desktop TLS host, QR pairing, all-project sharing, automatic download/publish sync, push/pull, conflict copies and review, backup policy/full backups, archive retention/restore, portable packages, import for nine formats, project and reader exports, book front matter and trim/bleed PDF options |
-| 6. Stabilization and release | In progress | CI runs Rust format, clippy, tests, cargo audit, frontend checks, Playwright, frontend and Rust coverage, and Tauri shell format/clippy on Linux, Windows, and macOS; contrast and 150% text scaling checks run; artifact validation exists; performance, updater, release packaging, manual accessibility, and owner sign-off remain |
+| 4. Visual worldbuilding | Implemented and automated-tested; tablet hardware check open | Seven graph presets and five layouts, maps with markers, layers, groups, blend modes, terrain presets and textures, pressure-aware strokes, square and hex grids, templates, attribution records, snapshots with compare and layer restore, continuity checks, rich exports, reader filtering, undo/redo |
+| 5. Portability and customization | Implemented and tested; post-MVP plugin execution deferred | Desktop sync, conflict review, encrypted portable packages and backups, scheduled encryption key, app lock, archive retention, import for nine formats, approval-gated import proposals, book templates and PDF layout options |
+| 6. Stabilization and release | Release pipeline and updater implemented; final manual checks and owner sign-off open | CI runs Rust and Tauri checks, audits, Playwright coverage thresholds, and artifact validation; tag release workflow packages desktop bundles and channel manifests; updater channel selection and confirmation are tested; target-hardware performance, manual accessibility, security review, first tagged release, and owner sign-off remain |
 
 ## Implemented now
 
@@ -150,9 +150,9 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
 ### Verification and CI
 
 - CI runs `cargo fmt --check`, clippy, workspace tests, Rust coverage output via
-  `cargo llvm-cov`, frontend dependency audit, typecheck/build, Rust dependency
-  audit, 85 Playwright tests, and desktop shell format and clippy checks on
-  Ubuntu, Windows, and macOS.
+  `cargo llvm-cov`, frontend dependency audit, typecheck/build, 89 Playwright
+  tests with frontend coverage thresholds, and desktop shell format and clippy
+  checks on Ubuntu, Windows, and macOS.
 - Settings includes a local-only diagnostic report with copy and manual GitHub
   issue actions.
 - Dedicated tests cover spoiler matrix, AI manager/opt-out, reader, canon, maps,
@@ -166,9 +166,9 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
   text.
 - The accessibility spec also verifies the workspace remains usable with no
   horizontal document overflow at 150% root text scaling.
-- Final local gate run on 2026-12-26: Rust tests, clippy, `pnpm typecheck`,
-  `pnpm build`, 85 Playwright tests, Android release builds, and Windows release
-  build passed.
+- Final local gate run on 2026-12-27: Rust tests, clippy, `pnpm typecheck`,
+  `pnpm build`, 89 Playwright tests, Android release builds, and Windows
+  release build passed after the updater and release workflow wave.
 
 ## Remaining work
 
@@ -194,7 +194,8 @@ offline language rules and broader browser spellcheck integration.
 
 ### Phase 6
 
-- Cross-platform release packaging and updater channels (R-27.4).
+- First tagged release run and manual updater verification on a previous
+  installed build.
 - Target-hardware startup, memory, and broader performance measurements; a
   development core baseline is recorded in `TESTING_STRATEGY.md`, and current
   tests cover series-scale and map-scale budgets.
@@ -215,7 +216,8 @@ offline language rules and broader browser spellcheck integration.
 - Conflict review includes paragraph-level comparison and a paragraph merge
   builder; semantic/manual merge of arbitrary structural changes is still manual.
 - Plugins are post-MVP; no plugin execution or cache layer exists.
-- Desktop installers and updater channels are not released; test APKs are signed
+- Desktop installers and updater channels have a tag-driven release workflow
+  but no tagged release or update has been published yet; test APKs are signed
   with the debug certificate.
 - The Docker emulator and physical Android device cover the main UI flow, but
   rotation, tablets, hardware camera edge cases, and all three desktop OS

@@ -68,6 +68,8 @@ import type {
   RecoveryView,
   RelationshipView,
   SettingsPatch,
+  UpdateChannel,
+  UpdateInfo,
   SearchResults,
   SpoilerAuditView,
   SpoilerDecisionView,
@@ -89,6 +91,8 @@ import type {
 export interface IstoryaApi {
   getSettings(): Promise<AppSettings>;
   updateSettings(patch: SettingsPatch): Promise<AppSettings>;
+  updaterCheck(channel: UpdateChannel): Promise<UpdateInfo | null>;
+  updaterInstall(channel: UpdateChannel): Promise<void>;
   appLockStatus(): Promise<boolean>;
   setAppLockPassword(password: string, currentPassword?: string | null): Promise<boolean>;
   verifyAppLockPassword(password: string): Promise<boolean>;
@@ -318,8 +322,11 @@ export function isTauri(): boolean {
 
 export const tauriApi: IstoryaApi = {
   getSettings: () => invoke<AppSettings>('get_settings'),
-  updateSettings: (patch: SettingsPatch) =>
-    invoke<AppSettings>('update_settings', { patch }),
+  updateSettings: (patch: SettingsPatch) => invoke<AppSettings>('update_settings', { patch }),
+  updaterCheck: (channel: UpdateChannel) =>
+    invoke<UpdateInfo | null>('updater_check', { channel }),
+  updaterInstall: (channel: UpdateChannel) =>
+    invoke<void>('updater_install', { channel }),
   appLockStatus: () => invoke<boolean>('app_lock_status'),
   setAppLockPassword: (password: string, currentPassword?: string | null) =>
     invoke<boolean>('set_app_lock_password', {

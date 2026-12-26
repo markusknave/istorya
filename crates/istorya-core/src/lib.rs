@@ -23,5 +23,6 @@ pub mod reader;
 pub mod recovery;
 pub mod settings;
 pub mod sync;
+pub mod updater;
 pub mod versions;
 pub mod wiki;

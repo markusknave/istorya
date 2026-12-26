@@ -259,8 +259,14 @@ audit via `cargo audit`; and desktop shell format and clippy checks on Ubuntu,
 Windows, and macOS.
 `scripts/validate-release-artifacts.sh` (`pnpm release:validate`) validates APK
 hashes, signatures, ABI contents, and the Windows executable when built.
-Static-analysis hardening beyond clippy, updater validation, and release
-packaging remain work for Phase 6. Release gates before
-any GitHub Release (R-25.10): critical tests pass, no unresolved critical or
-high security findings, migrations and backups validated, builds produced,
-spoiler suite green, and documentation updated to match the release (R-28.2).
+`.github/workflows/release.yml` runs release preflight checks on version tags and
+packages desktop bundles on Windows, Linux, and both macOS architectures through
+`tauri-action`. It publishes GitHub Releases, uploads signed updater artifacts,
+and copies each merged `latest.json` to the rolling `updater-stable`,
+`updater-beta`, or `updater-development` channel release. Settings tests cover
+channel selection, manifest changes, explicit confirmation, declining without
+installation, and channel persistence. Static-analysis hardening beyond clippy
+and a first tagged release run remain open. Release gates before any GitHub
+Release (R-25.10): critical tests pass, no unresolved critical or high security
+findings, migrations and backups validated, builds produced, spoiler suite green,
+and documentation updated to match the release (R-28.2).

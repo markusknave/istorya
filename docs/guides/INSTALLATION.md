@@ -1,9 +1,11 @@
 # Installation
 
-Status: developer setup for the Phase 1 tree, written 2026-11-29. This guide
-covers building the open-source project from source. End-user installers ship
-through GitHub Releases (R-1.3) once release packaging exists (PLANNED,
-R-27.2). Requirements: R-3.1, R-3.2, R-3.3, R-26.5.
+ Status: pre-release setup guide. This guide covers building the open-source
+ project from source. End-user desktop installers are produced by
+ `.github/workflows/release.yml` and published through GitHub Releases (R-1.3,
+ R-27.2); no tagged release has been published yet. In Settings, Updates checks
+ the stable, beta, or development channel and asks before installing.
+ Requirements: R-3.1, R-3.2, R-3.3, R-26.5, R-27.4.
 
 ## What you need
 

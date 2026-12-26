@@ -30,6 +30,7 @@ use istorya_core::reader::{
 };
 use istorya_core::settings::{AppSettings, SettingsPatch, SettingsStore};
 use istorya_core::sync::{read_sync_state, ProjectManifest};
+use istorya_core::updater::UpdateChannel;
 use istorya_core::versions::VersionInfo;
 use istorya_core::wiki::{
     DeleteEntityOptions, EntityDetail, EntityReferenceView, EntitySummary, EntityType,
@@ -54,6 +55,16 @@ use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use tauri::State;
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct UpdateInfoView {
+    current_version: String,
+    version: String,
+    notes: Option<String>,
+    published_at: Option<i64>,
+    channel: UpdateChannel,
+}
 
 struct AppState {
     settings: Mutex<SettingsStore>,
@@ -110,6 +121,92 @@ fn with_project<T>(state: &AppState, action: impl FnOnce(&Project) -> Result<T>)
         .as_ref()
         .ok_or_else(|| IstoryaError::invalid_project("open a project first"))?;
     action(project)
+}
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+fn update_endpoint(channel: UpdateChannel) -> Result<url::Url> {
+    channel
+        .manifest_url()
+        .parse()
+        .map_err(|error| IstoryaError::io(format!("invalid update endpoint: {error}")))
+}
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+fn build_updater(
+    app: &tauri::AppHandle,
+    channel: UpdateChannel,
+) -> Result<tauri_plugin_updater::Updater> {
+    use tauri_plugin_updater::UpdaterExt;
+    let endpoint = update_endpoint(channel)?;
+    app.updater_builder()
+        .endpoints(vec![endpoint])
+        .map_err(|error| IstoryaError::io(format!("update endpoint rejected: {error}")))?
+        .timeout(std::time::Duration::from_secs(30))
+        .build()
+        .map_err(|error| IstoryaError::io(format!("updater unavailable: {error}")))
+}
+
+#[tauri::command]
+async fn updater_check(
+    app: tauri::AppHandle,
+    channel: UpdateChannel,
+) -> Result<Option<UpdateInfoView>> {
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    {
+        let updater = build_updater(&app, channel)?;
+        let update = updater
+            .check()
+            .await
+            .map_err(|error| IstoryaError::io(format!("update check failed: {error}")))?;
+        Ok(update.map(|update| UpdateInfoView {
+            current_version: update.current_version,
+            version: update.version,
+            notes: update.body,
+            published_at: update.date.map(|date| date.unix_timestamp()),
+            channel,
+        }))
+    }
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    {
+        let _ = app;
+        let _ = channel;
+        Err(IstoryaError::invalid_input(
+            "updates are managed by the app store on mobile",
+        ))
+    }
+}
+
+#[tauri::command]
+async fn updater_install(app: tauri::AppHandle, channel: UpdateChannel) -> Result<()> {
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    {
+        let updater = build_updater(&app, channel)?;
+        let update = updater
+            .check()
+            .await
+            .map_err(|error| IstoryaError::io(format!("update check failed: {error}")))?
+            .ok_or_else(|| IstoryaError::not_found("no update is available for this channel"))?;
+        update
+            .download_and_install(|_, _| {}, || {})
+            .await
+            .map_err(|error| IstoryaError::io(format!("update install failed: {error}")))?;
+        #[cfg(windows)]
+        {
+            Ok(())
+        }
+        #[cfg(not(windows))]
+        {
+            app.restart();
+        }
+    }
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    {
+        let _ = app;
+        let _ = channel;
+        Err(IstoryaError::invalid_input(
+            "updates are managed by the app store on mobile",
+        ))
+    }
 }
 
 #[tauri::command]
@@ -1807,6 +1904,8 @@ pub fn run() {
     let builder = tauri::Builder::default();
     #[cfg(any(target_os = "android", target_os = "ios"))]
     let builder = builder.plugin(tauri_plugin_barcode_scanner::init());
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     builder
         .setup(|app| {
             use tauri::Manager;
@@ -1838,6 +1937,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_settings,
             update_settings,
+            updater_check,
+            updater_install,
             app_lock_status,
             set_app_lock_password,
             verify_app_lock_password,
