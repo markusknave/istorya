@@ -37,6 +37,16 @@ pub struct AppSettings {
     pub autosave_ms: u32,
     #[serde(default)]
     pub reduced_motion: bool,
+    #[serde(default)]
+    pub sync_server: Option<String>,
+    #[serde(default)]
+    pub sync_ca_pem: Option<String>,
+    #[serde(default)]
+    pub sync_device_token: Option<String>,
+    #[serde(default)]
+    pub sync_device_id: Option<String>,
+    #[serde(default)]
+    pub sync_device_name: Option<String>,
 }
 
 fn schema_version() -> u32 {
@@ -65,6 +75,11 @@ impl Default for AppSettings {
             low_resource_mode: false,
             autosave_ms: DEFAULT_AUTOSAVE_MS,
             reduced_motion: false,
+            sync_server: None,
+            sync_ca_pem: None,
+            sync_device_token: None,
+            sync_device_id: None,
+            sync_device_name: None,
         }
     }
 }
@@ -95,6 +110,16 @@ pub struct SettingsPatch {
     pub low_resource_mode: Option<bool>,
     pub autosave_ms: Option<u32>,
     pub reduced_motion: Option<bool>,
+    #[serde(default)]
+    pub sync_server: Option<Option<String>>,
+    #[serde(default)]
+    pub sync_ca_pem: Option<Option<String>>,
+    #[serde(default)]
+    pub sync_device_token: Option<Option<String>>,
+    #[serde(default)]
+    pub sync_device_id: Option<Option<String>>,
+    #[serde(default)]
+    pub sync_device_name: Option<Option<String>>,
 }
 
 impl SettingsPatch {
@@ -119,6 +144,21 @@ impl SettingsPatch {
         }
         if let Some(value) = self.reduced_motion {
             settings.reduced_motion = value;
+        }
+        if let Some(value) = self.sync_server {
+            settings.sync_server = value;
+        }
+        if let Some(value) = self.sync_ca_pem {
+            settings.sync_ca_pem = value;
+        }
+        if let Some(value) = self.sync_device_token {
+            settings.sync_device_token = value;
+        }
+        if let Some(value) = self.sync_device_id {
+            settings.sync_device_id = value;
+        }
+        if let Some(value) = self.sync_device_name {
+            settings.sync_device_name = value;
         }
     }
 }
@@ -160,6 +200,11 @@ impl SettingsStore {
         let settings = settings.clone().normalised()?;
         let text = serde_json::to_string_pretty(&settings)?;
         atomic_write(&self.path, format!("{text}\n").as_bytes())?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&self.path, std::fs::Permissions::from_mode(0o600))?;
+        }
         Ok(settings)
     }
 

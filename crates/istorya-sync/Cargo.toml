@@ -1,0 +1,32 @@
+[package]
+name = "istorya-sync"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "LAN pairing and project synchronization for Istorya"
+rust-version = "1.85"
+
+[dependencies]
+chrono = { version = "0.4", features = ["serde"] }
+hex = "0.4"
+istorya-core = { path = "../istorya-core" }
+rand = "0.9"
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "stream"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs"] }
+rustls-pemfile = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+tempfile = "3"
+thiserror = "2"
+tokio = { version = "1", features = ["fs", "io-util", "net", "rt-multi-thread", "sync", "time"] }
+uuid = { version = "1", features = ["v4"] }
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+axum = "0.8"
+axum-server = { version = "0.8", features = ["tls-rustls"] }
+local-ip-address = "0.6"
+rcgen = { version = "0.14", features = ["pem", "x509-parser"] }
+
+[dev-dependencies]
+tempfile = "3"

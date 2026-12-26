@@ -1,0 +1,326 @@
+import type { MapView } from '../platform/types';
+import { readMapGrid } from './mapGrid';
+
+export type MapExportFormat = 'svg' | 'png' | 'jpeg' | 'pdf';
+
+const MAX_PIXELS = 4096;
+
+function styles(): {
+  background: string;
+  grid: string;
+  marker: string;
+  text: string;
+} {
+  const sheet = getComputedStyle(document.documentElement);
+  return {
+    background: sheet.getPropertyValue('--surface').trim() || '#ffffff',
+    grid: sheet.getPropertyValue('--border-strong').trim() || '#94a3b8',
+    marker: sheet.getPropertyValue('--accent').trim() || '#2563eb',
+    text: sheet.getPropertyValue('--fg').trim() || '#111827',
+  };
+}
+
+
+function safeLabel(value: string): string {
+  return value.replace(/[&<>"']/g, (character) => {
+    switch (character) {
+      case '&':
+        return '&amp;';
+      case '<':
+        return '&lt;';
+      case '>':
+        return '&gt;';
+      case '"':
+        return '&quot;';
+      default:
+        return '&#39;';
+    }
+  });
+}
+
+function download(blob: Blob, title: string, extension: string): void {
+  const anchor = document.createElement('a');
+  anchor.href = URL.createObjectURL(blob);
+  anchor.download = `${title.replace(/[^\w -]+/g, '').replace(/\s+/g, '-').toLowerCase() || 'map'}.${extension}`;
+  anchor.click();
+  window.setTimeout(() => URL.revokeObjectURL(anchor.href), 1000);
+}
+
+function mapSvg(map: MapView, background?: string): string {
+  const palette = styles();
+  const gridSettings = readMapGrid(map.grid);
+  const size = gridSettings.size;
+  const grid: string[] = [];
+  if (gridSettings.visible) {
+    for (let x = size; x < map.width; x += size) {
+      grid.push(`<line x1="${x}" y1="0" x2="${x}" y2="${map.height}" />`);
+    }
+    for (let y = size; y < map.height; y += size) {
+      grid.push(`<line x1="0" y1="${y}" x2="${map.width}" y2="${y}" />`);
+    }
+  }
+  const features = (map.features ?? [])
+    .map((feature) => {
+      const points = feature.points.map(([x, y]) => `${x},${y}`).join(' ');
+      const labelX =
+        feature.points.reduce((total, [x]) => total + x, 0) / Math.max(feature.points.length, 1);
+      const labelY =
+        feature.points.reduce((total, [, y]) => total + y, 0) / Math.max(feature.points.length, 1);
+      const shape =
+        feature.kind === 'terrain'
+          ? `<polygon points="${points}" fill="${safeLabel(feature.color)}" fill-opacity="0.38" stroke="${safeLabel(feature.color)}" stroke-width="3" />`
+          : `<polyline points="${points}" fill="none" stroke="${safeLabel(feature.color)}" stroke-width="${feature.kind === 'river' ? 8 : 4}" stroke-linecap="round" stroke-linejoin="round" />`;
+      return `${shape}<text x="${labelX}" y="${labelY}" text-anchor="middle" fill="${safeLabel(feature.color)}" font-family="sans-serif" font-size="18" font-weight="600">${safeLabel(feature.label)}</text>`;
+    })
+    .join('\n');
+  const markers = map.markers
+    .map(
+      (marker) => `<g>
+  <circle cx="${marker.x}" cy="${marker.y}" r="18" fill="${palette.marker}" stroke="${palette.background}" stroke-width="3" />
+  <text x="${marker.x}" y="${marker.y + 34}" text-anchor="middle" fill="${palette.text}" font-family="sans-serif" font-size="22" font-weight="600">${safeLabel(marker.label)}</text>
+</g>`,
+    )
+    .join('\n');
+  const image = background
+    ? `<image href="${safeLabel(background)}" width="${map.width}" height="${map.height}" preserveAspectRatio="none" />`
+    : '';
+  const scale = gridSettings.scale > 0
+    ? `<g transform="translate(28 ${map.height - 36})">
+  <rect x="-12" y="-40" width="${Math.max(size + 24, 140)}" height="58" rx="6" fill="${palette.background}" fill-opacity="0.82" stroke="${palette.grid}" />
+  <text x="0" y="-20" fill="${palette.text}" font-family="sans-serif" font-size="16" font-weight="600">${gridSettings.scale} ${safeLabel(gridSettings.unit)}</text>
+  <line x1="0" y1="0" x2="${size}" y2="0" stroke="${palette.text}" stroke-width="3" />
+  <line x1="0" y1="-6" x2="0" y2="6" stroke="${palette.text}" stroke-width="3" />
+  <line x1="${size}" y1="-6" x2="${size}" y2="6" stroke="${palette.text}" stroke-width="3" />
+</g>`
+    : '';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${map.width} ${map.height}" width="${map.width}" height="${map.height}">
+<rect width="${map.width}" height="${map.height}" fill="${palette.background}" />
+${image}
+<g stroke="${palette.grid}" stroke-width="1" opacity="0.25">${grid.join('')}</g>
+${features}
+${scale}
+${markers}
+</svg>`;
+}
+
+function loadImage(url: string): Promise<HTMLImageElement> {
+  const { promise, resolve, reject } = Promise.withResolvers<HTMLImageElement>();
+  const image = new Image();
+  image.onload = () => resolve(image);
+  image.onerror = () => reject(new Error('Unable to load the map background.'));
+  image.src = url;
+  return promise;
+}
+
+async function renderCanvas(map: MapView, background?: string): Promise<HTMLCanvasElement> {
+  const scale = Math.min(1, MAX_PIXELS / Math.max(map.width, map.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(map.width * scale);
+  canvas.height = Math.round(map.height * scale);
+  const context = canvas.getContext('2d');
+  if (!context) {
+    throw new Error('Canvas rendering is unavailable.');
+  }
+  const palette = styles();
+  context.scale(scale, scale);
+  context.fillStyle = palette.background;
+  context.fillRect(0, 0, map.width, map.height);
+  if (background) {
+    context.drawImage(await loadImage(background), 0, 0, map.width, map.height);
+  }
+  const gridSettings = readMapGrid(map.grid);
+  const size = gridSettings.size;
+  context.strokeStyle = palette.grid;
+  context.globalAlpha = 0.25;
+  context.lineWidth = 1;
+  if (gridSettings.visible) {
+    for (let x = size; x < map.width; x += size) {
+      context.beginPath();
+      context.moveTo(x, 0);
+      context.lineTo(x, map.height);
+      context.stroke();
+    }
+    for (let y = size; y < map.height; y += size) {
+      context.beginPath();
+      context.moveTo(0, y);
+      context.lineTo(map.width, y);
+      context.stroke();
+    }
+  }
+  context.globalAlpha = 1;
+  for (const feature of map.features ?? []) {
+    context.beginPath();
+    feature.points.forEach(([x, y], index) => {
+      if (index === 0) {
+        context.moveTo(x, y);
+      } else {
+        context.lineTo(x, y);
+      }
+    });
+    if (feature.kind === 'terrain') {
+      context.closePath();
+      context.globalAlpha = 0.38;
+      context.fillStyle = feature.color;
+      context.fill();
+      context.globalAlpha = 1;
+      context.lineWidth = 3;
+      context.strokeStyle = feature.color;
+      context.stroke();
+    } else {
+      context.lineWidth = feature.kind === 'river' ? 8 : 4;
+      context.strokeStyle = feature.color;
+      context.lineCap = 'round';
+      context.lineJoin = 'round';
+      context.stroke();
+    }
+    const labelX =
+      feature.points.reduce((total, [x]) => total + x, 0) / Math.max(feature.points.length, 1);
+    const labelY =
+      feature.points.reduce((total, [, y]) => total + y, 0) / Math.max(feature.points.length, 1);
+    context.fillStyle = feature.color;
+    context.font = '600 18px sans-serif';
+    context.textAlign = 'center';
+    context.fillText(feature.label, labelX, labelY);
+  }
+  if (gridSettings.scale > 0) {
+    const baseX = 28;
+    const baseY = map.height - 36;
+    context.globalAlpha = 0.82;
+    context.fillStyle = palette.background;
+    context.strokeStyle = palette.grid;
+    context.lineWidth = 1;
+    context.fillRect(baseX - 12, baseY - 40, Math.max(size + 24, 140), 58);
+    context.strokeRect(baseX - 12, baseY - 40, Math.max(size + 24, 140), 58);
+    context.globalAlpha = 1;
+    context.fillStyle = palette.text;
+    context.font = '600 16px sans-serif';
+    context.textAlign = 'left';
+    context.fillText(`${gridSettings.scale} ${gridSettings.unit}`, baseX, baseY - 20);
+    context.lineWidth = 3;
+    context.strokeStyle = palette.text;
+    context.beginPath();
+    context.moveTo(baseX, baseY);
+    context.lineTo(baseX + size, baseY);
+    context.moveTo(baseX, baseY - 6);
+    context.lineTo(baseX, baseY + 6);
+    context.moveTo(baseX + size, baseY - 6);
+    context.lineTo(baseX + size, baseY + 6);
+    context.stroke();
+  }
+  for (const marker of map.markers) {
+    context.beginPath();
+    context.arc(marker.x, marker.y, 18, 0, Math.PI * 2);
+    context.fillStyle = palette.marker;
+    context.fill();
+    context.lineWidth = 3;
+    context.strokeStyle = palette.background;
+    context.stroke();
+    context.fillStyle = palette.text;
+    context.font = '600 22px sans-serif';
+    context.textAlign = 'center';
+    context.fillText(marker.label, marker.x, marker.y + 34);
+  }
+  return canvas;
+}
+
+function canvasBlob(canvas: HTMLCanvasElement, type: string, quality?: number): Promise<Blob> {
+  const { promise, resolve, reject } = Promise.withResolvers<Blob>();
+  canvas.toBlob(
+    (blob) => (blob ? resolve(blob) : reject(new Error('Export failed.'))),
+    type,
+    quality,
+  );
+  return promise;
+}
+
+function binaryFromBase64(value: string): Uint8Array {
+  const binary = atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+  return bytes;
+}
+
+function pdfFromJpeg(
+  jpeg: Uint8Array,
+  width: number,
+  height: number,
+): Blob {
+  const encoder = new TextEncoder();
+  const chunks: Uint8Array[] = [];
+  const offsets: number[] = [];
+  let length = 0;
+  function push(chunk: Uint8Array | string): void {
+    const bytes = typeof chunk === 'string' ? encoder.encode(chunk) : chunk;
+    chunks.push(bytes);
+    length += bytes.length;
+  }
+  function object(id: number, body: string, stream?: Uint8Array): void {
+    offsets[id] = length;
+    if (stream) {
+      push(`${id} 0 obj\n${body}\nstream\n`);
+      push(stream);
+      push('\nendstream\nendobj\n');
+    } else {
+      push(`${id} 0 obj\n${body}\nendobj\n`);
+    }
+  }
+  push('%PDF-1.4\n%\xFF\xFF\xFF\xFF\n');
+  object(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  object(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+  object(
+    3,
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`,
+  );
+  object(
+    4,
+    `<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>`,
+    jpeg,
+  );
+  const content = encoder.encode(`q ${width} 0 0 ${height} 0 0 cm /Im0 Do Q`);
+  object(5, `<< /Length ${content.length} >>`, content);
+  const xref = length;
+  push(`xref\n0 6\n0000000000 65535 f \n`);
+  for (let id = 1; id <= 5; id += 1) {
+    push(`${String(offsets[id]).padStart(10, '0')} 00000 n \n`);
+  }
+  push(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return new Blob(
+    chunks.map((chunk) => chunk.slice().buffer),
+    { type: 'application/pdf' },
+  );
+}
+
+export async function exportMap(
+  map: MapView,
+  format: MapExportFormat,
+  background?: string,
+): Promise<void> {
+  if (format === 'svg') {
+    download(new Blob([mapSvg(map, background)], { type: 'image/svg+xml' }), map.title, 'svg');
+    return;
+  }
+  const canvas = await renderCanvas(map, background);
+  if (format === 'png') {
+    download(await canvasBlob(canvas, 'image/png'), map.title, 'png');
+    return;
+  }
+  const jpeg = await canvasBlob(canvas, 'image/jpeg', 0.92);
+  if (format === 'jpeg') {
+    download(jpeg, map.title, 'jpg');
+    return;
+  }
+  const { promise: dataPromise, resolve: resolveData, reject: rejectData } =
+    Promise.withResolvers<string>();
+  const reader = new FileReader();
+  reader.onload = () => {
+    const result = String(reader.result);
+    resolveData(result.slice(result.indexOf(',') + 1));
+  };
+  reader.onerror = () => rejectData(new Error('JPEG conversion failed.'));
+  reader.readAsDataURL(jpeg);
+  const data = await dataPromise;
+  download(pdfFromJpeg(binaryFromBase64(data), canvas.width, canvas.height), map.title, 'pdf');
+}
+

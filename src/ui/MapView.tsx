@@ -1,0 +1,1359 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { api } from '../platform/api';
+import { exportMap, type MapExportFormat } from './mapExport';
+import { readMapGrid, type MapGridSettings } from './mapGrid';
+import type {
+  EntitySummary,
+  MapContinuityIssue,
+  MapFeatureView,
+  MapMarkerView,
+  MapSnapshotSummary,
+  MapSummary,
+  MapView as MapDocument,
+  ReaderProfileView,
+} from '../platform/types';
+
+export interface MapDocumentOption {
+  id: string;
+  title: string;
+  bookTitle: string;
+}
+
+interface MapViewProps {
+  profiles: ReaderProfileView[];
+  documents: MapDocumentOption[];
+}
+
+interface Point {
+  x: number;
+  y: number;
+}
+
+function bytesToDataUrl(bytes: Uint8Array, mime: string): Promise<string> {
+  const { promise, resolve, reject } = Promise.withResolvers<string>();
+  const reader = new FileReader();
+  reader.onload = () => resolve(String(reader.result));
+  reader.onerror = () => reject(new Error('Unable to read the image.'));
+  reader.readAsDataURL(new Blob([bytes.slice().buffer], { type: mime }));
+  return promise;
+}
+
+export function MapView({ profiles, documents }: MapViewProps) {
+  const [maps, setMaps] = useState<MapSummary[]>([]);
+  const [mapId, setMapId] = useState('');
+  const [map, setMap] = useState<MapDocument | null>(null);
+  const [entities, setEntities] = useState<EntitySummary[]>([]);
+  const [profileId, setProfileId] = useState('');
+  const [title, setTitle] = useState('');
+  const [parentMapId, setParentMapId] = useState('');
+  const [entityId, setEntityId] = useState('');
+  const [selectedMarkerId, setSelectedMarkerId] = useState('');
+  const [selectedLayerId, setSelectedLayerId] = useState('');
+  const [newLayerTitle, setNewLayerTitle] = useState('');
+  const [snapshots, setSnapshots] = useState<MapSnapshotSummary[]>([]);
+  const [snapshotTitle, setSnapshotTitle] = useState('');
+  const [tool, setTool] = useState<'select' | 'terrain' | 'river' | 'road'>('select');
+  const [draftPoints, setDraftPoints] = useState<Array<[number, number]>>([]);
+  const [selectedFeatureId, setSelectedFeatureId] = useState('');
+  const [featureLabel, setFeatureLabel] = useState('');
+  const [featureColor, setFeatureColor] = useState('#6b8f71');
+  const [continuity, setContinuity] = useState<MapContinuityIssue[]>([]);
+  const [checking, setChecking] = useState(false);
+  const [historyVersion, setHistoryVersion] = useState(0);
+  const [gridDraft, setGridDraft] = useState<MapGridSettings>({
+    size: 50,
+    visible: true,
+    scale: 0,
+    unit: 'km',
+  });
+  const [markerLabel, setMarkerLabel] = useState('');
+  const [markerVisibility, setMarkerVisibility] = useState('public');
+  const [markerRevealChapter, setMarkerRevealChapter] = useState('');
+  const [draftPosition, setDraftPosition] = useState<Point | null>(null);
+  const [backgroundDataUrl, setBackgroundDataUrl] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [exporting, setExporting] = useState<MapExportFormat | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const pastRef = useRef<MapDocument[]>([]);
+  const futureRef = useRef<MapDocument[]>([]);
+  const dragRef = useRef<{
+    markerId: string;
+    moved: boolean;
+  } | null>(null);
+  const suppressClickRef = useRef(false);
+
+  const loadMaps = useCallback(async () => {
+    try {
+      const value = await api.listMaps();
+      setMaps(value);
+      setMapId((current) =>
+        value.some((item) => item.id === current) ? current : (value[0]?.id ?? ''),
+      );
+    } catch (failure: unknown) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadMaps();
+    void api
+      .listEntities()
+      .then(setEntities)
+      .catch((failure: unknown) =>
+        setError(failure instanceof Error ? failure.message : String(failure)),
+      );
+  }, [loadMaps]);
+
+  const loadMap = useCallback(async () => {
+    if (!mapId) {
+      setMap(null);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const value = profileId
+        ? await api.readerMap(profileId, mapId)
+        : await api.getMap(mapId);
+      setMap(value);
+      setSelectedMarkerId('');
+      setSelectedFeatureId('');
+      setDraftPoints([]);
+      setDraftPosition(null);
+    } catch (failure: unknown) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setBusy(false);
+    }
+  }, [mapId, profileId]);
+
+  useEffect(() => {
+    void loadMap();
+  }, [loadMap]);
+
+  useEffect(() => {
+    pastRef.current = [];
+    futureRef.current = [];
+    setHistoryVersion((value) => value + 1);
+  }, [mapId, profileId]);
+
+  useEffect(() => {
+    if (!mapId || profileId) {
+      setSnapshots([]);
+      return;
+    }
+    let active = true;
+    void api
+      .mapSnapshots(mapId)
+      .then((value) => {
+        if (active) {
+          setSnapshots(value);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setSnapshots([]);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [mapId, profileId]);
+
+  useEffect(() => {
+    let active = true;
+    const path = map?.backgroundPath;
+    if (!path) {
+      setBackgroundDataUrl(null);
+      return;
+    }
+    if (path.startsWith('data:')) {
+      setBackgroundDataUrl(path);
+      return;
+    }
+    void api
+      .mapBackground(map!.id)
+      .then(([mime, bytes]) => bytesToDataUrl(bytes, mime))
+      .then((url) => {
+        if (active) {
+          setBackgroundDataUrl(url);
+        }
+      })
+      .catch((failure: unknown) => {
+        if (active) {
+          setError(failure instanceof Error ? failure.message : String(failure));
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [map]);
+
+  useEffect(() => {
+    if (!map) {
+      setSelectedLayerId('');
+      return;
+    }
+    setSelectedLayerId((current) =>
+      map.layers.some((layer) => layer.id === current)
+        ? current
+        : (map.layers[0]?.id ?? ''),
+    );
+  }, [map]);
+
+  const visibleLayerIds = useMemo(
+    () => new Set((map?.layers ?? []).filter((layer) => layer.visible).map((layer) => layer.id)),
+    [map?.layers],
+  );
+  const displayMap = useMemo(() => {
+    if (!map) {
+      return null;
+    }
+    return {
+      ...map,
+      layers: map.layers.filter((layer) => layer.visible),
+      features: (map.features ?? []).filter(
+        (feature) => !feature.layerId || visibleLayerIds.has(feature.layerId),
+      ),
+      markers: map.markers.filter(
+        (marker) => !marker.layerId || visibleLayerIds.has(marker.layerId),
+      ),
+    };
+  }, [map, visibleLayerIds]);
+  const parentMap = map?.parentMapId
+    ? maps.find((item) => item.id === map.parentMapId)
+    : null;
+  const childMaps = map ? maps.filter((item) => item.parentMapId === map.id) : [];
+  const selectedFeature =
+    map?.features?.find((feature) => feature.id === selectedFeatureId) ?? null;
+  const selectedMarker =
+    map?.markers.find((marker) => marker.id === selectedMarkerId) ?? null;
+  const grid = useMemo(() => readMapGrid(map?.grid), [map?.grid]);
+
+  useEffect(() => {
+    if (map) {
+      setGridDraft(readMapGrid(map.grid));
+    }
+  }, [map]);
+
+  async function createMap() {
+    const value = title.trim();
+    if (!value) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const created = await api.createMap({
+        title: value,
+        parentMapId: parentMapId || null,
+      });
+      setTitle('');
+      setParentMapId('');
+      await loadMaps();
+      setMapId(created.id);
+    } catch (failure: unknown) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function runExport(format: MapExportFormat) {
+    if (!map) {
+      return;
+    }
+    setExporting(format);
+    setError(null);
+    try {
+      await exportMap(displayMap ?? map, format, backgroundDataUrl ?? undefined);
+    } catch (failure: unknown) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setExporting(null);
+    }
+  }
+
+  async function saveGrid(next: MapGridSettings) {
+    if (!map) {
+      return;
+    }
+    pushHistory();
+    setBusy(true);
+    setError(null);
+    try {
+      setMap(await api.updateMap(map.id, { grid: next }));
+    } catch (failure: unknown) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function pushHistory() {
+    if (!map || profileId) {
+      return;
+    }
+    pastRef.current = [...pastRef.current.slice(-29), structuredClone(map)];
+    futureRef.current = [];
+    setHistoryVersion((value) => value + 1);
+  }
+
+  async function undo() {
+    const previous = pastRef.current.pop();
+    if (!previous || !map) {
+      return;
+    }
+    futureRef.current = [...futureRef.current, structuredClone(map)];
+    setBusy(true);
+    setError(null);
+    try {
+      setMap(await api.replaceMapState(map.id, previous));
+      setSelectedMarkerId('');
+      setSelectedFeatureId('');
+    } catch (failure: unknown) {
+      pastRef.current = [...pastRef.current, previous];
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setBusy(false);
+      setHistoryVersion((value) => value + 1);
+    }
+  }
+
+  async function redo() {
+    const next = futureRef.current.pop();
+    if (!next || !map) {
+      return;
+    }
+    pastRef.current = [...pastRef.current, structuredClone(map)];
+    setBusy(true);
+    setError(null);
+    try {
+      setMap(await api.replaceMapState(map.id, next));
+      setSelectedMarkerId('');
+      setSelectedFeatureId('');
+    } catch (failure: unknown) {
+      futureRef.current = [...futureRef.current, next];
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setBusy(false);
+      setHistoryVersion((value) => value + 1);
+    }
+  }
+
+  async function checkContinuity() {
+    setChecking(true);
+    setError(null);
+    try {
+      setContinuity(await api.mapContinuity());
+    } catch (failure: unknown) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  async function saveSnapshot() {
+    if (!map || !snapshotTitle.trim()) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await api.createMapSnapshot(map.id, snapshotTitle.trim());
+      setSnapshotTitle('');
+      setSnapshots(await api.mapSnapshots(map.id));
+    } catch (failure: unknown) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function restoreSnapshot(snapshot: MapSnapshotSummary) {
+    if (!window.confirm(`Restore the map to "${snapshot.title}"? Current markers and layers are replaced.`)) {
+      return;
+    }
+    pushHistory();
+    setBusy(true);
+    setError(null);
+    try {
+      const restored = await api.restoreMapSnapshot(snapshot.id);
+      setMap(restored);
+      await loadMaps();
+    } catch (failure: unknown) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteSnapshot(snapshot: MapSnapshotSummary) {
+    if (!window.confirm(`Delete the snapshot "${snapshot.title}"?`)) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await api.deleteMapSnapshot(snapshot.id);
+      if (map) {
+        setSnapshots(await api.mapSnapshots(map.id));
+      }
+    } catch (failure: unknown) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function addLayer() {
+    if (!map || !newLayerTitle.trim()) {
+      return;
+    }
+    pushHistory();
+    setBusy(true);
+    setError(null);
+    try {
+      await api.createMapLayer(map.id, newLayerTitle.trim());
+      setNewLayerTitle('');
+      await loadMap();
+    } catch (failure: unknown) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleLayer(layerId: string, visible: boolean) {
+    pushHistory();
+    setBusy(true);
+    setError(null);
+    try {
+      await api.updateMapLayer(layerId, null, visible);
+      await loadMap();
+    } catch (failure: unknown) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function renameLayer(layerId: string, current: string) {
+    const title = window.prompt('Layer name', current);
+    if (title === null || !title.trim() || title === current) {
+      return;
+    }
+    pushHistory();
+    setBusy(true);
+    setError(null);
+    try {
+      await api.updateMapLayer(layerId, title.trim(), null);
+      await loadMap();
+    } catch (failure: unknown) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function removeLayer(layerId: string, title: string) {
+    if (!window.confirm(`Delete layer "${title}"? Markers on it become unlayered.`)) {
+      return;
+    }
+    pushHistory();
+    setBusy(true);
+    setError(null);
+    try {
+      await api.deleteMapLayer(layerId);
+      await loadMap();
+    } catch (failure: unknown) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function uploadBackground(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!map || !file) {
+      return;
+    }
+    pushHistory();
+    setBusy(true);
+    setError(null);
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const updated = await api.setMapBackground(map.id, file.name, bytes);
+      setMap(updated);
+    } catch (failure: unknown) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function clearBackground() {
+    if (!map) {
+      return;
+    }
+    pushHistory();
+    setBusy(true);
+    setError(null);
+    try {
+      setMap(await api.clearMapBackground(map.id));
+    } catch (failure: unknown) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteMap() {
+    if (!map || !window.confirm(`Delete the map "${map.title}" and all its markers?`)) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await api.deleteMap(map.id);
+      setMapId('');
+      setMap(null);
+      await loadMaps();
+    } catch (failure: unknown) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function toSvg(event: { clientX: number; clientY: number }): Point {
+    const svg = svgRef.current;
+    if (!svg) {
+      return { x: 0, y: 0 };
+    }
+    const point = svg.createSVGPoint();
+    point.x = event.clientX;
+    point.y = event.clientY;
+    const matrix = svg.getScreenCTM()?.inverse();
+    if (!matrix) {
+      return { x: 0, y: 0 };
+    }
+    const local = point.matrixTransform(matrix);
+    return {
+      x: Math.max(0, Math.min(map?.width ?? 0, local.x)),
+      y: Math.max(0, Math.min(map?.height ?? 0, local.y)),
+    };
+  }
+
+  const featureColorFor = (kind: 'terrain' | 'river' | 'road') =>
+    kind === 'river' ? '#4f86b8' : kind === 'road' ? '#a98a5b' : '#6b8f71';
+
+  function chooseFeature(feature: MapFeatureView) {
+    setSelectedFeatureId(feature.id);
+    setSelectedMarkerId('');
+    setFeatureLabel(feature.label);
+    setFeatureColor(feature.color);
+    setSelectedLayerId(feature.layerId ?? '');
+  }
+
+  function addFeaturePoint(event: React.MouseEvent<SVGSVGElement>) {
+    if (!map || profileId || tool === 'select') {
+      return;
+    }
+    const point = toSvg(event);
+    setDraftPoints((current) => [...current, [point.x, point.y]]);
+  }
+
+  async function finishFeature() {
+    if (!map || tool === 'select') {
+      return;
+    }
+    const minimum = tool === 'terrain' ? 3 : 2;
+    if (draftPoints.length < minimum) {
+      setError(`Add at least ${minimum} points for this feature.`);
+      return;
+    }
+    pushHistory();
+    setBusy(true);
+    setError(null);
+    try {
+      await api.createMapFeature({
+        mapId: map.id,
+        layerId: selectedLayerId || null,
+        kind: tool,
+        points: draftPoints,
+        color: featureColorFor(tool),
+      });
+      setDraftPoints([]);
+      setTool('select');
+      await loadMap();
+    } catch (failure: unknown) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveFeature() {
+    if (!selectedFeature) {
+      return;
+    }
+    pushHistory();
+    setBusy(true);
+    setError(null);
+    try {
+      await api.updateMapFeature(selectedFeature.id, {
+        label: featureLabel,
+        color: featureColor,
+        layerId: selectedLayerId || null,
+      });
+      await loadMap();
+    } catch (failure: unknown) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteFeature() {
+    if (!selectedFeature || !window.confirm(`Delete the feature "${selectedFeature.label}"?`)) {
+      return;
+    }
+    pushHistory();
+    setBusy(true);
+    setError(null);
+    try {
+      await api.deleteMapFeature(selectedFeature.id);
+      await loadMap();
+    } catch (failure: unknown) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function addMarker(event: React.MouseEvent<SVGSVGElement>) {
+    if (!map || profileId || tool !== 'select' || suppressClickRef.current) {
+      suppressClickRef.current = false;
+      return;
+    }
+    const point = toSvg(event);
+    pushHistory();
+    setBusy(true);
+    setError(null);
+    try {
+      await api.createMapMarker({
+        mapId: map.id,
+        layerId: selectedLayerId || null,
+        entityId: entityId || null,
+        x: point.x,
+        y: point.y,
+        visibility: 'public',
+      });
+      await loadMap();
+    } catch (failure: unknown) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function startDrag(event: React.PointerEvent<SVGCircleElement>, marker: MapMarkerView) {
+    if (profileId) {
+      return;
+    }
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dragRef.current = { markerId: marker.id, moved: false };
+    setSelectedMarkerId(marker.id);
+    setMarkerLabel(marker.label);
+    setSelectedLayerId(marker.layerId ?? '');
+    setMarkerVisibility(marker.visibility);
+    setMarkerRevealChapter(revealChapter(marker));
+    setDraftPosition({ x: marker.x, y: marker.y });
+  }
+
+  function moveDrag(event: React.PointerEvent<SVGCircleElement>) {
+    if (!dragRef.current || !map) {
+      return;
+    }
+    const point = toSvg(event);
+    dragRef.current.moved = true;
+    setDraftPosition(point);
+  }
+
+  async function endDrag() {
+    const drag = dragRef.current;
+    dragRef.current = null;
+    if (!drag || !drag.moved || !draftPosition || !map) {
+      return;
+    }
+    suppressClickRef.current = true;
+    pushHistory();
+    setBusy(true);
+    setError(null);
+    try {
+      await api.updateMapMarker(drag.markerId, {
+        x: draftPosition.x,
+        y: draftPosition.y,
+      });
+      await loadMap();
+    } catch (failure: unknown) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function chooseMarker(marker: MapMarkerView) {
+    setSelectedMarkerId(marker.id);
+    setMarkerLabel(marker.label);
+    setSelectedLayerId(marker.layerId ?? '');
+    setMarkerVisibility(marker.visibility);
+    setMarkerRevealChapter(revealChapter(marker));
+    setDraftPosition({ x: marker.x, y: marker.y });
+  }
+
+  function revealChapter(marker: MapMarkerView): string {
+    const reveal = marker.reveal;
+    if (reveal && typeof reveal === 'object' && 'chapter' in reveal) {
+      return String(reveal.chapter);
+    }
+    return '';
+  }
+
+  async function saveMarker() {
+    if (!selectedMarker) {
+      return;
+    }
+    pushHistory();
+    setBusy(true);
+    setError(null);
+    try {
+      await api.updateMapMarker(selectedMarker.id, {
+        label: markerLabel,
+        layerId: selectedLayerId || null,
+        visibility: markerVisibility,
+        reveal:
+          markerVisibility === 'progression_locked' || markerVisibility === 'custom'
+            ? markerRevealChapter
+              ? { chapter: markerRevealChapter }
+              : {}
+            : {},
+      });
+      await loadMap();
+    } catch (failure: unknown) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteMarker() {
+    if (!selectedMarker || !window.confirm(`Delete the marker "${selectedMarker.label}"?`)) {
+      return;
+    }
+    pushHistory();
+    setBusy(true);
+    setError(null);
+    try {
+      await api.deleteMapMarker(selectedMarker.id);
+      await loadMap();
+    } catch (failure: unknown) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="map-shell" aria-label="Maps">
+      <header className="map-toolbar" data-history={historyVersion}>
+        <label>
+          Map
+          <select value={mapId} onChange={(event) => setMapId(event.target.value)}>
+            <option value="">No map selected</option>
+            {maps.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.title}
+              </option>
+            ))}
+          </select>
+        </label>
+        {parentMap ? (
+          <button
+            type="button"
+            className="button button-small"
+            onClick={() => setMapId(parentMap.id)}
+          >
+            Parent: {parentMap.title}
+          </button>
+        ) : null}
+        {childMaps.length > 0 ? (
+          <label>
+            Child map
+            <select
+              value=""
+              onChange={(event) => {
+                if (event.target.value) {
+                  setMapId(event.target.value);
+                }
+              }}
+            >
+              <option value="">Choose child</option>
+              {childMaps.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.title}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+        <label>
+          Viewer
+          <select value={profileId} onChange={(event) => setProfileId(event.target.value)}>
+            <option value="">Author view</option>
+            {profiles.map((profile) => (
+              <option key={profile.id} value={profile.id}>
+                Reader: {profile.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        {!profileId ? (
+          <>
+            <label>
+              Tool
+              <select
+                value={tool}
+                onChange={(event) => {
+                  const value = event.target.value as 'select' | 'terrain' | 'river' | 'road';
+                  setTool(value);
+                  setDraftPoints([]);
+                }}
+              >
+                <option value="select">Select</option>
+                <option value="terrain">Terrain</option>
+                <option value="river">River</option>
+                <option value="road">Road</option>
+              </select>
+            </label>
+            {tool !== 'select' ? (
+              <>
+                <span className="hint">{draftPoints.length} points</span>
+                <button type="button" className="button button-small" onClick={() => void finishFeature()}>
+                  Finish feature
+                </button>
+                <button
+                  type="button"
+                  className="button button-small"
+                  onClick={() => setDraftPoints((current) => current.slice(0, -1))}
+                  disabled={draftPoints.length === 0}
+                >
+                  Undo point
+                </button>
+                <button type="button" className="button button-small" onClick={() => setDraftPoints([])}>
+                  Cancel
+                </button>
+              </>
+            ) : null}
+            <label>
+              Grid
+              <input
+                type="number"
+                min={10}
+                value={gridDraft.size}
+                onChange={(event) =>
+                  setGridDraft((current) => ({ ...current, size: Number(event.target.value) }))
+                }
+                onBlur={() => void saveGrid({ ...gridDraft, size: Math.max(10, gridDraft.size) })}
+              />
+            </label>
+            <label>
+              Scale
+              <input
+                type="number"
+                min={0}
+                step="any"
+                value={gridDraft.scale}
+                onChange={(event) =>
+                  setGridDraft((current) => ({ ...current, scale: Number(event.target.value) }))
+                }
+                onBlur={() => void saveGrid(gridDraft)}
+              />
+            </label>
+            <label>
+              Unit
+              <input
+                value={gridDraft.unit}
+                onChange={(event) =>
+                  setGridDraft((current) => ({ ...current, unit: event.target.value }))
+                }
+                onBlur={() => void saveGrid(gridDraft)}
+              />
+            </label>
+            <label className="graph-check">
+              <input
+                type="checkbox"
+                checked={gridDraft.visible}
+                onChange={(event) => {
+                  const next = { ...gridDraft, visible: event.target.checked };
+                  setGridDraft(next);
+                  void saveGrid(next);
+                }}
+              />
+              Grid
+            </label>
+          </>
+        ) : null}
+        {!profileId ? (
+          <>
+            <label>
+              Parent map
+              <select
+                value={parentMapId}
+                onChange={(event) => setParentMapId(event.target.value)}
+              >
+                <option value="">Top-level map</option>
+                {maps.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              New map
+              <input
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                placeholder="Map title"
+              />
+            </label>
+            <button type="button" className="button button-small" onClick={() => void createMap()}>
+              Create map
+            </button>
+            <label>
+              Link entity
+              <select value={entityId} onChange={(event) => setEntityId(event.target.value)}>
+                <option value="">Unlinked marker</option>
+                {entities.map((entity) => (
+                  <option key={entity.id} value={entity.id}>
+                    {entity.name} · {entity.typeName}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="button"
+              className="button button-small button-danger"
+              onClick={() => void deleteMap()}
+              disabled={!map}
+            >
+              Delete map
+            </button>
+            <label>
+              Background
+              <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(event) => void uploadBackground(event)} disabled={!map || busy} />
+            </label>
+            {map?.backgroundPath ? (
+              <button type="button" className="button button-small" onClick={() => void clearBackground()}>
+                Clear background
+              </button>
+            ) : null}
+            <label>
+              Snapshot
+              <input
+                value={snapshotTitle}
+                onChange={(event) => setSnapshotTitle(event.target.value)}
+                placeholder="Snapshot title"
+                disabled={!map}
+              />
+            </label>
+            <button
+              type="button"
+              className="button button-small"
+              onClick={() => void saveSnapshot()}
+              disabled={!map || !snapshotTitle.trim()}
+            >
+              Save snapshot
+            </button>
+            <button
+              type="button"
+              className="button button-small"
+              onClick={() => void checkContinuity()}
+              disabled={checking}
+            >
+              {checking ? 'Checking…' : 'Check continuity'}
+            </button>
+            <button
+              type="button"
+              className="button button-small"
+              onClick={() => void undo()}
+              disabled={busy || pastRef.current.length === 0}
+            >
+              Undo
+            </button>
+            <button
+              type="button"
+              className="button button-small"
+              onClick={() => void redo()}
+              disabled={busy || futureRef.current.length === 0}
+            >
+              Redo
+            </button>
+          </>
+        ) : null}
+        <span className="hint">
+          {map ? `${displayMap?.features.length ?? 0} features · ${displayMap?.markers.length ?? 0} markers · click the canvas to place one` : ''}
+        </span>
+        {map
+          ? (['svg', 'png', 'jpeg', 'pdf'] as MapExportFormat[]).map((format) => (
+              <button
+                key={format}
+                type="button"
+                className="button button-small"
+                onClick={() => void runExport(format)}
+                disabled={exporting !== null}
+              >
+                {exporting === format ? 'Exporting…' : `Export ${format.toUpperCase()}`}
+              </button>
+            ))
+          : null}
+      </header>
+      {error ? <p className="form-error">{error}</p> : null}
+      {busy ? <p className="hint">Working…</p> : null}
+      {map && !profileId ? (
+        <div className="map-layers" aria-label="Map layers">
+          {map.layers.map((layer) => (
+            <div key={layer.id} className={`map-layer ${layer.visible ? '' : 'is-hidden'}`}>
+              <input
+                type="checkbox"
+                checked={layer.visible}
+                aria-label={`Show ${layer.title}`}
+                onChange={(event) => void toggleLayer(layer.id, event.target.checked)}
+              />
+              <button
+                type="button"
+                className="map-layer-name"
+                onClick={() => setSelectedLayerId(layer.id)}
+                onDoubleClick={() => void renameLayer(layer.id, layer.title)}
+                title="Double click to rename"
+              >
+                {layer.title}
+              </button>
+              <button
+                type="button"
+                className="button button-small button-quiet"
+                aria-label={`Delete layer ${layer.title}`}
+                onClick={() => void removeLayer(layer.id, layer.title)}
+              >
+                ×
+              </button>
+            </div>
+          ))}
+          <input
+            value={newLayerTitle}
+            onChange={(event) => setNewLayerTitle(event.target.value)}
+            placeholder="New layer"
+            aria-label="New layer"
+          />
+          <button type="button" className="button button-small" onClick={() => void addLayer()}>
+            Add layer
+          </button>
+        </div>
+      ) : null}
+      {map && !profileId && snapshots.length > 0 ? (
+        <div className="map-snapshots" aria-label="Map snapshots">
+          {snapshots.map((snapshot) => (
+            <div key={snapshot.id} className="map-snapshot">
+              <strong>{snapshot.title}</strong>
+              <span>
+                {snapshot.markerCount} markers · {new Date(snapshot.createdAt).toLocaleString()}
+              </span>
+              <button
+                type="button"
+                className="button button-small"
+                onClick={() => void restoreSnapshot(snapshot)}
+              >
+                Restore
+              </button>
+              <button
+                type="button"
+                className="button button-small button-quiet"
+                aria-label={`Delete snapshot ${snapshot.title}`}
+                onClick={() => void deleteSnapshot(snapshot)}
+              >
+                ×
+              </button>
+            </div>
+          ))}
+        </div>
+      ) : null}
+      {!profileId && continuity.length > 0 ? (
+        <section className="map-continuity" aria-label="Map continuity">
+          <strong>Continuity</strong>
+          <ul>
+            {continuity.map((issue) => (
+              <li key={issue.id} className={`map-issue is-${issue.severity}`}>
+                <span>{issue.severity}</span> {issue.message}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {!displayMap ? (
+        <p className="hint">Create a map to place markers.</p>
+      ) : (
+        <div className="map-canvas">
+          <svg
+            ref={svgRef}
+            viewBox={`0 0 ${displayMap.width} ${displayMap.height}`}
+            role="img"
+            aria-label={`Map ${displayMap.title}`}
+            onClick={(event) => {
+              if (profileId) {
+                return;
+              }
+              if (tool === 'select') {
+                void addMarker(event);
+              } else {
+                addFeaturePoint(event);
+              }
+            }}
+          >
+            <defs>
+              <pattern
+                id="map-grid"
+                width={grid.size}
+                height={grid.size}
+                patternUnits="userSpaceOnUse"
+              >
+                <path
+                  d={`M ${grid.size} 0 L 0 0 0 ${grid.size}`}
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1"
+                  opacity="0.25"
+                />
+              </pattern>
+            </defs>
+            <rect width={displayMap.width} height={displayMap.height} className="map-surface" />
+            {backgroundDataUrl ? (
+              <image
+                href={backgroundDataUrl}
+                width={displayMap.width}
+                height={displayMap.height}
+                preserveAspectRatio="none"
+                pointerEvents="none"
+              />
+            ) : null}
+            {grid.visible ? (
+              <rect width={displayMap.width} height={displayMap.height} fill="url(#map-grid)" />
+            ) : null}
+            {displayMap.features.map((feature) => {
+              const points = feature.points.map(([x, y]) => `${x},${y}`).join(' ');
+              return (
+                <g
+                  key={feature.id}
+                  className={`map-feature ${selectedFeatureId === feature.id ? 'is-selected' : ''}`}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    chooseFeature(feature);
+                  }}
+                >
+                  <title>{feature.label}</title>
+                  {feature.kind === 'terrain' ? (
+                    <polygon points={points} fill={feature.color} fillOpacity={0.38} stroke={feature.color} strokeWidth={3} />
+                  ) : (
+                    <polyline
+                      points={points}
+                      fill="none"
+                      stroke={feature.color}
+                      strokeWidth={feature.kind === 'river' ? 8 : 4}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  )}
+                </g>
+              );
+            })}
+            {draftPoints.length > 0 ? (
+              <polyline
+                className="map-draft"
+                points={draftPoints.map(([x, y]) => `${x},${y}`).join(' ')}
+                fill={tool === 'terrain' ? 'rgba(107,143,113,0.3)' : 'none'}
+                stroke={tool === 'select' ? '#6b8f71' : featureColorFor(tool)}
+                strokeWidth={tool === 'river' ? 8 : 3}
+              />
+            ) : null}
+            {grid.scale > 0 ? (
+              <g className="map-scale-bar" transform={`translate(28 ${displayMap.height - 36})`}>
+                <rect x={-12} y={-40} width={Math.max(grid.size + 24, 140)} height={58} rx={6} />
+                <text x={0} y={-20}>
+                  {grid.scale} {grid.unit}
+                </text>
+                <line x1={0} y1={0} x2={grid.size} y2={0} />
+                <line x1={0} y1={-6} x2={0} y2={6} />
+                <line x1={grid.size} y1={-6} x2={grid.size} y2={6} />
+              </g>
+            ) : null}
+            {displayMap.markers.map((marker) => {
+              const point =
+                dragRef.current?.markerId === marker.id && draftPosition
+                  ? draftPosition
+                  : { x: marker.x, y: marker.y };
+              return (
+                <g
+                  key={marker.id}
+                  className={`map-marker ${selectedMarkerId === marker.id ? 'is-selected' : ''}`}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    chooseMarker(marker);
+                  }}
+                >
+                  <circle
+                    cx={point.x}
+                    cy={point.y}
+                    r={18}
+                    onPointerDown={(event) => startDrag(event, marker)}
+                    onPointerMove={moveDrag}
+                    onPointerUp={() => void endDrag()}
+                    onPointerCancel={() => {
+                      dragRef.current = null;
+                    }}
+                  />
+                  <text x={point.x} y={point.y + 34}>
+                    {marker.label}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+        </div>
+      )}
+      {selectedFeature ? (
+        <aside className="map-marker-panel" aria-label="Selected feature">
+          <strong>{selectedFeature.label}</strong>
+          <span>{selectedFeature.kind}</span>
+          {profileId ? (
+            <span className="hint">Reader view is read-only.</span>
+          ) : (
+            <>
+              <label>
+                Label
+                <input value={featureLabel} onChange={(event) => setFeatureLabel(event.target.value)} />
+              </label>
+              <label>
+                Color
+                <input
+                  type="color"
+                  value={featureColor}
+                  onChange={(event) => setFeatureColor(event.target.value)}
+                />
+              </label>
+              <label>
+                Layer
+                <select
+                  value={selectedLayerId}
+                  onChange={(event) => setSelectedLayerId(event.target.value)}
+                >
+                  <option value="">Unlayered</option>
+                  {(map?.layers ?? []).map((layer) => (
+                    <option key={layer.id} value={layer.id}>
+                      {layer.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button type="button" className="button button-small" onClick={() => void saveFeature()}>
+                Save feature
+              </button>
+              <button
+                type="button"
+                className="button button-small button-danger"
+                onClick={() => void deleteFeature()}
+              >
+                Delete feature
+              </button>
+            </>
+          )}
+        </aside>
+      ) : null}
+      {selectedMarker ? (
+        <aside className="map-marker-panel" aria-label="Selected marker">
+          <strong>{selectedMarker.label}</strong>
+          <span>{selectedMarker.entityName ?? 'Unlinked'}</span>
+          {profileId ? (
+            <span className="hint">Reader view is read-only.</span>
+          ) : (
+            <>
+              <label>
+                Label
+                <input
+                  value={markerLabel}
+                  onChange={(event) => setMarkerLabel(event.target.value)}
+                />
+              </label>
+              <label>
+                Layer
+                <select
+                  value={selectedMarker.layerId ?? ''}
+                  onChange={(event) => setSelectedLayerId(event.target.value)}
+                >
+                  <option value="">Unlayered</option>
+                  {(map?.layers ?? []).map((layer) => (
+                    <option key={layer.id} value={layer.id}>
+                      {layer.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Visibility
+                <select
+                  value={markerVisibility}
+                  onChange={(event) => setMarkerVisibility(event.target.value)}
+                >
+                  <option value="public">Public</option>
+                  <option value="author_only">Author only</option>
+                  <option value="progression_locked">Progression locked</option>
+                  <option value="custom">Custom</option>
+                  <option value="hidden">Hidden</option>
+                </select>
+              </label>
+              {markerVisibility === 'progression_locked' || markerVisibility === 'custom' ? (
+                <label>
+                  Reveal chapter
+                  <select
+                    value={markerRevealChapter}
+                    onChange={(event) => setMarkerRevealChapter(event.target.value)}
+                  >
+                    <option value="">Choose chapter</option>
+                    {documents.map((document) => (
+                      <option key={document.id} value={document.id}>
+                        {document.bookTitle} · {document.title}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+              <button type="button" className="button button-small" onClick={() => void saveMarker()}>
+                Save marker
+              </button>
+              <button
+                type="button"
+                className="button button-small button-danger"
+                onClick={() => void deleteMarker()}
+              >
+                Delete marker
+              </button>
+            </>
+          )}
+        </aside>
+      ) : null}
+    </section>
+  );
+}

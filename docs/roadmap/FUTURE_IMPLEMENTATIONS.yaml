@@ -395,11 +395,11 @@ registry:
     related_requirements:
     - R-17.1
     - R-17.2
-    notes_on_partial_implementation: Depends on Phase 5 sync, not built.
+    notes_on_partial_implementation: The MVP QR pairing, TLS host, paired-device store, and bundle sync are implemented. Discovery, certificate rotation, pause, limits, and diagnostics are not built.
   - id: FI-014
     name: Sync conflict review UI
     category: Sync
-    status: DEFERRED
+    status: PARTIALLY_IMPLEMENTED
     phase: post-MVP wave 2
     priority: high
     description: Paragraph-level comparison and manual merge when both devices edited the same scene.
@@ -423,7 +423,7 @@ registry:
     - The resolution appears in version history with a note.
     related_requirements:
     - R-17.4
-    notes_on_partial_implementation: The conflict schema is reserved in DATA_FORMAT as future work.
+    notes_on_partial_implementation: Marked conflict copies appear in the library. The review screen compares chapter and scene text side by side, supports local, desktop, or manual merged text, records each resolution under .istorya/conflict-resolutions, and can remove the copy. Paragraph-level diff, inline markers, and version-history entries are not built.
   - id: FI-015
     name: Encrypted transfer packages
     category: Sync
@@ -1289,7 +1289,7 @@ registry:
   - id: FI-046
     name: Incremental index and cache management
     category: Performance
-    status: DEFERRED
+    status: PARTIALLY_IMPLEMENTED
     phase: post-MVP wave 1
     priority: high
     description: Configurable indexing, caching, and thumbnails for large projects.
@@ -1314,7 +1314,7 @@ registry:
     related_requirements:
     - R-5.4
     - R-6.18
-    notes_on_partial_implementation: Not started. Phase 1 scans all Markdown on open.
+    notes_on_partial_implementation: Incremental indexing, FTS queries, lazy editor surfaces, and low-resource behavior exist. Background scheduling, cache limits, thumbnail storage, and rebuild progress remain.
   - id: FI-047
     name: Large-project virtualization
     category: Performance
@@ -1367,7 +1367,7 @@ registry:
     - Palm contact does not draw while a stylus is active.
     related_requirements:
     - R-13.10
-    notes_on_partial_implementation: Not started. Phase 1 has no Android build.
+    notes_on_partial_implementation: Android shell and debug APK exist. Stylus capture, pressure, and palm rejection are not started.
   - id: FI-049
     name: Quick capture for Android
     category: Platform

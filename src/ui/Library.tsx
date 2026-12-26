@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../platform/api';
-import type { AppSettings, ProjectSummary } from '../platform/types';
+import type { AppSettings, ConflictSummary, ProjectSummary } from '../platform/types';
 import { messageOf, formatDate, slug } from './format';
 import { PlusIcon } from './Icons';
 
@@ -8,10 +8,12 @@ interface Props {
   settings: AppSettings;
   onOpen: (path: string) => Promise<void>;
   onSettings: () => void;
+  onReviewConflict: (path: string) => void;
 }
 
-export function Library({ settings, onOpen, onSettings }: Props) {
+export function Library({ settings, onOpen, onSettings, onReviewConflict }: Props) {
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
+  const [conflicts, setConflicts] = useState<ConflictSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
@@ -21,6 +23,8 @@ export function Library({ settings, onOpen, onSettings }: Props) {
   const [author, setAuthor] = useState('');
   const [folderOverride, setFolderOverride] = useState<string | null>(null);
 
+  const conflictPaths = new Set(conflicts.map((conflict) => conflict.path));
+  const visibleProjects = projects.filter((project) => !conflictPaths.has(project.path));
   const root = settings.projectRoot.replace(/\/$/, '');
   const suggestedFolder = `${root}/${slug(title)}`;
   const folder = folderOverride ?? suggestedFolder;
@@ -29,9 +33,13 @@ export function Library({ settings, onOpen, onSettings }: Props) {
     let cancelled = false;
     void (async () => {
       try {
-        const list = await api.listProjects();
+        const [list, conflictList] = await Promise.all([
+          api.listProjects(),
+          api.syncConflicts(),
+        ]);
         if (!cancelled) {
           setProjects(list);
+          setConflicts(conflictList);
         }
       } catch (err) {
         if (!cancelled) {
@@ -118,6 +126,33 @@ export function Library({ settings, onOpen, onSettings }: Props) {
           </div>
         ) : null}
 
+        {conflicts.length > 0 ? (
+          <section className="conflict-banner" aria-labelledby="conflict-banner-title">
+            <div>
+              <h2 id="conflict-banner-title">
+                {conflicts.length} conflict{conflicts.length === 1 ? '' : 's'} to review
+              </h2>
+              <p>
+                The desktop and this device changed the same project. Both copies are intact.
+              </p>
+            </div>
+            <ul>
+              {conflicts.map((conflict) => (
+                <li key={conflict.path}>
+                  <span>{conflict.title}</span>
+                  <button
+                    type="button"
+                    className="button button-small"
+                    onClick={() => onReviewConflict(conflict.path)}
+                  >
+                    Review conflict
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
         <section className="open-project" aria-label="Open an existing project">
           <label className="field">
             <span>Open an existing project folder</span>
@@ -187,17 +222,18 @@ export function Library({ settings, onOpen, onSettings }: Props) {
 
         {loading ? (
           <p role="status">Reading the library.</p>
-        ) : projects.length === 0 ? (
+        ) : visibleProjects.length === 0 ? (
           <section className="empty-state">
-            <h2>No projects here yet</h2>
+            <h2>{conflicts.length > 0 ? 'No other projects' : 'No projects here yet'}</h2>
             <p>
-              Create a project to get a book, a first chapter, and a place for wiki
-              notes. Everything stays in the folder above.
+              {conflicts.length > 0
+                ? 'Resolve the conflict above to return this project to the library.'
+                : 'Create a project to get a book, a first chapter, and a place for wiki notes. Everything stays in the folder above.'}
             </p>
           </section>
         ) : (
           <ul className="project-list">
-            {projects.map((project) => (
+            {visibleProjects.map((project) => (
               <li key={project.id}>
                 <button
                   type="button"

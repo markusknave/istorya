@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
+import { onBackButtonPress, exit } from '@tauri-apps/api/app';
+import { isTauri } from '@tauri-apps/api/core';
 import { api } from './platform/api';
 import type { AppSettings, ProjectSnapshot, SettingsPatch } from './platform/types';
+import { ConflictReview } from './ui/ConflictReview';
 import { Library } from './ui/Library';
 import { Onboarding } from './ui/Onboarding';
 import { SettingsScreen } from './ui/Settings';
@@ -9,13 +12,14 @@ import { messageOf } from './ui/format';
 
 const LAST_PROJECT_KEY = 'istorya.lastProjectPath';
 
-type View = 'library' | 'workspace' | 'settings';
+type View = 'library' | 'workspace' | 'settings' | 'conflict';
 
 export function App() {
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [snapshot, setSnapshot] = useState<ProjectSnapshot | null>(null);
   const [view, setView] = useState<View>('library');
   const [settingsReturn, setSettingsReturn] = useState<'library' | 'workspace'>('library');
+  const [conflictPath, setConflictPath] = useState<string | null>(null);
   const [startupError, setStartupError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [systemDark, setSystemDark] = useState(
@@ -38,6 +42,12 @@ export function App() {
           return;
         }
         setSettings(loaded);
+        if (loaded.syncServer) {
+          await Promise.race([
+            api.syncAll().catch(() => []),
+            new Promise((resolve) => window.setTimeout(resolve, 5000)),
+          ]);
+        }
         const last = localStorage.getItem(LAST_PROJECT_KEY);
         if (loaded.onboardingComplete && last) {
           try {
@@ -64,6 +74,51 @@ export function App() {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    if (!isTauri() || !settings?.syncServer) {
+      return;
+    }
+    const run = () => {
+      void api.syncAll().catch(() => []);
+    };
+    window.addEventListener('online', run);
+    const interval = window.setInterval(run, 5 * 60 * 1000);
+    return () => {
+      window.removeEventListener('online', run);
+      window.clearInterval(interval);
+    };
+  }, [settings?.syncServer]);
+
+  useEffect(() => {
+    if (!isTauri() || view === 'workspace') {
+      return;
+    }
+    let listener: Awaited<ReturnType<typeof onBackButtonPress>> | undefined;
+    let cancelled = false;
+    void onBackButtonPress(() => {
+      if (view === 'settings') {
+        setView(settingsReturn === 'workspace' && snapshot ? 'workspace' : 'library');
+      } else if (view === 'conflict') {
+        setConflictPath(null);
+        setView('library');
+      } else if (view === 'library') {
+        void exit(0);
+      }
+    })
+      .then((stop) => {
+        if (cancelled) {
+          void stop.unregister();
+        } else {
+          listener = stop;
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+      void listener?.unregister();
+    };
+  }, [view, settingsReturn, snapshot]);
 
   useEffect(() => {
     if (!settings) {
@@ -101,6 +156,11 @@ export function App() {
   function openSettings(): void {
     setSettingsReturn(view === 'workspace' ? 'workspace' : 'library');
     setView('settings');
+  }
+
+  function reviewConflict(path: string): void {
+    setConflictPath(path);
+    setView('conflict');
   }
 
   if (loading) {
@@ -147,6 +207,18 @@ export function App() {
     );
   }
 
+  if (view === 'conflict' && conflictPath) {
+    return (
+      <ConflictReview
+        path={conflictPath}
+        onBack={() => {
+          setConflictPath(null);
+          setView('library');
+        }}
+      />
+    );
+  }
+
   if (view === 'settings') {
     return (
       <SettingsScreen
@@ -174,6 +246,7 @@ export function App() {
       settings={settings}
       onOpen={openProject}
       onSettings={openSettings}
+      onReviewConflict={reviewConflict}
     />
   );
 }

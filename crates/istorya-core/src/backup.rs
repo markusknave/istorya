@@ -1,0 +1,233 @@
+use std::path::{Path, PathBuf};
+
+use chrono::{DateTime, Duration, Utc};
+use rusqlite::{OptionalExtension, params};
+use serde::Serialize;
+
+use crate::error::{IstoryaError, Result};
+use crate::project::Project;
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BackupPolicy {
+    pub interval_minutes: i64,
+    pub retention_days: i64,
+    pub archive_retention_days: i64,
+    pub last_backup_at: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BackupEntry {
+    pub path: String,
+    pub size: u64,
+    pub modified_at: String,
+}
+
+fn backup_directory(root: &Path) -> PathBuf {
+    root.join(".istorya").join("backups")
+}
+
+pub fn policy(project: &Project) -> Result<BackupPolicy> {
+    let mut row = project
+        .db()
+        .connection()
+        .query_row(
+            "SELECT interval_minutes, retention_days, archive_retention_days, last_backup_at
+             FROM backup_policy WHERE id = 1",
+            [],
+            |row| {
+                Ok(BackupPolicy {
+                    interval_minutes: row.get(0)?,
+                    retention_days: row.get(1)?,
+                    archive_retention_days: row.get(2)?,
+                    last_backup_at: row.get(3)?,
+                })
+            },
+        )
+        .optional()?;
+    Ok(row.take().unwrap_or(BackupPolicy {
+        interval_minutes: 0,
+        retention_days: 30,
+        archive_retention_days: 60,
+        last_backup_at: None,
+    }))
+}
+
+pub fn set_policy(
+    project: &Project,
+    interval_minutes: i64,
+    retention_days: i64,
+) -> Result<BackupPolicy> {
+    if !(0..=10_080).contains(&interval_minutes) {
+        return Err(IstoryaError::invalid_input(
+            "backup interval must be between 0 and 10080 minutes",
+        ));
+    }
+    if !(0..=3650).contains(&retention_days) {
+        return Err(IstoryaError::invalid_input(
+            "backup retention must be between 0 and 3650 days",
+        ));
+    }
+    project.db().connection().execute(
+        "UPDATE backup_policy SET interval_minutes = ?1, retention_days = ?2,
+           updated_at = ?3 WHERE id = 1",
+        params![interval_minutes, retention_days, Utc::now().to_rfc3339()],
+    )?;
+    purge(project)?;
+    policy(project)
+}
+
+pub fn set_archive_retention(project: &Project, days: i64) -> Result<BackupPolicy> {
+    if !(0..=3650).contains(&days) {
+        return Err(IstoryaError::invalid_input(
+            "archive retention must be between 0 and 3650 days",
+        ));
+    }
+    project.db().connection().execute(
+        "UPDATE backup_policy SET archive_retention_days = ?1, updated_at = ?2 WHERE id = 1",
+        params![days, Utc::now().to_rfc3339()],
+    )?;
+    crate::archive::purge(project)?;
+    policy(project)
+}
+
+pub fn full_backup(project: &Project) -> Result<String> {
+    let directory = backup_directory(project.root());
+    std::fs::create_dir_all(&directory)?;
+    let target = directory.join(format!(
+        "full-{}.istorya.zip",
+        Utc::now().format("%Y%m%dT%H%M%S%.3fZ")
+    ));
+    let path = project.export_portable_package(Some(&target))?;
+    project.db().connection().execute(
+        "UPDATE backup_policy SET last_backup_at = ?1, updated_at = ?1 WHERE id = 1",
+        params![Utc::now().to_rfc3339()],
+    )?;
+    purge(project)?;
+    Ok(path.to_string_lossy().to_string())
+}
+
+pub fn maybe_full_backup(project: &Project) -> Result<Option<String>> {
+    let policy = policy(project)?;
+    if policy.interval_minutes <= 0 {
+        return Ok(None);
+    }
+    let due = match &policy.last_backup_at {
+        Some(value) => match DateTime::parse_from_rfc3339(value) {
+            Ok(last) => {
+                Utc::now() - last.with_timezone(&Utc) >= Duration::minutes(policy.interval_minutes)
+            }
+            Err(_) => true,
+        },
+        None => true,
+    };
+    if due {
+        Ok(Some(full_backup(project)?))
+    } else {
+        Ok(None)
+    }
+}
+
+pub fn purge(project: &Project) -> Result<usize> {
+    let policy = policy(project)?;
+    if policy.retention_days <= 0 {
+        return Ok(0);
+    }
+    let directory = backup_directory(project.root());
+    if !directory.is_dir() {
+        return Ok(0);
+    }
+    let cutoff = Utc::now() - Duration::days(policy.retention_days);
+    let mut removed = 0;
+    for entry in std::fs::read_dir(directory)? {
+        let entry = entry?;
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        let name = path
+            .file_name()
+            .and_then(|value| value.to_str())
+            .unwrap_or("");
+        if !name.starts_with("full-") || !name.ends_with(".istorya.zip") {
+            continue;
+        }
+        let modified = entry
+            .metadata()
+            .and_then(|metadata| metadata.modified())
+            .ok()
+            .map(DateTime::<Utc>::from);
+        if let Some(modified) = modified
+            && modified < cutoff
+        {
+            std::fs::remove_file(path)?;
+            removed += 1;
+        }
+    }
+    Ok(removed)
+}
+
+pub fn entries(project: &Project) -> Result<Vec<BackupEntry>> {
+    let directory = backup_directory(project.root());
+    if !directory.is_dir() {
+        return Ok(Vec::new());
+    }
+    let mut backups = Vec::new();
+    for entry in std::fs::read_dir(directory)? {
+        let entry = entry?;
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        let name = path
+            .file_name()
+            .and_then(|value| value.to_str())
+            .unwrap_or("");
+        if !name.starts_with("full-") || !name.ends_with(".istorya.zip") {
+            continue;
+        }
+        let metadata = entry.metadata()?;
+        let modified = metadata
+            .modified()
+            .map(DateTime::<Utc>::from)
+            .unwrap_or_else(|_| Utc::now());
+        backups.push(BackupEntry {
+            path: path.to_string_lossy().to_string(),
+            size: metadata.len(),
+            modified_at: modified.to_rfc3339(),
+        });
+    }
+    backups.sort_by(|left, right| right.modified_at.cmp(&left.modified_at));
+    Ok(backups)
+}
+
+impl Project {
+    pub fn backup_policy(&self) -> Result<BackupPolicy> {
+        policy(self)
+    }
+
+    pub fn set_backup_policy(
+        &self,
+        interval_minutes: i64,
+        retention_days: i64,
+    ) -> Result<BackupPolicy> {
+        set_policy(self, interval_minutes, retention_days)
+    }
+
+    pub fn set_archive_retention(&self, days: i64) -> Result<BackupPolicy> {
+        set_archive_retention(self, days)
+    }
+
+    pub fn run_full_backup(&self) -> Result<String> {
+        full_backup(self)
+    }
+
+    pub fn maybe_run_full_backup(&self) -> Result<Option<String>> {
+        maybe_full_backup(self)
+    }
+
+    pub fn backup_entries(&self) -> Result<Vec<BackupEntry>> {
+        entries(self)
+    }
+}

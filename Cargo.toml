@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/istorya-core"]
+members = ["crates/istorya-core", "crates/istorya-sync"]
 exclude = ["src-tauri"]
 
 [profile.release]

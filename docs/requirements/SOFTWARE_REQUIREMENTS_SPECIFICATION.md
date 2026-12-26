@@ -25,22 +25,23 @@ These limits come from `docs/architecture/ARCHITECTURE.md` and apply to
 verification claims in this specification.
 
 The workstation that produced the foundation has no root access, no system C
-compiler, no WebKitGTK development libraries, and no Android SDK or JDK.
-Rust 1.100.1 and Zig 0.14.1 were installed under the user account; Zig supplies
-the C compiler and linker that Rust and the bundled SQLite build need. As a
-result:
+compiler, and no WebKitGTK development libraries. Rust 1.100.1 and Zig 0.14.1
+were installed under the user account; Zig supplies the C compiler and linker
+that Rust and the bundled SQLite build need. JDK 17, Android SDK 37, and NDK
+27.3 were installed under a scratch directory for packaging. As a result:
 
 - `crates/istorya-core` builds and its tests run on this workstation.
 - `src-tauri` is authored to the Tauri 2 interface but cannot link here. CI
   installs `libwebkit2gtk-4.1-dev`, `libgtk-3-dev`, `libsoup-3.0-dev`, and the
   Rust toolchain, then builds the shell.
-- Android builds require the Android SDK, NDK, and JDK. None are present, so
-  Android is documented and staged, not verified.
+- Android builds with JDK 17, SDK 37, and NDK 27.3. Universal debug and release
+  APKs are produced; the Android 35 emulator passed the interface checks before
+  KVM access was lost. No physical device has run the APK.
 
-Consequently, any requirement that depends on the Tauri shell, on desktop
-packaging, or on Android is verified in CI or on a release machine, and this
-specification must not describe such verification as completed on the
-workstation.
+Consequently, any requirement that depends on the desktop Tauri shell or on
+desktop packaging is verified in CI or on a release machine. Android packaging
+is verified up to an installable APK; device pairing and the conflict review
+surface remain open.
 
 ## Stack statement
 
@@ -1771,9 +1772,9 @@ interface with shared business logic and project format where practical
 (R-3.3, R-3.6).
 
 **NFR-PLAT-3** Platform claims MUST state verification status honestly:
-the Rust core builds and tests on this workstation; the Tauri shell is authored
-but not compiled here and is built in CI; Android is documented and staged but
-not verified (ARCHITECTURE environment limits).
+the Rust core builds and tests on this workstation; the desktop Tauri shell is
+authored but not linked here and is built in CI; Android builds a universal debug
+APK but has not run on a physical device (ARCHITECTURE environment limits).
 
 **NFR-PLAT-4** Supporting a new platform requires the build, test, packaging,
 and documentation entries in R-27.2 and the matrix entry in R-25.3 before the

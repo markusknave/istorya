@@ -36,10 +36,20 @@ pub struct SearchHit {
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct FileSearchHit {
+    pub title: String,
+    pub path: String,
+    pub snippet: String,
+    pub kind: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SearchResults {
     pub query: String,
     pub total: usize,
     pub hits: Vec<SearchHit>,
+    pub files: Vec<FileSearchHit>,
 }
 
 fn type_name(doc_type: DocType) -> &'static str {
@@ -148,25 +158,133 @@ pub fn indexed_ids(db: &Connection) -> Result<HashSet<String>> {
     Ok(ids)
 }
 
+/// Pull a `type:book`, `type:chapter`, or `type:scene` filter out of a query.
+pub(crate) fn type_filter(input: &str) -> (Option<String>, String) {
+    let mut filter = None;
+    let mut words = Vec::new();
+    for word in input.split_whitespace() {
+        if let Some(value) = word.strip_prefix("type:") {
+            let normalized = value.to_ascii_lowercase();
+            if matches!(normalized.as_str(), "book" | "chapter" | "scene") {
+                filter = Some(normalized);
+                continue;
+            }
+        }
+        words.push(word);
+    }
+    (filter, words.join(" "))
+}
+
+fn query_terms(input: &str) -> Vec<String> {
+    let mut terms = Vec::new();
+    let mut current = String::new();
+    let mut in_quote = false;
+    for character in input.chars() {
+        if character == '"' {
+            in_quote = !in_quote;
+            current.push(character);
+        } else if character.is_whitespace() && !in_quote {
+            if !current.is_empty() {
+                terms.push(current.clone());
+                current.clear();
+            }
+        } else {
+            current.push(character);
+        }
+    }
+    if !current.is_empty() {
+        terms.push(current);
+    }
+    terms
+}
+
+fn fielded_parts(input: &str) -> (Vec<String>, String) {
+    let mut parts = Vec::new();
+    let mut words = Vec::new();
+    for term in query_terms(input) {
+        let Some((field, value)) = term.split_once(':') else {
+            words.push(term);
+            continue;
+        };
+        let field = field.to_ascii_lowercase();
+        if !matches!(field.as_str(), "title" | "body") || value.is_empty() {
+            words.push(term);
+            continue;
+        }
+        let column = if field == "title" { "title" } else { "content" };
+        if value.starts_with('"') && value.ends_with('"') && value.len() >= 2 {
+            let phrase: Vec<&str> = value[1..value.len() - 1]
+                .split(|character: char| !character.is_alphanumeric())
+                .filter(|word| !word.is_empty())
+                .collect();
+            if !phrase.is_empty() {
+                parts.push(format!("{column}:\"{}\"", phrase.join(" ")));
+            }
+            continue;
+        }
+        if value.contains('"') {
+            words.push(term);
+            continue;
+        }
+        for token in value
+            .split(|character: char| !character.is_alphanumeric())
+            .filter(|token| !token.is_empty())
+        {
+            parts.push(format!("{column}:\"{token}\"*"));
+        }
+    }
+    (parts, words.join(" "))
+}
+
+fn plain_parts(input: &str) -> Vec<String> {
+    let mut parts: Vec<String> = Vec::new();
+    let mut rest = String::new();
+    let mut phrase = String::new();
+    let mut in_quote = false;
+    for character in input.chars() {
+        if character == '"' {
+            if in_quote {
+                let words: Vec<&str> = phrase
+                    .split(|value: char| !value.is_alphanumeric())
+                    .filter(|word| !word.is_empty())
+                    .collect();
+                if !words.is_empty() {
+                    parts.push(format!("\"{}\"", words.join(" ")));
+                }
+                phrase.clear();
+                in_quote = false;
+            } else {
+                in_quote = true;
+            }
+        } else if in_quote {
+            phrase.push(character);
+        } else {
+            rest.push(character);
+        }
+    }
+    if in_quote {
+        rest.push(' ');
+        rest.push_str(&phrase);
+    }
+    for token in rest
+        .split(|character: char| !character.is_alphanumeric())
+        .filter(|token| !token.is_empty())
+    {
+        parts.push(format!("\"{token}\"*"));
+    }
+    parts
+}
+
 /// Build a safe FTS5 query: up to eight alphanumeric tokens, each a quoted
 /// prefix. Punctuation is removed so user input cannot inject MATCH syntax.
-fn fts_query(input: &str) -> Option<String> {
-    let tokens: Vec<String> = input
-        .split_whitespace()
-        .take(8)
-        .map(|token| {
-            token
-                .chars()
-                .filter(|character| character.is_alphanumeric())
-                .collect::<String>()
-        })
-        .filter(|token| !token.is_empty())
-        .map(|token| format!("\"{token}\"*"))
-        .collect();
-    if tokens.is_empty() {
+pub(crate) fn fts_query(input: &str) -> Option<String> {
+    let (mut parts, rest) = fielded_parts(input);
+    parts.extend(plain_parts(&rest));
+    parts.truncate(8);
+    if parts.is_empty() {
         None
     } else {
-        Some(tokens.join(" AND "))
+        Some(parts.join(" AND "))
     }
 }
 
@@ -181,17 +299,23 @@ fn fallback_snippet(content: &str) -> String {
 
 pub fn search(db: &Connection, raw_query: &str, limit: usize) -> Result<SearchResults> {
     let query = raw_query.trim().to_string();
-    let Some(match_query) = fts_query(&query) else {
+    let (type_filter, filtered_query) = type_filter(&query);
+    let Some(match_query) = fts_query(&filtered_query) else {
         return Ok(SearchResults {
             query,
             total: 0,
             hits: Vec::new(),
+            files: Vec::new(),
         });
     };
     let limit = limit.clamp(1, 100) as i64;
     let total: i64 = db.query_row(
-        "SELECT count(*) FROM manuscript_fts WHERE manuscript_fts MATCH ?1",
-        params![match_query],
+        "SELECT count(*)
+         FROM manuscript_fts
+         JOIN manuscript_docs d ON d.rowid = manuscript_fts.rowid
+         WHERE manuscript_fts MATCH ?1
+           AND (?2 IS NULL OR d.doc_type = ?2)",
+        params![match_query, type_filter],
         |row| row.get(0),
     )?;
 
@@ -203,10 +327,11 @@ pub fn search(db: &Connection, raw_query: &str, limit: usize) -> Result<SearchRe
          FROM manuscript_fts
          JOIN manuscript_docs d ON d.rowid = manuscript_fts.rowid
          WHERE manuscript_fts MATCH ?1
+           AND (?3 IS NULL OR d.doc_type = ?3)
          ORDER BY bm25(manuscript_fts)
          LIMIT ?2",
     )?;
-    let rows = statement.query_map(params![match_query, limit], |row| {
+    let rows = statement.query_map(params![match_query, limit, type_filter], |row| {
         Ok((
             row.get::<_, String>(0)?,
             row.get::<_, String>(1)?,
@@ -260,6 +385,7 @@ pub fn search(db: &Connection, raw_query: &str, limit: usize) -> Result<SearchRe
         query,
         total: total.max(0) as usize,
         hits,
+        files: Vec::new(),
     })
 }
 
@@ -268,12 +394,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn query_ignores_punctuation_and_limits_tokens() {
+    fn query_splits_punctuation_and_limits_tokens() {
         assert_eq!(
             fts_query("salt road").as_deref(),
             Some("\"salt\"* AND \"road\"*")
         );
-        assert_eq!(fts_query("salt-road!").as_deref(), Some("\"saltroad\"*"));
+        assert_eq!(
+            fts_query("salt-road!").as_deref(),
+            Some("\"salt\"* AND \"road\"*")
+        );
         assert_eq!(fts_query("***").as_deref(), None);
         assert_eq!(fts_query("").as_deref(), None);
         assert_eq!(
@@ -282,6 +411,33 @@ mod tests {
                 "\"a\"* AND \"b\"* AND \"c\"* AND \"d\"* AND \"e\"* AND \"f\"* AND \"g\"* AND \"h\"*"
             )
         );
+        assert_eq!(fts_query("\"salt road\"").as_deref(), Some("\"salt road\""));
+        assert_eq!(
+            fts_query("salt \"red road\"!").as_deref(),
+            Some("\"red road\" AND \"salt\"*")
+        );
+        assert_eq!(fts_query("\"salt").as_deref(), Some("\"salt\"*"));
+        assert_eq!(
+            fts_query("title:\"salt road\"").as_deref(),
+            Some("title:\"salt road\"")
+        );
+        assert_eq!(
+            fts_query("body:\"salt road\" maps").as_deref(),
+            Some("content:\"salt road\" AND \"maps\"*")
+        );
+    }
+
+    #[test]
+    fn extracts_supported_type_filters() {
+        assert_eq!(
+            type_filter("type:scene maps salt"),
+            (Some("scene".to_string()), "maps salt".to_string())
+        );
+        assert_eq!(
+            type_filter("type:unknown maps"),
+            (None, "type:unknown maps".to_string())
+        );
+        assert_eq!(type_filter("maps"), (None, "maps".to_string()));
     }
 
     #[test]

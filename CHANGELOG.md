@@ -7,15 +7,163 @@ Changelog. Versions follow semantic versioning once releases begin.
 
 ### Added
 
+- Local device synchronization: a desktop TLS host with a per-installation CA,
+  QR pairing, paired-device revocation, and selected shared projects.
+- Android pairing and sync surface with QR scanning, paste fallback, remote
+  project download, local-project linking, pull/push, sync-all, automatic sync
+  on launch and reconnect, and timestamped conflict copies.
+- Project sync manifests in `.istorya/sync.json`, project bundle exchange, and a
+  Rust integration test covering pair, download, push, pull, and conflict.
+- Conflict review: marked conflict copies appear in the library, chapters and
+  scenes compare side by side, local, desktop, or merged text is saved, a
+  resolution record is written, and the conflict copy can be removed.
+- Offline Android QR scanner: bundled ML Kit barcode model, all-format scan
+  request, custom scanner overlay with Cancel, and a `Promise.withResolvers`
+  polyfill for older Android WebViews. The real desktop pairing payload scans
+  without a Play Services model download.
+- Repeated sync reuses an existing conflict copy for the same remote revision,
+  resolving a conflict refreshes the sync baseline, and conflict copy paths keep
+  the listed projects-root form so they are hidden from the normal library.
+- Global headless Android testing through the Docker `docker-android` image at
+  `~/projects/docker-android`, with the `android-emulator` helper and camera
+  image support.
+- Nested spoiler reveal conditions for entities and fields, manual reveal and
+  conceal overrides per reader profile, and an audit trail.
+- Reader-safe search, bookmarks, annotations, single/continuous layouts,
+  distraction-free reading, and reader typography.
+- Local assistant execution with reader-safe context assembly, findings, and
+  assignments. AI output is advisory and cannot modify the manuscript.
+- AI continuity check that records a finding from the local model response.
+- AI language check, incremental project AI index with rebuild/status, and reusable persistent
+  context profiles applied to assistant prompts.
+- Queued AI background checks with processing, cancel, retry, stored outcomes,
+  and manual/after-save/after-edits/interval/on-close/before-export triggers.
+- Reader-safe Markdown export and autocomplete restricted to visible entries.
+- Granular AI capability permissions in the Security Dashboard and six
+  task-specific evaluation fixtures with term-based scoring.
+- Background job startup on a worker thread with UI polling.
+- Android packaging through a committed Tauri Android project, branded adaptive
+  launcher icons, app-private settings and project storage, and Rust targets for
+  all four Android ABIs.
+- A dedicated phone layout with a fixed bottom mode bar, a full-screen manuscript
+  drawer, compact app bar, and safe-area padding. Tablets keep the wider layout.
+- `pnpm android:dev`, `android:build`, and `android:build:debug` scripts, plus a
+  universal debug APK and an unsigned universal release APK.
+- Android system bar insets applied to the WebView, a phone layout for wiki,
+  map, graph, and editor controls, and hardware back navigation through the
+  library, workspace, manuscript drawer, and tabs.
+- The Tauri shell builds and opens a window; reader bookmark, annotation,
+  export, and search commands are registered.
+- Relationship graph with author and reader-filtered nodes and edges, seven
+  presets, automatic, freeform, hierarchical, circular, and timeline layouts,
+  circle or card nodes, type colors, entity filters, and wiki navigation.
+- Graph edge editing updates relationship kind, label, and direction in the
+  wiki; new relationships can be created between selected nodes, deletion
+  requires confirmation, and reader graphs stay read-only.
+- Map documents with grid rendering, linked and unlinked markers, dragging,
+  visibility editing, confirmed deletion, and reader-filtered markers.
+- Map export to SVG, PNG, JPEG, and PDF using the visible reader or author map.
+- Map background image import up to 20 MB, stored under project assets, with
+  clear controls and inclusion in exports.
+- Marker visibility controls now include chapter-based progression reveals for
+  reader maps.
+- Map layers can be created, renamed, hidden, deleted, and assigned to markers;
+  hidden layers drop their markers from author canvas and reader maps.
+- Maps can be created under a parent map, and parent and child links navigate
+  between them.
+- Named map snapshots save layers, features, and markers; restore replaces the
+  current map contents after confirmation.
+- Map terrain, river, and road drawing tools with layer assignment, colors,
+  labels, reader filtering, and export rendering.
+- Map continuity checks warn about manuscript places with no map marker,
+  non-place marker links, and label mismatches without requiring AI.
+- Map undo and redo cover marker, feature, layer, background, grid, and
+  snapshot restore edits with a 30-step author history.
+- Map grid size, visibility, scale, and unit settings drive a scale bar on the
+  canvas and in every export format.
+- A combined spoiler matrix test over reading view, search, export, AI context,
+  audit, and manual overrides.
+- Local AI manager: loopback-only runtime endpoints, Ollama/LM Studio/llama.cpp
+  detection, model discovery and registration, task assignments, findings with
+  statuses, and schedule settings. AI refuses every entry point when consent is
+  not enabled.
+- Reader Mode foundation: independent reader profiles, per-profile chapter/book
+  progression, reveal/reset controls, and a filtered reading view. Author-only
+  entities, author-only fields, non-public relationships, and hidden entity link
+  IDs are removed before the reader interface receives them.
+- Canon branch inheritance in the entity list: child branches show parent
+  entries, and a child entry with the same name overrides the parent.
+- Relationship start/end dates and JSON reveal conditions in the relationship
+  form and list.
+- Safe entity deletion with keep, remove, or replace policies for manuscript
+  entity links. Removing converts links to plain labels; replacing retargets the
+  link and label; prose is never deleted.
+- Document statuses stored in YAML front matter and editable from the inspector,
+  with remembered custom values.
+- Weekly writing totals beside daily, monthly, streak, and session/daily goal
+  progress.
+- Mirrored binder/inspector panel arrangement, saved layouts, a chosen default
+  layout, and reset.
+- Editor typography settings for font, size, line height, and background.
+- Inherited entity templates with child field overrides, a parent-template
+  selector, and core validation for required fields and length/range limits.
+- External-change review: safe changes reload automatically; local edits show a
+  banner with reload/discard or keep actions.
+- Search over readable files in `research`, `assets`, and `attachments`.
+- Series-scale integration test covering 40 generated chapters and search.
 - Rust core crate with project manifest, Markdown manuscript storage, UUID
   front matter, atomic writes, path containment, and integrity reporting.
 - SQLite schema with migrations, pre-migration backups, WAL, foreign keys, and
-  schema version refusal for newer projects. Schema version 2 adds the search
-  index described below.
+  schema version refusal for newer projects. Schema version 2 adds the manuscript
+  index, version 3 adds the wiki model, version 4 adds wiki search, and version 5
+  adds entity mentions.
 - Autosave, recovery journal with restore and discard, and throttled version
   snapshots with history and restore.
+- Session word delta and an optional persisted session word goal with completion state, a progress bar, and a clear action in the editor
+  metadata alongside counts and reading time.
 - Schema v2 document index with `manuscript_docs`, an FTS5 external-content table,
   and triggers. Version 1 projects migrate with a backup and reindex.
+- Schema v3 entity templates, field definitions, aliases, references, and
+  relationship metadata. Version 2 projects migrate with a backup.
+- Schema v4 wiki full-text index with a backfill for existing entities. Entity,
+  alias, field, and relationship changes refresh rows transactionally.
+- Fourteen seeded wiki entity types and an eight-field Character profile
+  template, including author-only secrets and notes.
+- Type editor for renaming entity types and adding, updating, or deleting field
+  definitions. Fields carry type, section, order, required flag, default value,
+  options, and visibility. Field keys are immutable; deleting a field removes its
+  values after confirmation.
+- Entity form enforcement for required fields that have no default.
+- Unified project search across manuscripts and wiki entries, with grouped
+  results and navigation into the selected source.
+- Wiki search over names, aliases, summaries, populated field values, type names,
+  and relationship metadata.
+- Entity references to manuscript documents, URLs, notes, and passages, with
+  document validation, listing, and removal.
+- Schema v5 entity mention detection over indexed manuscript text. Unique name
+  and alias matches are accepted; shared surfaces create suggested rows. Status
+  changes, status preservation across reopen, document navigation, and mention
+  refresh after document edits or entity renames are implemented.
+- Inspector controls for manual Markdown entity links. Selected editor text
+  becomes the label, the link uses `istorya://entity/<id>`, and a grouped link
+  list shows entity names, types, and counts with navigation into the wiki.
+- Stale link labels after an entity rename are marked in the inspector and can be
+  rewritten to the current name without touching surrounding prose.
+- Edit and Preview modes in the writing view. Preview renders headings, lists,
+  quotes, code, emphasis, external links, and clickable entity links that open
+  the wiki entry. Control+Shift+P toggles preview, Escape returns to editing, and
+  Control+B and Control+I wrap selections in Markdown emphasis, and Control+K inserts the selected entity link.
+- Focus mode hides the binder and inspector, exits with Escape, and toggles with
+  Control+Shift+F.
+- Binder and inspector visibility toggles persist in local storage across reloads,
+  with a Reset control that restores both.
+- Entity type, entity, and relationship commands in the Rust core and Tauri
+  layer. Custom types can inherit template fields; aliases and field values are
+  stored transactionally.
+- Wiki mode in the workspace with type navigation, entry filtering, profile
+  forms, author-only labels, and relationship creation and listing.
+- Browser-adapter parity for wiki types and entries so the interface runs without
+  the desktop shell and the end-to-end tests cover the same flow.
 - Incremental index reconciliation on project open, single-document updates on
   save, full reconciliation on document creation, and stale row removal.
 - Manuscript search across titles and bodies with prefix terms, case-insensitive
@@ -26,11 +174,27 @@ Changelog. Versions follow semantic versioning once releases begin.
 - Central AI consent gate that denies every capability unless explicitly enabled,
   with tests proving zero runtime initialisation when off.
 - Tauri 2 shell commands for settings, projects, documents, recovery, versions,
-  and chapters and scenes.
+  chapters, scenes, wiki types, type fields, entities, relationships, wiki
+  search, entity references, and mention listing and status changes.
 - React interface: first-run wizard, project library with open-by-folder,
-  three-panel workspace, settings, recovery banner, and version history.
+  three-panel workspace, wiki mode, settings, recovery banner, and version
+  history.
 - Playwright end-to-end tests for onboarding, saving, recovery, chapter and scene
-  creation, reopening a project, and AI consent.
+  creation, reopening a project, AI consent, and a wiki flow that covers profile
+  fields, relationships, unified search, references, and a reload check, plus
+  custom type creation and field editing.
+- Markdown block parser and serializer with byte-for-byte round-trip tests, a preview projection that keeps tables and raw HTML read-only, and an optional rich-text mode for editable paragraphs and headings with inline emphasis, entity links, focused-block saving, a rich formatting toolbar, editable quotes, list items, and code blocks, list item insertion and removal serialized back to Markdown, CRLF preservation for edited blocks, stable escaped Markdown characters in rich-text edits, Ctrl+B and Ctrl+I in rich mode, inline code that contains backticks, ordered-list start numbers, escaped block markers in rich-text paragraphs, and heading levels four to six.
+- Resizable binder and inspector panels with drag, keyboard arrows, double-click reset, and persisted widths.
+- Daily writing statistics with today's net saved words, the current-month total, and a consecutive-day streak, shown in the editor header and inspector with a seven-day list, navigable month calendar, selectable day detail, CSV history export, named panel layouts stored locally per project, closeable document tabs that reopen with the last active tab and support keyboard navigation, and a live source/preview split view; daily word goals with progress and clearing, a remembered source or rich editor choice, optional typewriter scrolling in source and rich modes, active-block highlighting in focus mode, and current-paragraph highlighting in source mode.
+- Quoted phrase search in manuscript and wiki indexes while keeping prefix terms and punctuation-safe MATCH construction.
+- Read-only version previews with added and removed line highlighting before restoring an older document body.
+- Manuscript search filtering by books, chapters, and scenes, plus `type:`, `title:`, and `body:` query operators, including fielded quoted phrases.
+- ArrowDown from the project search box moves focus to the first result, a keyboard shortcut help dialog lists the current bindings, low resource mode reduces search work and disables transitions, projects can run an on-demand integrity check, an explicit Save button mirrors Ctrl+S, the manuscript exports as one Markdown file, one or more Markdown, HTML, DOCX, or EPUB files import as new chapters, the whole project exports as DOCX, EPUB, HTML, or combined Markdown, and Print / PDF opens the system print dialog from preview.
+- Markdown tables render in preview, and rich mode edits table cells, adds rows and columns, deletes the selected row or column, and preserves the separator row.
+- External-change polling for the visible document, plus checks on window focus and through Reload from disk.
+- Canon branch creation, default-branch selection, wiki entity and relationship assignment, an entity canon filter, relationship deletion, and optional branch parents, persisted in the project database.
+- Manual project backup from the inspector; the browser adapter downloads a JSON snapshot.
+- Wiki entry deletion with a warning; relationships and references are removed, while manuscript text and unresolved wiki links are preserved.
 - Project documentation: requirements index and SRS, architecture and data format
   specifications, five ADRs, roadmap, MVP checklist, post-MVP roadmap, future
   implementation registry, threat model, AI, spoiler, and plugin specifications,
@@ -41,12 +205,16 @@ Changelog. Versions follow semantic versioning once releases begin.
 
 ### Known limits
 
-- Desktop shell is authored but was not linked in the development environment.
-- No Android build.
-- Wiki, spoiler engine, Reader Mode, AI runtime, maps, graphs, sync, import and
-  export, plugins, search outside the manuscript, and rich-text editing are not
+- The desktop shell links and opens on the development workstation under Xvfb
+  and WSL; a packaged desktop release still needs per-OS validation.
+- The Docker Android emulator ran pairing and sync, including the QR camera
+  scanner. A physical Android device and real camera have not run the flow.
+  Conflict review compares chapters and scenes at document level;
+  paragraph-level diffing and automatic handling of documents added or removed
+  on only one side are not implemented.
+- Manual encrypted transfer packages, plugins, and project encryption are not
   implemented.
 - The search index is rebuilt from Markdown when a project opens. External file
-  edits are picked up on reopen.
+  edits are picked up through polling or on reopen.
 
-[Unreleased]: https://github.com/istorya/istorya/commits/main
+[Unreleased]: https://github.com/markusknave/istorya/commits/main

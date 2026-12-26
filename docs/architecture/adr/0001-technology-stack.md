@@ -53,9 +53,10 @@ require WebKitGTK development packages, which is a real installation cost.
 
 Core logic is testable without a GUI. The Tauri shell is excluded from the Cargo
 workspace so core tests do not need WebKitGTK. CI builds the shell on three
-desktop operating systems. Android remains unverified until a toolchain is
-available, and the directive's requirement to validate Tauri on Android is still
-open.
+desktop operating systems. Android builds a debug APK with Tauri 2, JDK 17, SDK
+37, and NDK 27.3. Local sync uses Rust with `tokio`, `axum-server`, `rcgen`, and
+`reqwest`, shared by desktop and Android. Physical-device validation of pairing
+remains open.
 
 ## Future implications
 

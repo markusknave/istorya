@@ -26,17 +26,19 @@ their readers, and keeping twenty years of series notes usable.
   receive unrevealed data.
 - Apache-2.0. Distributed through GitHub Releases.
 
-## Phase 1 surface
+## Current surface
 
 First run: theme, project folder, AI consent, then create or open a project.
-Library: projects found under the configured folder, with word counts and
-recent activity. Workspace: binder, writing surface, inspector placeholder,
-word count, save state, recovery banner. Settings: theme, AI consent, low
-resource mode, autosave interval, reduced motion.
+Library: projects found under the configured folder, word counts, recent
+activity, and a conflict review banner when synchronization leaves both copies
+of a changed project. Workspace: binder, writing surface, inspector tools,
+recovery and save state, wiki, maps, graphs, reader mode, and conflict review.
+Settings: appearance, writing, projects, device sync, local AI, and security.
 
-Phase 1 is the foundation. Wiki, rich text, spoiler views, maps, sync, import and
-export arrive in later phases described in the roadmap. Nothing in the interface
-claims a later feature exists.
+Wiki, rich text, spoiler views, maps, graphs, local AI, import/export, local
+device sync, and conflict review are implemented. Paragraph-level conflict
+diffing, plugins, and manual transfer packages remain in later phases described
+in the roadmap. Nothing in the interface claims a later feature exists.
 
 ## Voice
 

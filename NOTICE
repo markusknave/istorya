@@ -11,6 +11,9 @@ Runtime and build dependencies, with license notes:
 - Vite (MIT)
 - TypeScript (Apache-2.0)
 - Inter font files, packaged through @fontsource/inter (SIL Open Font License 1.1)
+- fflate (MIT; ZIP writing for DOCX and EPUB export)
+- zip (MIT; portable project package archive)
+- pdfjs-dist (Apache-2.0; PDF text extraction for manuscript import)
 - rusqlite and bundled SQLite (MIT; SQLite is public domain)
 - serde, serde_json, serde_yaml_ng, uuid, chrono, sha2, hex, dirs, tempfile
   (MIT or Apache-2.0 as published by each crate)

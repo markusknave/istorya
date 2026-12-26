@@ -4,9 +4,23 @@ use rusqlite::{Connection, params};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
-pub const SCHEMA_VERSION: i64 = 2;
+pub const SCHEMA_VERSION: i64 = 16;
 const SCHEMA_V1: &str = include_str!("schema_v1.sql");
 const SCHEMA_V2: &str = include_str!("schema_v2.sql");
+const SCHEMA_V3: &str = include_str!("schema_v3.sql");
+const SCHEMA_V4: &str = include_str!("schema_v4.sql");
+const SCHEMA_V5: &str = include_str!("schema_v5.sql");
+const SCHEMA_V6: &str = include_str!("schema_v6.sql");
+const SCHEMA_V7: &str = include_str!("schema_v7.sql");
+const SCHEMA_V8: &str = include_str!("schema_v8.sql");
+const SCHEMA_V9: &str = include_str!("schema_v9.sql");
+const SCHEMA_V10: &str = include_str!("schema_v10.sql");
+const SCHEMA_V11: &str = include_str!("schema_v11.sql");
+const SCHEMA_V12: &str = include_str!("schema_v12.sql");
+const SCHEMA_V13: &str = include_str!("schema_v13.sql");
+const SCHEMA_V14: &str = include_str!("schema_v14.sql");
+const SCHEMA_V15: &str = include_str!("schema_v15.sql");
+const SCHEMA_V16: &str = include_str!("schema_v16.sql");
 pub const DEFAULT_BRANCH_ID: &str = "00000000-0000-4000-8000-000000000001";
 pub const DEFAULT_PROFILE_ID: &str = "00000000-0000-4000-8000-000000000002";
 
@@ -166,6 +180,48 @@ fn migrate(conn: &mut Connection, from: i64) -> Result<()> {
     }
     if from < 2 {
         tx.execute_batch(SCHEMA_V2)?;
+    }
+    if from < 3 {
+        tx.execute_batch(SCHEMA_V3)?;
+    }
+    if from < 4 {
+        tx.execute_batch(SCHEMA_V4)?;
+    }
+    if from < 5 {
+        tx.execute_batch(SCHEMA_V5)?;
+    }
+    if from < 6 {
+        tx.execute_batch(SCHEMA_V6)?;
+    }
+    if from < 7 {
+        tx.execute_batch(SCHEMA_V7)?;
+    }
+    if from < 8 {
+        tx.execute_batch(SCHEMA_V8)?;
+    }
+    if from < 9 {
+        tx.execute_batch(SCHEMA_V9)?;
+    }
+    if from < 10 {
+        tx.execute_batch(SCHEMA_V10)?;
+    }
+    if from < 11 {
+        tx.execute_batch(SCHEMA_V11)?;
+    }
+    if from < 12 {
+        tx.execute_batch(SCHEMA_V12)?;
+    }
+    if from < 13 {
+        tx.execute_batch(SCHEMA_V13)?;
+    }
+    if from < 14 {
+        tx.execute_batch(SCHEMA_V14)?;
+    }
+    if from < 15 {
+        tx.execute_batch(SCHEMA_V15)?;
+    }
+    if from < 16 {
+        tx.execute_batch(SCHEMA_V16)?;
     }
     tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
     tx.commit()?;

@@ -6,6 +6,18 @@ import { App } from './App';
 import './styles/tokens.css';
 import './styles/app.css';
 
+if (typeof Promise.withResolvers !== 'function') {
+  Promise.withResolvers = function <T>() {
+    let resolve!: (value: T | PromiseLike<T>) => void;
+    let reject!: (reason?: unknown) => void;
+    const promise = new Promise<T>((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    return { promise, resolve, reject };
+  };
+}
+
 const container = document.getElementById('root');
 if (!container) {
   throw new Error('Root element is missing.');

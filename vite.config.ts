@@ -11,5 +11,15 @@ export default defineConfig({
   build: {
     target: 'es2022',
     sourcemap: true,
+    chunkSizeWarningLimit: 550,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'react-vendor': ['react', 'react-dom'],
+          archive: ['fflate'],
+          pdfjs: ['pdfjs-dist/legacy/build/pdf.mjs'],
+        },
+      },
+    },
   },
 });

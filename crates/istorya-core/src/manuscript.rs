@@ -390,6 +390,21 @@ impl Manuscript {
         Ok(document)
     }
 
+    pub fn write_status(&self, document_id: &str, status: Option<&str>) -> Result<Document> {
+        let mut document = self.read(document_id)?;
+        let status = status.map(str::trim).filter(|value| !value.is_empty());
+        if let Some(value) = status {
+            if value.chars().count() > 80 {
+                return Err(IstoryaError::invalid_input("status is too long"));
+            }
+        }
+        document.status = status.map(str::to_string);
+        document.updated_at = Utc::now();
+        let path = resolve(&self.root, Path::new(&document.path))?;
+        atomic_write(&path, render_document(&document)?.as_bytes())?;
+        Ok(document)
+    }
+
     pub fn create_book(&self, title: &str, order: Option<i64>) -> Result<Document> {
         let title = validate_title(title)?;
         let scan = self.scan();

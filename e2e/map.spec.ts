@@ -1,0 +1,222 @@
+import { readFile } from 'node:fs/promises';
+import { expect, test, type Page } from '@playwright/test';
+
+const ROOT = '/tmp/istorya-map-e2e';
+
+async function onboard(page: Page) {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: /Keep the whole story/i })).toBeVisible();
+  await page.getByRole('radio', { name: 'Dark' }).check();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByLabel('Projects folder').fill(ROOT);
+  await page.getByRole('radio', { name: /Keep AI off/ }).check();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByLabel('Project title').fill('The Salt Road');
+  await page.getByLabel('Author name (optional)').fill('A. Writer');
+  await page.getByRole('button', { name: 'Create project' }).click();
+  await expect(page.getByRole('heading', { name: 'Chapter One' })).toBeVisible();
+}
+
+test('map markers hide hidden entities from readers', async ({ page }) => {
+  await onboard(page);
+  await page.getByRole('button', { name: 'Wiki', exact: true }).click();
+  await page.locator('.wiki-type-button', { hasText: 'Location' }).click();
+  await page.getByRole('button', { name: 'New Location' }).click();
+  await page.getByLabel('Entry name').fill('North Ford');
+  await page.getByRole('button', { name: 'Create entry' }).click();
+  await expect(page.getByRole('heading', { name: 'North Ford' })).toBeVisible();
+
+  await page.locator('.wiki-type-button', { hasText: 'Character' }).click();
+  await page.getByRole('button', { name: 'New Character' }).click();
+  await page.getByLabel('Entry name').fill('Hidden Camp');
+  await page.getByRole('button', { name: 'Create entry' }).click();
+  await page.getByLabel('Visibility').selectOption('author_only');
+  await page.getByRole('button', { name: 'Save entity' }).first().click();
+  await expect(page.getByText('Entity saved.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Map', exact: true }).click();
+  await page.getByLabel('New map').fill('Salt Road');
+  await page.getByRole('button', { name: 'Create map' }).click();
+  await expect(page.getByRole('img', { name: 'Map Salt Road' })).toBeVisible();
+  const image = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2nS8AAAAASUVORK5CYII=',
+    'base64',
+  );
+  await page.getByLabel('Background').setInputFiles({
+    name: 'salt-road.png',
+    mimeType: 'image/png',
+    buffer: image,
+  });
+  await expect(
+    page.getByRole('img', { name: 'Map Salt Road' }).locator('image'),
+  ).toHaveCount(1);
+
+  await page.getByLabel('Link entity').selectOption({ label: 'North Ford · Location' });
+  await page.getByRole('img', { name: 'Map Salt Road' }).click({ position: { x: 260, y: 220 } });
+  await expect(page.getByText('North Ford', { exact: true })).toBeVisible();
+
+  await page.getByLabel('Link entity').selectOption({ label: 'Hidden Camp · Character' });
+  await page.getByRole('img', { name: 'Map Salt Road' }).click({ position: { x: 520, y: 320 } });
+  await expect(page.getByText('Hidden Camp', { exact: true })).toBeVisible();
+
+  await page.getByLabel('Link entity').selectOption({ label: 'Unlinked marker' });
+  await page.getByRole('img', { name: 'Map Salt Road' }).click({ position: { x: 760, y: 420 } });
+  await page.getByText('Marker', { exact: true }).click();
+  const markerPanel = page.getByRole('complementary', { name: 'Selected marker' });
+  await markerPanel.getByLabel('Label').fill('Late Camp');
+  await markerPanel.getByLabel('Visibility').selectOption('progression_locked');
+  await markerPanel.getByLabel('Reveal chapter').selectOption({ index: 1 });
+  await markerPanel.getByRole('button', { name: 'Save marker' }).click();
+  await expect(page.getByText('Late Camp', { exact: true })).toBeVisible();
+
+  await page.getByLabel('Viewer').selectOption({ label: 'Reader: Default reader' });
+  await expect(page.getByText('North Ford', { exact: true })).toBeVisible();
+  await expect(page.getByText('Hidden Camp', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Late Camp', { exact: true })).toHaveCount(0);
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export SVG' }).click();
+  const download = await downloadPromise;
+  const path = await download.path();
+  const exported = await readFile(path!, 'utf8');
+  expect(exported).toContain('<svg');
+  expect(exported).toContain('data:image/png');
+  expect(exported).toContain('North Ford');
+  expect(exported).not.toContain('Hidden Camp');
+  expect(exported).not.toContain('Late Camp');
+
+  const pngPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export PNG' }).click();
+  const png = await pngPromise;
+  const pngBytes = await readFile((await png.path())!);
+  expect([...pngBytes.subarray(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
+
+  const pdfPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export PDF' }).click();
+  const pdf = await pdfPromise;
+  const pdfBytes = await readFile((await pdf.path())!);
+  expect(pdfBytes.subarray(0, 4).toString()).toBe('%PDF');
+});
+
+test('map layers hide their markers on the canvas', async ({ page }) => {
+  await onboard(page);
+  await page.getByRole('button', { name: 'Wiki', exact: true }).click();
+  await page.locator('.wiki-type-button', { hasText: 'Location' }).click();
+  await page.getByRole('button', { name: 'New Location' }).click();
+  await page.getByLabel('Entry name').fill('North Ford');
+  await page.getByRole('button', { name: 'Create entry' }).click();
+
+  await page.getByRole('button', { name: 'Map', exact: true }).click();
+  await page.getByLabel('New map').fill('Salt Road');
+  await page.getByRole('button', { name: 'Create map' }).click();
+  await page.getByLabel('New layer').fill('Secrets');
+  await page.getByRole('button', { name: 'Add layer' }).click();
+  await page.getByRole('button', { name: 'Secrets', exact: true }).click();
+  await page.getByLabel('Link entity').selectOption({ label: 'North Ford · Location' });
+  await page.getByRole('img', { name: 'Map Salt Road' }).click({ position: { x: 300, y: 240 } });
+  await expect(page.getByText('North Ford', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByText('North Ford', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Redo' }).click();
+  await expect(page.getByText('North Ford', { exact: true })).toBeVisible();
+
+  await page.getByLabel('Show Secrets').uncheck();
+  await expect(page.getByText('North Ford', { exact: true })).toHaveCount(0);
+  await page.getByLabel('Show Secrets').check();
+  await expect(page.getByText('North Ford', { exact: true })).toBeVisible();
+});
+
+test('maps can nest and navigate between parent and child', async ({ page }) => {
+  await onboard(page);
+  await page.getByRole('button', { name: 'Map', exact: true }).click();
+  await page.getByLabel('New map').fill('Salt Road');
+  await page.getByRole('button', { name: 'Create map' }).click();
+  await expect(page.getByRole('img', { name: 'Map Salt Road' })).toBeVisible();
+
+  await page.getByLabel('Parent map').selectOption({ label: 'Salt Road' });
+  await page.getByLabel('New map').fill('North Reach');
+  await page.getByRole('button', { name: 'Create map' }).click();
+  await expect(page.getByRole('img', { name: 'Map North Reach' })).toBeVisible();
+  await page.getByRole('button', { name: 'Parent: Salt Road' }).click();
+  await expect(page.getByRole('img', { name: 'Map Salt Road' })).toBeVisible();
+  await page.getByLabel('Child map').selectOption({ label: 'North Reach' });
+  await expect(page.getByRole('img', { name: 'Map North Reach' })).toBeVisible();
+});
+
+test('map snapshots restore markers after edits', async ({ page }) => {
+  page.on('dialog', (dialog) => void dialog.accept());
+  await onboard(page);
+  await page.getByRole('button', { name: 'Wiki', exact: true }).click();
+  await page.locator('.wiki-type-button', { hasText: 'Location' }).click();
+  await page.getByRole('button', { name: 'New Location' }).click();
+  await page.getByLabel('Entry name').fill('North Ford');
+  await page.getByRole('button', { name: 'Create entry' }).click();
+
+  await page.getByRole('button', { name: 'Map', exact: true }).click();
+  await page.getByLabel('New map').fill('Salt Road');
+  await page.getByRole('button', { name: 'Create map' }).click();
+  await page.getByLabel('Link entity').selectOption({ label: 'North Ford · Location' });
+  await page.getByRole('img', { name: 'Map Salt Road' }).click({ position: { x: 300, y: 240 } });
+  await expect(page.locator('.map-marker text', { hasText: 'North Ford' })).toBeVisible();
+
+  await page.getByLabel('Snapshot').fill('Baseline');
+  await page.getByRole('button', { name: 'Save snapshot' }).click();
+  await expect(page.getByText('Baseline', { exact: false })).toBeVisible();
+
+  await page.locator('.map-marker text', { hasText: 'North Ford' }).click();
+  await page.getByRole('button', { name: 'Delete marker' }).click();
+  await expect(page.locator('.map-marker text', { hasText: 'North Ford' })).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Restore' }).click();
+  await expect(page.locator('.map-marker text', { hasText: 'North Ford' })).toBeVisible();
+});
+
+test('terrain tools draw a polygon and include it in exports', async ({ page }) => {
+  await onboard(page);
+  await page.getByRole('button', { name: 'Map', exact: true }).click();
+  await page.getByLabel('New map').fill('Salt Road');
+  await page.getByRole('button', { name: 'Create map' }).click();
+  await page.getByLabel('Scale').fill('5');
+  await page.getByLabel('Scale').press('Tab');
+  await page.getByLabel('Unit').fill('km');
+  await page.getByLabel('Unit').press('Tab');
+  await expect(page.locator('.map-scale-bar text')).toHaveText('5 km');
+  await page.getByLabel('Tool').selectOption('terrain');
+  const map = page.getByRole('img', { name: 'Map Salt Road' });
+  await map.click({ position: { x: 200, y: 180 } });
+  await map.click({ position: { x: 420, y: 220 } });
+  await map.click({ position: { x: 320, y: 400 } });
+  await page.getByRole('button', { name: 'Finish feature' }).click();
+  await expect(page.locator('.map-feature polygon')).toHaveCount(1);
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export SVG' }).click();
+  const download = await downloadPromise;
+  const path = await download.path();
+  const exported = await readFile(path!, 'utf8');
+  expect(exported).toContain('<polygon');
+  expect(exported).toContain('Terrain');
+  expect(exported).toContain('5 km');
+});
+
+test('continuity warns about manuscript places missing from maps', async ({ page }) => {
+  await onboard(page);
+  await page.getByRole('button', { name: 'Wiki', exact: true }).click();
+  await page.locator('.wiki-type-button', { hasText: 'Location' }).click();
+  await page.getByRole('button', { name: 'New Location' }).click();
+  await page.getByLabel('Entry name').fill('North Ford');
+  await page.getByRole('button', { name: 'Create entry' }).click();
+
+  await page.getByRole('button', { name: 'Write', exact: true }).click();
+  await page.getByLabel('Manuscript text').fill('The road reaches North Ford.');
+  await page.keyboard.press('Control+s');
+  await expect(page.getByTestId('save-state')).toHaveText('Saved');
+
+  await page.getByRole('button', { name: 'Map', exact: true }).click();
+  await page.getByLabel('New map').fill('Salt Road');
+  await page.getByRole('button', { name: 'Create map' }).click();
+  await page.getByRole('button', { name: 'Check continuity' }).click();
+  await expect(
+    page.getByRole('region', { name: 'Map continuity' }).getByText(/North Ford.*no map marker/),
+  ).toBeVisible();
+});

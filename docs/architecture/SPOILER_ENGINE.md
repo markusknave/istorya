@@ -1,12 +1,17 @@
 # Spoiler engine
 
-Status: PLANNED (PHASE 3) in full. IMPLEMENTED (PHASE 1): the schema
-reservations only. Schema v1 creates `canon_branches`, `reader_profiles`, and
-`progression`, seeds the `main` branch and the `default` profile, and writes to
-none of them from application code (DATA_FORMAT). Nothing in the Phase 1 tree
-filters content, because nothing in the Phase 1 tree has content to hide. This
-document describes approved design for Phase 3. Requirements: R-10.1 through
-R-10.11, R-6.11, R-6.15, R-22.5, R-25.4.
+Status: PARTIAL (PHASE 3). IMPLEMENTED: schema reservations; independent reader
+profiles and per-profile progression in `crates/istorya-core/src/reader.rs`;
+reveal/reset APIs; and a reader view that returns only revealed chapters and
+scenes, public entities, public or inherited fields, and public relationships.
+Content sent to Reader Mode has hidden entity link IDs stripped. Reader Mode has
+profile selection and reveal/reset controls. This document still describes the
+approved full design. Implemented since: nested reveal conditions, per-field conditions, author
+overrides/audit, reader-safe AI context and assistant execution, and
+reader filtering for search, counts, and link IDs. Remaining: autocomplete/
+export/plugin/cache filtering, graphs and maps, and the complete surface leak
+matrix.
+Requirements: R-10.1 through R-10.11, R-6.11, R-6.15, R-22.5, R-25.4.
 
 ## Role
 
@@ -16,7 +21,7 @@ search, export, AI, plugin, and cache path (R-10.1). Enforcement happens in
 the core before data reaches a reader-facing interface. Reader components never
 receive restricted rows (R-10.9).
 
-## Visibility states (PLANNED PHASE 3)
+## Visibility states (PARTIAL PHASE 3)
 
 Five states (R-10.2), stored on entities, fields, relationships, and source
 references. Schema CHECK constraint (DATA_FORMAT) uses the second column.

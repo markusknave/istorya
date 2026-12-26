@@ -42,8 +42,9 @@ R-27.2). Requirements: R-3.1, R-3.2, R-3.3, R-26.5.
 ## This workstation (WSL2, no root)
 
 The machine that develops this repository has no root access, no system C
-compiler, no WebKitGTK development libraries, and no Android SDK or JDK
-(ARCHITECTURE). Everything is installed under the user account.
+compiler, and no WebKitGTK development libraries (ARCHITECTURE). Everything,
+including JDK 17, Android SDK 37, and NDK 27.3 for packaging, is installed under
+the user account.
 
 ### Rust via rustup
 
@@ -155,22 +156,26 @@ pnpm exec playwright test           # end-to-end suite, e2e/
 Details, environment limits, and suite scopes are in
 `docs/testing/TESTING_STRATEGY.md`.
 
-## Android prerequisites (PLANNED, PHASE 5)
+## Android build
 
-Android is the second target (R-1.2) and is documented and staged, never
-verified here (ARCHITECTURE). A machine that builds Android needs:
+Android is the second target (R-1.2). The project builds a universal debug APK
+with JDK 17, Android SDK 37, NDK 27.3.13750724, and the four Rust Android
+targets. The generated project lives in `src-tauri/gen/android`.
 
-1. A JDK (a version accepted by the Tauri 2 Android tooling).
-2. The Android SDK with platform tools, plus an NDK matching the Tauri 2
-   Android template; set `ANDROID_HOME` and the NDK path as the Tauri CLI
-   expects.
-3. Rust Android targets:
-   `rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android`.
-4. Tauri 2's Android bundling configuration in `src-tauri`.
+```sh
+export JAVA_HOME=/path/to/jdk-17
+export ANDROID_HOME=/path/to/android-sdk
+export NDK_HOME="$ANDROID_HOME/ndk/27.3.13750724"
+rustup target add aarch64-linux-android armv7-linux-androideabi   i686-linux-android x86_64-linux-android
+pnpm android:build:debug
+```
 
-None of these are installed on this workstation, so no Android build command
-is quoted here as working. Verify exact JDK and NDK versions against the
-Tauri 2 Android documentation at the time of setup; do not assume a version.
+The APK is written under
+`src-tauri/gen/android/app/build/outputs/apk/universal/debug/`. Release builds
+are unsigned until the release owner configures a keystore. Setup, signing,
+storage paths, and known limits are in
+[`docs/development/ANDROID.md`](../development/ANDROID.md). No physical device
+or emulator has run the APK.
 
 ## Troubleshooting
 

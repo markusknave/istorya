@@ -53,7 +53,7 @@ Entries: 58. Updated 2026-11-29.
 | FI-043 | Shortcut profiles and visual editor | post-MVP wave 1 | medium | DEFERRED |
 | FI-044 | Localization and right-to-left support | unassigned | medium | PROPOSED |
 | FI-045 | Dyslexia-friendly typography options | unassigned | low | PROPOSED |
-| FI-046 | Incremental index and cache management | post-MVP wave 1 | high | DEFERRED |
+| FI-046 | Incremental index and cache management | post-MVP wave 1 | high | PARTIALLY_IMPLEMENTED |
 | FI-047 | Large-project virtualization | post-MVP wave 2 | medium | DEFERRED |
 | FI-048 | Android tablet stylus and pressure support | post-MVP wave 2 | medium | DEFERRED |
 | FI-049 | Quick capture for Android | unassigned | low | PROPOSED |
@@ -492,11 +492,11 @@ Acceptance criteria:
 
 Related requirements: R-17.1, R-17.2
 
-Notes on partial implementation: Depends on Phase 5 sync, not built.
+Notes on partial implementation: The MVP QR pairing, TLS host, paired-device store, and bundle sync are implemented. Discovery, certificate rotation, pause, limits, and diagnostics are not built.
 
 ## FI-014 Sync conflict review UI
 
-Status: DEFERRED · Phase: post-MVP wave 2 · Priority: high · Category: Sync
+Status: PARTIALLY_IMPLEMENTED · Phase: post-MVP wave 2 · Priority: high · Category: Sync
 
 Paragraph-level comparison and manual merge when both devices edited the same scene.
 
@@ -525,7 +525,7 @@ Acceptance criteria:
 
 Related requirements: R-17.4
 
-Notes on partial implementation: The conflict schema is reserved in DATA_FORMAT as future work.
+Notes on partial implementation: Marked conflict copies appear in the library. The review screen compares chapter and scene text side by side, supports local, desktop, or manual merged text, records each resolution under `.istorya/conflict-resolutions/`, and can remove the copy. Paragraph-level diff, inline markers, and version-history entries are not built.
 
 ## FI-015 Encrypted transfer packages
 
@@ -1537,7 +1537,7 @@ Notes on partial implementation: Proposal.
 
 ## FI-046 Incremental index and cache management
 
-Status: DEFERRED · Phase: post-MVP wave 1 · Priority: high · Category: Performance
+Status: PARTIALLY_IMPLEMENTED · Phase: post-MVP wave 1 · Priority: high · Category: Performance
 
 Configurable indexing, caching, and thumbnails for large projects.
 
@@ -1566,7 +1566,7 @@ Acceptance criteria:
 
 Related requirements: R-5.4, R-6.18
 
-Notes on partial implementation: Not started. Phase 1 scans all Markdown on open.
+Notes on partial implementation: Incremental indexing, FTS queries, lazy editor surfaces, and low-resource behavior exist. Background scheduling, cache limits, thumbnail storage, and rebuild progress remain.
 
 ## FI-047 Large-project virtualization
 
@@ -1629,7 +1629,7 @@ Acceptance criteria:
 
 Related requirements: R-13.10
 
-Notes on partial implementation: Not started. Phase 1 has no Android build.
+Notes on partial implementation: Android shell and debug APK exist. Stylus capture, pressure, and palm rejection are not started.
 
 ## FI-049 Quick capture for Android
 

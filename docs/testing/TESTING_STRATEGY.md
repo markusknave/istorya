@@ -32,19 +32,26 @@ their own right (R-26.4).
   through Playwright.
 - **WebdriverIO Tauri service.** Only if end-to-end coverage of the actual
   Tauri window becomes necessary (R-25.2). Not configured.
-- **Robolectric.** PLANNED (PHASE 5) for Android JVM tests (R-25.2), together
-  with emulator or device tests for hardware-dependent features. No Android
-  toolchain exists on this workstation, so nothing Android runs today.
+- **Robolectric.** PLANNED (PHASE 5) for Android JVM tests (R-25.2). Runtime
+  tests use the headless Docker Android 13 (API 33) x86_64 emulator from
+  `~/projects/docker-android`; physical-device and hardware-dependent checks such
+  as a real camera remain manual.
 
 ## Environment limits
 
-- No root, no system C compiler: Zig 0.14.1 under `$HOME/.local/zig` supplies
-  the compiler and linker through the wrapper scripts described below.
-- No WebKitGTK, GTK, or libsoup development packages: `src-tauri` cannot link
-  on this workstation. A shell build job is configured in
-  `.github/workflows/ci.yml`; it has not run in this repository yet, so shell
-  compilation is unverified.
-- No Android SDK or JDK: Android test layers are PLANNED (PHASE 5).
+- The workstation has root access through `wsl.exe -u root`; Rust and Zig are
+  also installed under `$HOME`. WebKitGTK, GTK, libsoup, JDK 17, and xdotool
+  are installed, so the desktop shell links and opens under Xvfb.
+- Android SDK 37.0, build tools 37.0.0, NDK 27.3, and JDK 17 are installed under
+  `$HOME/.local/android-sdk` and `/usr/lib/jvm/java-17-openjdk-amd64`.
+- Android runtime tests use the headless Docker Android 13 emulator from
+  `~/projects/docker-android` with `halimqarroum/docker-android:api-33`.
+  `android-emulator start|wait|status|stop` is installed in `~/.local/bin`. The
+  debug WebView is driven through its CDP socket on port 9222; QR tests use an
+  imagefile rear camera. No physical Android device or Robolectric JVM layer has
+  run yet.
+- The Playwright Chromium browser is installed under `~/.cache/ms-playwright`;
+  run `pnpm test:e2e` normally.
 
 ## Running tests in this environment
 
@@ -92,18 +99,54 @@ and the browser-based suite instead.
 
 R-6.18, R-6.19, R-25.1.
 
-- **IMPLEMENTED (PHASE 2):** schema version 1 to 2 migration with a backup,
+- **IMPLEMENTED (PHASE 2):** schema version 1 to 4 migration with a backup,
   index creation, title and body matching, case folding, prefix matching,
   punctuation-only queries, multi-token AND, result limits with a pre-limit
   total, incremental reconciliation, deletion of rows for removed files, and
-  project open reindexing. The Playwright suite covers binder search selecting a
-  document.
-- **PLANNED (PHASE 2):** wiki, relationship, research note, map, and attachment
-  indexing; quoted phrases; fielded operators; highlighting with safe markup.
+  project open reindexing. Wiki entity and relationship search is also
+  implemented. The Playwright suite covers manuscript search and a wiki result
+  opening from unified search.
+- **PLANNED (PHASE 2):** research note, map, and attachment indexing; quoted
+  phrases; fielded operators; highlighting with safe markup.
 - **PLANNED (PHASE 3):** spoiler filtering before results, counts, and
   suggestions reach a reader-facing surface.
 - **PLANNED (PHASE 6):** search latency and index rebuild time at library scale,
   measured on the target hardware.
+
+## Wiki and relationship tests
+
+R-8.1 to R-8.6, R-9.1, R-9.6, R-25.1.
+
+- **IMPLEMENTED (PHASE 2):** seeded built-in types, the character profile
+  template, template inheritance, custom type creation, duplicate type refusal,
+  entity CRUD with aliases and typed field values, author-only field metadata,
+  relationship creation and listing from both endpoints, rejection of
+  self-relationships and unknown visibilities, and persistence across project
+  reopen. Wiki search covers names, aliases, summaries, populated fields, and
+  relationship text, with a limit and a version 3 to 4 backfill. Entity type
+  edits cover renaming, description changes, duplicate-name refusal, field
+  creation, updates, immutable keys, deletion with value removal, search refresh,
+  and adding a first field to a built-in type without a template. References cover
+  documents, URLs, notes, and passages, document validation, and deletion.
+  Mention tests cover name and alias boundaries, overlapping spans, ambiguous
+  suggestions, accept and reject status, status preservation across reopen,
+  document edits removing mentions, and entity rename refresh. Playwright creates
+  a character and a location, saves a profile field, adds a relationship, writes a
+  manuscript mention, finds the character through unified search, checks the
+  backlink, inserts a Markdown entity link, navigates through it, adds a URL
+  reference, reloads, and checks all of it. A second Playwright flow creates a
+  custom type, adds a number field, saves an entry value, edits the field label,
+  and checks the value after reload. A third flow renames an entry, refreshes a
+  stale Markdown link label, reloads it, and opens the entity through a preview
+  link. A focus-mode test hides both side panels and restores them with Escape,
+  and a layout test hides each panel, checks persistence across reloads, and
+  restores both with Reset. Preview tests check the toggle, content, and Escape
+  return. A session-statistics test checks the live word delta and goal display. A formatting test checks bold and italic shortcuts; the link flow uses Control+K. The focus test also toggles with Control+Shift+F.
+- **PLANNED (PHASE 2):** field validation rules, template editing in the
+  interface, entity search, automatic linking, ambiguity handling, rename
+  propagation, and history.
+- **PLANNED (PHASE 3):** visibility filtering for every entity, field, and
+  relationship read path, plus the spoiler-leak suite below.
 
 ## Spoiler-leak suite (PLANNED PHASE 3, gate at release)
 
@@ -129,15 +172,18 @@ specified in `docs/architecture/AI_ARCHITECTURE.md`.
 
 - **IMPLEMENTED (PHASE 1 + PHASE 2):** recovery journal round trip (checkpoint,
   hash comparison, restore offer, deletion on save), version snapshot and
-  restore, migration with pre-migration `VACUUM INTO` backup, schema version 2
+  restore, migration with pre-migration `VACUUM INTO` backup, schema version 11
   migration, and refusal to open a newer schema.
 - **PLANNED (PHASE 5, R-25.8):** interrupted writes, database corruption
   detected by `integrity_check` with confirmation before destructive repair
   (R-6.13), conflict preservation, restore of individual files and projects,
   archive and restore of deleted content (R-18.x).
-- **PLANNED (PHASE 5):** sync tests: offline edits merged on reconnect,
-  both sides of a conflict preserved, connection refusal on certificate
-  mismatch (R-17.x).
+- **IMPLEMENTED (PHASE 5, R-17.x):** certificate fingerprint mismatch is
+  refused; pairing, download, push, and pull run against the host; a two-sided
+  change leaves a marked conflict copy; repeated conflict sync reuses that copy;
+  conflict review compares, merges, records, refreshes the sync baseline, and
+  removes the copy. The full path, including real-payload QR camera scanning,
+  ran on the Docker Android 13 emulator on 2026-12-26.
 - **PLANNED (PHASE 6, R-25.8):** cross-platform backup, recovery, and
   migration runs on Windows, macOS, and Linux (R-25.3).
 

@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 license = "Apache-2.0"
 description = "Core storage, project, and consent logic for Istorya"
-repository = "https://github.com/istorya/istorya"
+repository = "https://github.com/markusknave/istorya"
 rust-version = "1.85"
 
 [dependencies]
@@ -18,3 +18,4 @@ serde_yaml_ng = "0.10.0"
 sha2 = "0.11.2"
 tempfile = "3.27.0"
 uuid = { version = "1.29.3", features = ["v4", "serde"] }
+zip = { version = "2", default-features = false, features = ["deflate"] }

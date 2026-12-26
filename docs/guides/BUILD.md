@@ -1,9 +1,10 @@
 # Build and test Istorya
 
-Status: Phase 1. The Rust core builds and tests on the development workstation.
-The Tauri shell is authored and checked in CI; this workstation lacks the
-WebKitGTK development libraries and root access, so the shell cannot link here.
-Android is not verified because the Android SDK, NDK, and JDK are absent.
+Status: Phase 5 work in progress. The Rust workspace, frontend, Playwright
+suite, desktop Tauri shell, and Android builds pass on the development
+workstation. Android runtime tests run through the headless Docker emulator
+documented in [`docs/development/ANDROID.md`](../development/ANDROID.md); a
+physical Android device remains a manual release check.
 
 ## Prerequisites
 
@@ -12,15 +13,27 @@ Android is not verified because the Android SDK, NDK, and JDK are absent.
 | Linux desktop | Rust stable, Node 22 or newer, pnpm 10, `libwebkit2gtk-4.1-dev`, `libgtk-3-dev`, `libsoup-3.0-dev`, `librsvg2-dev`, `patchelf` for the shell |
 | Windows desktop | Rust stable (MSVC toolchain), Node 22, pnpm 10, WebView2 runtime |
 | macOS desktop | Rust stable, Node 22, pnpm 10, Xcode command line tools |
-| Android | Rust targets `aarch64-linux-android` and `armv7-linux-androideabi`, Android SDK, NDK, JDK 17 |
+| Android | Rust targets `aarch64-linux-android`, `armv7-linux-androideabi`, `i686-linux-android`, `x86_64-linux-android`; JDK 17; Android SDK 37.0; NDK 27.3.13750724; Docker and the `~/projects/docker-android` headless emulator |
 
 The core crate does not need WebKitGTK. Only `src-tauri` links it.
 
-## Workstation without root
+Android setup, build commands, signing, and data paths are in
+[`docs/development/ANDROID.md`](../development/ANDROID.md). The short version:
 
-This repository was created in an environment with no root access and no system C
-compiler. Rust and Zig were installed under the user account. Zig supplies `cc`
-for the bundled SQLite build and for linking Rust tests.
+```sh
+export JAVA_HOME=/path/to/jdk-17
+export ANDROID_HOME=/path/to/android-sdk
+export NDK_HOME="$ANDROID_HOME/ndk/27.3.13750724"
+pnpm android:build:debug
+```
+
+## Workstation setup
+
+This workstation builds the core and Android targets without the system C
+compiler; Rust and Zig are installed under the user account. Zig supplies `cc`
+for the bundled SQLite build and for linking Rust tests when no system compiler
+is installed. The desktop shell additionally needs the Linux WebKitGTK packages
+listed below.
 
 ```sh
 # Rust
@@ -85,25 +98,41 @@ CI installs them with `playwright install --with-deps`.
 
 ## Desktop shell
 
+The Tauri shell is outside the Cargo workspace so core tests do not require
+WebKitGTK. On Linux install `libwebkit2gtk-4.1-dev`, `libgtk-3-dev`,
+`libsoup-3.0-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`,
+`patchelf`, and `libxdo-dev` before linking it.
+
 ```sh
 cargo check --manifest-path src-tauri/Cargo.toml
-cargo build --manifest-path src-tauri/Cargo.toml
+pnpm tauri dev
+pnpm tauri build --no-bundle
 ```
 
-Or with the Tauri CLI once installed:
+Under WSL the release window starts with:
 
 ```sh
-pnpm tauri dev
-pnpm tauri build
+WEBKIT_DISABLE_DMABUF_RENDERER=1 ./src-tauri/target/release/istorya
 ```
-
-The shell is outside the Cargo workspace so core tests do not require WebKitGTK.
 
 ## Android
 
-Not verified in this environment. The shared core is platform-neutral. The Tauri
-Android project, QR pairing, and the tablet layout are Phase 4 and Phase 5 work.
-Documented prerequisites are in `docs/roadmap/DEVELOPMENT_ROADMAP.md`.
+The shared core is platform-neutral. Android builds use the SDK, NDK, and
+Docker emulator described in [`docs/development/ANDROID.md`](../development/ANDROID.md).
+The emulator is the headless Docker Android image from
+[`HQarroum/docker-android`](https://github.com/HQarroum/docker-android) at
+`~/projects/docker-android`, started with `android-emulator start` and reached at
+`127.0.0.1:5555`. Build the emulator test APK with:
+
+```sh
+pnpm tauri android build --apk --debug --target x86_64 --ci
+adb connect 127.0.0.1:5555
+adb -s 127.0.0.1:5555 install -r \
+  src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
+```
+
+Release APKs build with `pnpm tauri android build --apk --ci`; signing and
+artifact details are in the Android guide.
 
 ## Formatting and linting
 

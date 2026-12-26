@@ -44,7 +44,7 @@ suite under `e2e/`, manual review steps, or the CI workflow in
    as attacker-controlled input.
 5. **Plugins (POST-MVP).** Untrusted code. Design target: WASM for Rust
    plugins, restricted JS/TS runtime, no unrestricted OS access (R-16.2).
-6. **LAN sync (PLANNED PHASE 5).** Network-adjacent attackers, including
+6. **LAN sync (IMPLEMENTED PHASE 5).** Network-adjacent attackers, including
    man-in-the-middle on the local network (R-17.1, R-17.3).
 7. **Local AI runtimes (PLANNED PHASE 3).** Local endpoints such as Ollama or
    LM Studio, and prompt content derived from manuscript text. External
@@ -66,8 +66,8 @@ Status column: IMPLEMENTED (PHASE 1), PLANNED (PHASE N), POST-MVP.
 | T-08 | Project files | Recovery journal left behind exposes unsaved text, or stale journal restores over newer content | Information disclosure, Tampering | Journal stored inside the project under `.istorya/recovery/`, deleted on successful save, offered only when `baseHash` differs from the saved file (IMPLEMENTED PHASE 1) | Recovery tests: save clears the entry; divergent hash produces a restore offer |
 | T-09 | Project files | Third party supplies a project folder that damages the app or other projects | Tampering, Information disclosure | Path containment on all project reads and writes, per-project database (R-6.5, R-22.5), no code execution from project content (IMPLEMENTED PHASE 1) | Hostile fixture project run through open, load, and save flows |
 | T-10 | Import (future) | Zip or import bomb: huge uncompressed size, huge entry count, absolute or `..` entries | DoS, Tampering | Caps on entry count, total uncompressed size, and compression ratio; extraction through the same path containment checks; import never silently replaces project data (PLANNED PHASE 5, R-15.1, R-15.3) | Malicious archive fixtures must be rejected with a clear error before extraction starts |
-| T-11 | LAN sync | Man-in-the-middle on the local network | Tampering, Information disclosure | Authenticated TLS endpoint; QR pairing carries host, port, certificate fingerprint, and one-time token; revocable devices; encrypted transport (PLANNED PHASE 5, R-17.1, R-17.3) | Tests asserting a wrong certificate fingerprint is refused; security review before the sync feature ships (R-22.3) |
-| T-12 | LAN sync | Pairing tokens or device credentials stored in plaintext | Information disclosure | Secure credential storage, project-scoped access, no credentials inside project folders (PLANNED PHASE 5, R-17.3) | Inspection of stored config in tests; security review (R-22.3) |
+| T-11 | LAN sync | Man-in-the-middle on the local network | Tampering, Information disclosure | Authenticated TLS endpoint; QR pairing carries host, port, CA certificate, its SHA-256 fingerprint, and a one-time expiring token; the client recomputes and compares the fingerprint; revocable per-device tokens; per-request bearer auth (IMPLEMENTED PHASE 5, R-17.1, R-17.3) | Integration test rejects a mismatched fingerprint, pairs, downloads, pushes, pulls, and preserves conflicts; an Android 30 emulator repeated pairing, download, push, pull, and conflict checks over TLS against the host |
+| T-12 | LAN sync | Pairing tokens or device credentials stored in plaintext | Information disclosure | Device tokens and the host CA live in app-private settings, never in project folders; settings, the host device store, and the CA private key are written mode 0600 on Unix. OS keystore/keychain storage remains deferred (FI-013). (IMPLEMENTED PHASE 5, R-17.3, partially) | The settings save path sets mode 0600; host CA key creation and load set 0600; inspection of host config files; security review pending |
 | T-13 | AI runtimes | Prompt injection hidden in manuscript or wiki text steers model output | Elevation of privilege | Document text is data only; prompts delimit content; model output never executes actions; AI never modifies the manuscript without explicit approval (R-7.11); findings go to the Findings Center for human decisions (R-14.13); spoiler filtering runs before context assembly (R-10.8) (PLANNED PHASE 3) | Adversarial fixtures in the AI evaluation plan (R-14.16); opt-out suite confirms no requests at all when disabled (R-25.5) |
 | T-14 | AI runtimes | A local runtime endpoint is an unrelated process on the machine | Tampering | Explicit user registration and detection of runtimes; no automatic connection to arbitrary endpoints; external processing off by default (PLANNED PHASE 3, R-14.6, R-14.15) | Adapter tests with stub endpoints; Security Dashboard review (R-14.15) |
 | T-15 | Plugins | Sandbox escape gives plugin OS or raw database access | Elevation of privilege | WASM sandbox for Rust plugins, restricted JS/TS runtime, no raw SQLite, resource limits, termination, safe mode (POST-MVP, R-16.2, R-16.7) | Sandbox escape test suite and a dedicated security review required before plugins are enabled (R-22.3) |
@@ -132,6 +132,7 @@ mitigations above.
   machine are out of scope.
 - The project owner is trusted with their own project folder; the model
   protects against hostile project content and hostile network peers.
-- Phase 1 performs no network requests. All network-facing threats (sync,
-  external AI processing) attach to later phases and carry their own reviews.
+- Writing, wiki, maps, and graphs make no network requests. LAN sync is local
+  and TLS-authenticated; external AI processing remains opt-in and carries its
+  own review. No telemetry or automatic upload exists.
 - Post-MVP collaboration (R-19.x) is outside this model until it is designed.

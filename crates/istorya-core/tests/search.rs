@@ -133,19 +133,21 @@ fn migrates_a_version_one_database_and_builds_the_index() {
     let root = project.root().to_path_buf();
     drop(project);
 
+    for name in ["istorya.db", "istorya.db-wal", "istorya.db-shm"] {
+        let path = root.join(name);
+        let _ = std::fs::remove_file(path);
+    }
     {
         let connection = Connection::open(root.join("istorya.db")).unwrap();
         connection
-            .execute_batch(
-                "DROP TABLE manuscript_fts;
-                 DROP TABLE manuscript_docs;
-                 PRAGMA user_version = 1;",
-            )
+            .execute_batch(include_str!("../src/schema_v1.sql"))
             .unwrap();
+        connection.pragma_update(None, "user_version", 1).unwrap();
     }
 
     let reopened = Project::open(&root).unwrap();
-    assert_eq!(reopened.snapshot().schema_version, 2);
+    assert_eq!(reopened.snapshot().schema_version, 16);
+    assert_eq!(reopened.entity_types().unwrap().len(), 14);
     let results = reopened.search("migration", 20).unwrap();
     assert_eq!(results.total, 1);
 
@@ -171,4 +173,92 @@ fn index_tables_are_present_after_creation() {
     assert_eq!(fts, 1);
     let manifest = project.root().join(MANIFEST_FILE);
     assert!(manifest.is_file());
+}
+
+#[test]
+fn supports_quoted_phrases() {
+    let dir = tempdir().unwrap();
+    let project = create_project(dir.path());
+    let chapter_id = project.snapshot().books[0].chapters[0].id.clone();
+    project
+        .save_document(&chapter_id, "The salt road ran north.", false)
+        .unwrap();
+
+    assert_eq!(project.search("\"salt road\"", 20).unwrap().total, 1);
+    assert_eq!(project.search("\"road salt\"", 20).unwrap().total, 0);
+    assert_eq!(project.search("\"salt north\"", 20).unwrap().total, 0);
+    assert_eq!(project.search("salt \"road ran\"", 20).unwrap().total, 1);
+}
+
+#[test]
+fn filters_manuscript_searches_by_document_type() {
+    let dir = tempdir().unwrap();
+    let project = create_project(dir.path());
+    let chapter_id = project.snapshot().books[0].chapters[0].id.clone();
+    project
+        .save_document(&chapter_id, "The salt road ran north.", false)
+        .unwrap();
+
+    assert_eq!(project.search("type:chapter salt", 20).unwrap().total, 1);
+    assert_eq!(project.search("type:scene salt", 20).unwrap().total, 0);
+    assert_eq!(project.search("type:book salt", 20).unwrap().total, 0);
+}
+
+#[test]
+fn filters_searches_to_title_or_body() {
+    let dir = tempdir().unwrap();
+    let project = create_project(dir.path());
+    let chapter_id = project.snapshot().books[0].chapters[0].id.clone();
+    project
+        .save_document(&chapter_id, "The salt road ran north.", false)
+        .unwrap();
+
+    assert_eq!(project.search("title:chapter", 20).unwrap().total, 1);
+    assert_eq!(project.search("title:salt", 20).unwrap().total, 0);
+    assert_eq!(project.search("body:salt", 20).unwrap().total, 1);
+    assert_eq!(project.search("body:one", 20).unwrap().total, 0);
+    assert_eq!(
+        project.search("title:chapter body:salt", 20).unwrap().total,
+        1
+    );
+    assert_eq!(
+        project.search("title:\"chapter one\"", 20).unwrap().total,
+        1
+    );
+    assert_eq!(
+        project.search("title:\"one chapter\"", 20).unwrap().total,
+        0
+    );
+    assert_eq!(project.search("body:\"salt road\"", 20).unwrap().total, 1);
+    assert_eq!(project.search("body:\"road salt\"", 20).unwrap().total, 0);
+}
+
+#[test]
+fn searches_research_and_attachment_files() {
+    let dir = tempdir().unwrap();
+    let project = create_project(dir.path());
+    let root = dir.path().join("Salt Road");
+    std::fs::create_dir_all(root.join("research")).unwrap();
+    std::fs::write(
+        root.join("research").join("tide-tables.md"),
+        "The spring tide crosses the salt road at dusk.",
+    )
+    .unwrap();
+
+    let results = project.search("tide", 20).unwrap();
+    assert_eq!(results.hits.len(), 0);
+    assert_eq!(results.files.len(), 1);
+    assert_eq!(results.files[0].kind, "research");
+    assert!(results.files[0].path.contains("research/tide-tables.md"));
+    assert_eq!(results.total, 1);
+
+    std::fs::create_dir_all(root.join("assets")).unwrap();
+    std::fs::write(
+        root.join("assets").join("harbor-map.md"),
+        "Harbor sounding notes for the northern docks.",
+    )
+    .unwrap();
+    let assets = project.search("harbor", 20).unwrap();
+    assert_eq!(assets.files.len(), 1);
+    assert_eq!(assets.files[0].kind, "attachment");
 }

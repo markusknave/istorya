@@ -1,13 +1,15 @@
 # Development roadmap
 
-Status: Phase 1 foundation implemented and tested in the core and interface; Phase
-2 in progress. Last revised 2026-11-29 UTC.
+Status: Phase 1 foundation implemented and tested in the core and interface; the
+Tauri debug shell builds and opens a window, with CI packaging open; Android debug
+APK builds; Phase 2 implemented and tested; Phase 3 implemented for current surfaces; Phase 4
+started with the relationship graph. Last revised 2026-11-30 UTC.
 
 This document expands R-24.1 through R-24.6 into six phases with deliverables,
 module dependencies, parallel-safe work units, and exit criteria. Requirement
 IDs are cited from `docs/requirements/REQUIREMENTS_INDEX.md`. Phases 1 and 2 have
-started. Phase 1 is not complete because the shell is unverified and Android is
-absent. Phases 3 through 6 are planned work and are not implemented; no statement
+started. Phase 1 is not complete because the desktop shell packaging is
+unverified; Android debug packaging exists. Phases 3 through 6 are planned work and are not implemented; no statement
 here claims otherwise.
 
 Related records: `docs/requirements/SOFTWARE_REQUIREMENTS_SPECIFICATION.md`,
@@ -30,9 +32,9 @@ progress record.
 | Phase | Title | Index ID | Status |
 |---|---|---|---|
 | 1 | Core foundation | R-24.1 | In progress |
-| 2 | Writing and knowledge | R-24.2 | In progress |
-| 3 | Story intelligence | R-24.3 | Not started |
-| 4 | Visual worldbuilding | R-24.4 | Not started |
+| 2 | Writing and knowledge | R-24.2 | Implemented and tested |
+| 3 | Story intelligence | R-24.3 | In progress |
+| 4 | Visual worldbuilding | R-24.4 | In progress |
 | 5 | Portability | R-24.5 | Not started |
 | 6 | Stabilization | R-24.6 | Not started |
 
@@ -114,8 +116,11 @@ consumer of it.
 ### Exit criteria
 
 - `crates/istorya-core` builds and its tests pass on this workstation.
-- `src-tauri` builds in CI with `libwebkit2gtk-4.1-dev`, `libgtk-3-dev`, and
-  `libsoup-3.0-dev`; Android remains documented and staged, not verified.
+- `src-tauri` builds locally with a portable WebKitGTK sysroot and opens a debug
+  window; the CI build with `libwebkit2gtk-4.1-dev`, `libgtk-3-dev`, and
+  `libsoup-3.0-dev` remains to be confirmed. Android builds a universal debug
+  APK. Sync host and client flows have a Rust integration test; no physical
+  device has run pairing yet.
 - All Phase 1 requirement IDs in the checklist have evidence attached.
 - No placeholder UI claims a later phase feature exists (R-26.4, R-28.2).
 - Records listed in R-2.1 exist and are current; registry statuses are valid.
@@ -126,10 +131,18 @@ consumer of it.
 
 ## Phase 2: Writing and knowledge (R-24.2)
 
-Progress as of 2026-11-29: schema version 2, the incremental manuscript index,
-full-text search with snippets, and the binder search interface are implemented
-and tested. Wiki, linking, rich text, layout, statistics, and external-change
-reconciliation are not.
+Implemented and tested as of 2026-11-29: schema version 16; incremental manuscript
+index; wiki full-text index; unified manuscript, wiki, research, and attachment
+search; entity types and inherited templates with child overrides; field
+definitions, required and length/range validation, profiles, aliases, entity CRUD
+and safe deletion, relationships with dates/reveal conditions/canon branches,
+references, mention detection with accepted and suggested matches, manual
+Markdown entity links with stale-label refresh, rich and source editing, focus
+mode, persisted and mirrored panels, named/default layouts, custom document
+statuses, daily/weekly/monthly/streak statistics with goals, editor typography,
+canon branch inheritance, external-change reload/review, and a series-scale test.
+Field history is not exposed; map and image thumbnail caches wait for the visual
+phase.
 
 Scope from the index: editor, chapters/scenes, wiki, fields/templates,
 relationships, linking, canon, versions, search.
@@ -184,8 +197,8 @@ relationships, linking, canon, versions, search.
   both touch the document save path in sequence.
 - Search UI beside canon branch modeling.
 
-Serial items: wiki schema migration, then entity UI, then auto-linking, then
-search indexing over those entities.
+Serial items: auto-linking and rename propagation, then research and attachment
+indexing, then rich-text editing.
 
 ### Exit criteria
 
@@ -201,6 +214,19 @@ search indexing over those entities.
 ---
 
 ## Phase 3: Story intelligence (R-24.3)
+
+Progress as of 2026-11-29: the spoiler/reader stack is implemented and tested.
+Independent reader profiles, per-profile progression, reveal/reset controls,
+nested reveal conditions, manual overrides with audit history, reader-safe
+search, bookmarks, annotations, layouts, and a central reader view filter hidden
+entities, fields, relationships, and link IDs. The local AI manager handles
+consent, loopback runtime detection, model registration, task assignments,
+findings, schedule settings, a project AI index, persistent context profiles,
+reader-safe assistant execution, and continuity/language checks. Remaining:
+plugin/cache filtering, the full surface leak matrix, granular permissions,
+formal evaluations, and Tauri-shell verification. Reader-safe export,
+autocomplete, queued background checks, and automatic schedule triggers are
+implemented.
 
 Scope from the index: progression, visibility, reveal conditions, profiles,
 spoiler-safe search, Reader Mode, audit, AI foundation, findings.
@@ -360,10 +386,12 @@ backup/restore, archive, themes, plugin foundations.
 2. Export to PDF, DOCX, EPUB, HTML for selection, book, or project, all
    spoiler-filtered; book production with front matter, TOC, headers and
    footers, templates, print-ready PDF.
-3. QR pairing, authenticated local sync host running in background, offline
-   queues, reconnect sync.
-4. Conflict handling with dual preservation, paragraph-level comparison,
-   side-by-side review, manual merge, and resolution records.
+3. QR pairing, authenticated local sync host running in background, selected
+   project sharing, reconnect sync — implemented at project-bundle level.
+4. Conflict handling with dual preservation and a conflict review screen —
+   implemented as a timestamped, marked conflict project with side-by-side
+   document text, local or desktop choice, manual merge, and resolution records.
+   Paragraph-level diffing remains deferred (FI-014).
 5. Backup scheduling and manual backups, selective restore with comparison,
    archive with 60-day configurable deletion, portable and full backup
    packages.
@@ -371,7 +399,8 @@ backup/restore, archive, themes, plugin foundations.
 7. Plugin foundations: permission model design, plugin data reservations in the
    schema, and the security review inputs required before the post-MVP plugin
    wave (R-24.5 plugin foundations; R-16.x stays post-MVP).
-8. Android pairing and sync surface (R-4.6), staged for device verification.
+8. Android pairing and sync surface (R-4.6) — implemented; physical-device
+   verification remains.
 
 ### Module dependencies inside the phase
 

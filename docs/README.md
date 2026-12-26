@@ -34,6 +34,7 @@ cites them.
 |---|---|
 | [Threat model](security/THREAT_MODEL.md) | Assets, trust boundaries, STRIDE table, validations |
 | [Testing strategy](testing/TESTING_STRATEGY.md) | Layers, suites, environment limits, CI gates |
+| [Manual QA checklist](testing/MANUAL_QA_CHECKLIST.md) | Physical-device, camera, desktop package, and data-safety checks |
 | [Release checklist](development/RELEASE_CHECKLIST.md) | Gates for a release candidate |
 
 ## Guides
@@ -42,7 +43,7 @@ cites them.
 |---|---|
 | [Build](guides/BUILD.md) | Build and test on each platform, including the no-root Zig path |
 | [Installation](guides/INSTALLATION.md) | Developer prerequisites and setup |
-| [User guide](guides/USER_GUIDE.md) | Phase 1 interface, files on disk, AI consent, limits |
+| [User guide](guides/USER_GUIDE.md) | Interface, files on disk, sync, conflict review, AI consent, limits |
 
 ## Status labels
 
