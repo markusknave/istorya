@@ -258,10 +258,20 @@ export interface IstoryaApi {
   getBackupPolicy(): Promise<BackupPolicy>;
   setBackupPolicy(intervalMinutes: number, retentionDays: number): Promise<BackupPolicy>;
   runFullBackup(): Promise<string>;
+  runEncryptedFullBackup(password: string): Promise<string>;
   maybeFullBackup(): Promise<string | null>;
   listFullBackups(): Promise<BackupEntry[]>;
   previewFullBackup(archivePath: string): Promise<BackupPreview>;
+  previewEncryptedFullBackup(
+    archivePath: string,
+    password: string,
+  ): Promise<BackupPreview>;
   restoreFullBackup(archivePath: string, destination: string): Promise<string>;
+  restoreEncryptedFullBackup(
+    archivePath: string,
+    destination: string,
+    password: string,
+  ): Promise<string>;
   syncClientStatus(): Promise<SyncClientStatus>;
   syncPair(payload: string, deviceName: string): Promise<SyncPairView>;
   syncUnpair(): Promise<SyncClientStatus>;
@@ -559,12 +569,29 @@ export const tauriApi: IstoryaApi = {
   setBackupPolicy: (intervalMinutes: number, retentionDays: number) =>
     invoke<BackupPolicy>('set_backup_policy', { intervalMinutes, retentionDays }),
   runFullBackup: () => invoke<string>('run_full_backup'),
+  runEncryptedFullBackup: (password: string) =>
+    invoke<string>('run_encrypted_full_backup', { password }),
   maybeFullBackup: () => invoke<string | null>('maybe_full_backup'),
   listFullBackups: () => invoke<BackupEntry[]>('list_full_backups'),
   previewFullBackup: (archivePath: string) =>
     invoke<BackupPreview>('preview_full_backup', { archivePath }),
+  previewEncryptedFullBackup: (archivePath: string, password: string) =>
+    invoke<BackupPreview>('preview_encrypted_full_backup', {
+      archivePath,
+      password,
+    }),
   restoreFullBackup: (archivePath: string, destination: string) =>
     invoke<string>('restore_full_backup', { archivePath, destination }),
+  restoreEncryptedFullBackup: (
+    archivePath: string,
+    destination: string,
+    password: string,
+  ) =>
+    invoke<string>('restore_encrypted_full_backup', {
+      archivePath,
+      destination,
+      password,
+    }),
   syncClientStatus: () => invoke<SyncClientStatus>('sync_client_status'),
   syncPair: (payload: string, deviceName: string) =>
     invoke<SyncPairView>('sync_pair', { payload, deviceName }),

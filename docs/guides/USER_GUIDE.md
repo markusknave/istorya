@@ -67,8 +67,8 @@ integrity checks, canon branches, typography, and saved layouts. Exports support
 project, book, or chapter scope, plus optional title pages, tables of contents,
 chapter numbering, page headers, page footers, and custom front matter for EPUB,
 DOCX, and PDF. PDF also offers Letter, A4, A5, and 6 x 9 page sizes plus optional
-print bleed. Portable project packages can be exported with a password for
-encrypted manual transfer.
+print bleed. Portable project packages and full backups can use a password for
+encrypted manual transfer and storage.
 
 ## Wiki, maps, graphs, and reader mode
 

@@ -73,13 +73,21 @@ fn counts(project: &Project) -> Result<ProjectCounts> {
 }
 
 pub fn preview_full_backup(project: &Project, archive: &Path) -> Result<BackupPreview> {
+    preview_full_backup_with_password(project, archive, None)
+}
+
+pub fn preview_full_backup_with_password(
+    project: &Project,
+    archive: &Path,
+    password: Option<&str>,
+) -> Result<BackupPreview> {
     if !archive.is_file() {
         return Err(IstoryaError::not_found("backup archive not found"));
     }
     let current = counts(project)?;
     let staging = tempfile::tempdir()?;
     let restored = staging.path().join("backup");
-    Project::import_portable_package(archive, &restored)?;
+    Project::import_portable_package_with_password(archive, &restored, password)?;
     let backup_project = Project::open(&restored)?;
     let backup = counts(&backup_project)?;
     Ok(BackupPreview {
@@ -104,7 +112,15 @@ pub fn restore_full_backup(
     archive: &Path,
     destination: &Path,
 ) -> Result<String> {
-    let _ = project;
+    restore_full_backup_with_password(project, archive, destination, None)
+}
+
+pub fn restore_full_backup_with_password(
+    project: &Project,
+    archive: &Path,
+    destination: &Path,
+    password: Option<&str>,
+) -> Result<String> {
     if !archive.is_file() {
         return Err(IstoryaError::not_found("backup archive not found"));
     }
@@ -113,7 +129,7 @@ pub fn restore_full_backup(
             "restore destination must be outside the open project",
         ));
     }
-    Project::import_portable_package(archive, destination)?;
+    Project::import_portable_package_with_password(archive, destination, password)?;
     Ok(destination.to_string_lossy().into_owned())
 }
 
@@ -186,13 +202,17 @@ pub fn set_archive_retention(project: &Project, days: i64) -> Result<BackupPolic
 }
 
 pub fn full_backup(project: &Project) -> Result<String> {
+    full_backup_with_password(project, None)
+}
+
+pub fn full_backup_with_password(project: &Project, password: Option<&str>) -> Result<String> {
     let directory = backup_directory(project.root());
     std::fs::create_dir_all(&directory)?;
     let target = directory.join(format!(
         "full-{}.istorya.zip",
         Utc::now().format("%Y%m%dT%H%M%S%.3fZ")
     ));
-    let path = project.export_portable_package(Some(&target))?;
+    let path = project.export_portable_package_with_password(Some(&target), password)?;
     project.db().connection().execute(
         "UPDATE backup_policy SET last_backup_at = ?1, updated_at = ?1 WHERE id = 1",
         params![Utc::now().to_rfc3339()],
@@ -296,6 +316,27 @@ pub fn entries(project: &Project) -> Result<Vec<BackupEntry>> {
 }
 
 impl Project {
+    pub fn run_full_backup_with_password(&self, password: Option<&str>) -> Result<String> {
+        full_backup_with_password(self, password)
+    }
+
+    pub fn preview_full_backup_with_password(
+        &self,
+        archive: &Path,
+        password: Option<&str>,
+    ) -> Result<BackupPreview> {
+        preview_full_backup_with_password(self, archive, password)
+    }
+
+    pub fn restore_full_backup_with_password(
+        &self,
+        archive: &Path,
+        destination: &Path,
+        password: Option<&str>,
+    ) -> Result<String> {
+        restore_full_backup_with_password(self, archive, destination, password)
+    }
+
     pub fn backup_policy(&self) -> Result<BackupPolicy> {
         policy(self)
     }

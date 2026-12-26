@@ -100,7 +100,8 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
   support an optional title page, table of contents, chapter numbering, running
   header, footer, and custom front matter; PDF replaces `{page}` and `{pages}`
   placeholders and supports Letter, A4, A5, and 6 x 9 page sizes with optional
-  print bleed and TrimBox metadata.
+  print bleed and TrimBox metadata. Full backups support optional ZIP AES-256
+  password encryption for manual save, preview, and restore into a new folder.
 - Backup policy per project with scheduled full backup interval, retention
   cleanup, manual full backup, database backup, last-backup timestamp, full
   backup preview comparison (chapters, scenes, words, entities, maps), and
@@ -143,8 +144,8 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
 - Settings includes a local-only diagnostic report with copy and manual GitHub
   issue actions.
 - Dedicated tests cover spoiler matrix, AI manager/opt-out, reader, canon, maps,
-  map scale, graphs, search, mentions, archive, backups, portable packages
-  including encrypted packages, and sync
+  map scale, graphs, search, mentions, archive, backups including encrypted
+  backups, portable packages including encrypted packages, and sync
   pair/download/push/pull/conflict/auto-sync.
 - `pnpm release:validate` verifies APK signatures, hashes, universal ABI
   coverage, arm64-only packaging, and the Windows executable when present.
@@ -178,7 +179,8 @@ offline language rules and broader browser spellcheck integration.
 
 ### Phase 5
 
-- App lock or project password and optional encrypted backups (R-17.3).
+- App lock or project password and encrypted scheduled automatic backups
+  (manual encrypted full backups are implemented, R-17.3).
 - Additional book layout and front-matter templates.
 - AI-assisted structure proposals for imports with explicit approval (R-15.2).
 - Plugin execution remains post-MVP; the permission model, reserved schema, and
@@ -198,8 +200,9 @@ offline language rules and broader browser spellcheck integration.
 ## Limits
 
 - Project contents and sync credentials are not encrypted at rest; transport is
-  TLS and credentials live in app-private settings. Portable transfer packages
-  can be password encrypted; app lock and encrypted backups remain open.
+  TLS and credentials live in app-private settings. Portable transfer packages and
+  manual full backups can be password encrypted; app lock and encrypted scheduled
+  automatic backups remain open.
 - Conflict review includes paragraph-level comparison and a paragraph merge
   builder; semantic/manual merge of arbitrary structural changes is still manual.
 - Plugins are post-MVP; no plugin execution or cache layer exists.

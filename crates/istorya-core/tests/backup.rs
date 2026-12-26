@@ -85,3 +85,38 @@ fn full_backups_are_scheduled_purged_and_importable() {
     project.set_backup_policy(60, 1).unwrap();
     assert!(!old.exists());
 }
+
+#[test]
+fn encrypted_full_backups_require_the_password() {
+    let dir = tempdir().unwrap();
+    let project =
+        Project::create(&dir.path().join("Salt Road"), "The Salt Road", "A. Writer").unwrap();
+    let archive = project
+        .run_full_backup_with_password(Some("correct horse"))
+        .unwrap();
+    let archive_path = std::path::Path::new(&archive);
+
+    assert!(project.preview_full_backup(archive_path).is_err());
+    assert!(
+        project
+            .preview_full_backup_with_password(archive_path, Some("wrong"))
+            .is_err()
+    );
+    let preview = project
+        .preview_full_backup_with_password(archive_path, Some("correct horse"))
+        .unwrap();
+    assert_eq!(preview.backup_title, "The Salt Road");
+
+    let wrong_destination = dir.path().join("Wrong");
+    assert!(
+        project
+            .restore_full_backup_with_password(archive_path, &wrong_destination, Some("wrong"))
+            .is_err()
+    );
+    let destination = dir.path().join("Restored");
+    project
+        .restore_full_backup_with_password(archive_path, &destination, Some("correct horse"))
+        .unwrap();
+    let restored = Project::open(&destination).unwrap();
+    assert_eq!(restored.manifest().title, "The Salt Road");
+}

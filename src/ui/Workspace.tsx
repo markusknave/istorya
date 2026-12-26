@@ -2332,6 +2332,64 @@ pre { overflow-x: auto; padding: 0.75rem; background: #f4f4f4; }
     }
   }
 
+  async function runEncryptedFullBackup() {
+    const password = window.prompt('Password for the encrypted full backup');
+    if (!password || password.trim() === '') {
+      return;
+    }
+    try {
+      const target = await api.runEncryptedFullBackup(password);
+      setBackupPolicy(await api.getBackupPolicy());
+      setBackupEntries(await api.listFullBackups());
+      setMessage(`Encrypted full backup saved to ${target}.`);
+    } catch (error) {
+      setMessage(messageOf(error));
+    }
+  }
+
+  async function previewEncryptedBackup(entry: BackupEntry) {
+    const password = window.prompt('Backup password');
+    if (!password) {
+      return;
+    }
+    try {
+      const preview = await api.previewEncryptedFullBackup(entry.path, password);
+      setBackupPreview(preview);
+      setMessage(
+        `Backup "${preview.backupTitle}": ${preview.backupChapters} chapters, ${preview.backupScenes} scenes, ${preview.backupWords} words; current project: ${preview.currentChapters} chapters, ${preview.currentScenes} scenes, ${preview.currentWords} words.`,
+      );
+    } catch (error) {
+      setMessage(messageOf(error));
+    }
+  }
+
+  async function restoreEncryptedBackup(entry: BackupEntry) {
+    const destination = window.prompt(
+      'Restore this backup into a new project folder (the current project is not overwritten)',
+      `${snapshotRef.current.projectPath}-restored`,
+    );
+    if (!destination) {
+      return;
+    }
+    const password = window.prompt('Backup password');
+    if (!password) {
+      return;
+    }
+    if (!window.confirm(`Restore backup into "${destination}"?`)) {
+      return;
+    }
+    try {
+      const target = await api.restoreEncryptedFullBackup(
+        entry.path,
+        destination,
+        password,
+      );
+      setMessage(`Backup restored to ${target}. Open it from the library.`);
+    } catch (error) {
+      setMessage(messageOf(error));
+    }
+  }
+
   async function previewBackup(entry: BackupEntry) {
     try {
       const preview = await api.previewFullBackup(entry.path);
@@ -5090,6 +5148,13 @@ pre { overflow-x: auto; padding: 0.75rem; background: #f4f4f4; }
                 <button type="button" className="button button-small" onClick={() => void runFullBackup()}>
                   Full backup now
                 </button>
+                <button
+                  type="button"
+                  className="button button-small"
+                  onClick={() => void runEncryptedFullBackup()}
+                >
+                  Encrypted backup now
+                </button>
                 <p className="hint">
                   {backupPolicy.lastBackupAt
                     ? `Last backup: ${new Date(backupPolicy.lastBackupAt).toLocaleString()}`
@@ -5115,10 +5180,24 @@ pre { overflow-x: auto; padding: 0.75rem; background: #f4f4f4; }
                         </button>
                         <button
                           type="button"
+                          className="button button-small button-quiet"
+                          onClick={() => void previewEncryptedBackup(entry)}
+                        >
+                          Preview encrypted
+                        </button>
+                        <button
+                          type="button"
                           className="button button-small"
                           onClick={() => void restoreBackup(entry)}
                         >
                           Restore copy
+                        </button>
+                        <button
+                          type="button"
+                          className="button button-small"
+                          onClick={() => void restoreEncryptedBackup(entry)}
+                        >
+                          Restore encrypted
                         </button>
                       </li>
                     ))}

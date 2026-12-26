@@ -3156,6 +3156,10 @@ export const browserApi: IstoryaApi = {
     fail('Full project backups require the desktop application.');
   },
 
+  async runEncryptedFullBackup(): Promise<string> {
+    fail('Encrypted full backups require the desktop application.');
+  },
+
   async maybeFullBackup(): Promise<string | null> {
     return null;
   },
@@ -3168,8 +3172,16 @@ export const browserApi: IstoryaApi = {
     fail('Full backup restore requires the desktop application.');
   },
 
+  async previewEncryptedFullBackup(): Promise<never> {
+    fail('Encrypted full backup restore requires the desktop application.');
+  },
+
   async restoreFullBackup(): Promise<never> {
     fail('Full backup restore requires the desktop application.');
+  },
+
+  async restoreEncryptedFullBackup(): Promise<never> {
+    fail('Encrypted full backup restore requires the desktop application.');
   },
 
   async syncClientStatus() {

@@ -1262,6 +1262,40 @@ fn restore_full_backup(
 }
 
 #[tauri::command]
+fn run_encrypted_full_backup(state: State<'_, AppState>, password: String) -> Result<String> {
+    with_project(&state, |project| {
+        project.run_full_backup_with_password(Some(&password))
+    })
+}
+
+#[tauri::command]
+fn preview_encrypted_full_backup(
+    state: State<'_, AppState>,
+    archive_path: String,
+    password: String,
+) -> Result<BackupPreview> {
+    with_project(&state, |project| {
+        project.preview_full_backup_with_password(Path::new(&archive_path), Some(&password))
+    })
+}
+
+#[tauri::command]
+fn restore_encrypted_full_backup(
+    state: State<'_, AppState>,
+    archive_path: String,
+    destination: String,
+    password: String,
+) -> Result<String> {
+    with_project(&state, |project| {
+        project.restore_full_backup_with_password(
+            Path::new(&archive_path),
+            Path::new(&destination),
+            Some(&password),
+        )
+    })
+}
+
+#[tauri::command]
 fn export_portable_package(state: State<'_, AppState>) -> Result<String> {
     with_project(&state, |project| {
         project
@@ -1863,6 +1897,9 @@ pub fn run() {
             list_full_backups,
             preview_full_backup,
             restore_full_backup,
+            run_encrypted_full_backup,
+            preview_encrypted_full_backup,
+            restore_encrypted_full_backup,
             set_archive_retention,
             list_archive_entries,
             restore_archive_entry,
