@@ -10,8 +10,8 @@ Changelog. Versions follow semantic versioning once releases begin.
 - Local device synchronization: a desktop TLS host with a per-installation CA,
   QR pairing, paired-device revocation, and selected shared projects.
 - Map layer controls for opacity, locking, ordering, duplication, blend modes,
-  and group labels, with canvas and exported maps honoring layer opacity and
-  blend modes.
+  and layer groups with group show/hide controls, with canvas and exported maps
+  honoring layer opacity and blend modes.
 - Map export options for output width, transparent PNG/SVG, grid and distance
   bar toggles, legends, layer selection, and PDF page layout; snapshot comparison
   against the current map; single-layer restore from snapshots; and creating or

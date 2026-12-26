@@ -3027,6 +3027,24 @@ span.wiki-mention-document {
   opacity: 0.55;
 }
 
+.map-layer-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-card);
+}
+
+.map-layer-group-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
 .map-layer-name {
   border: 0;
   background: transparent;

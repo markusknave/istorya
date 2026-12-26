@@ -78,7 +78,8 @@ password for encrypted manual transfer and storage.
 - The wiki has configurable entity types, profile fields, aliases,
   relationships, references, custom fields, canon branches, reveal conditions,
   and mention scanning.
-- Maps have markers, layers with opacity, locks, blend modes, and group labels,
+- Maps have markers, layers with opacity, locks, blend modes, and layer groups
+  with group show/hide controls,
   backgrounds, features and terrain presets with textures and pressure-aware
   strokes, map templates for blank, regional, city, and dungeon maps, square and
   hex grids, snapshots with comparison and single-layer restore, continuity

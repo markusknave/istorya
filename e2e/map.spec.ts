@@ -129,6 +129,13 @@ test('map layers hide their markers on the canvas', async ({ page }) => {
   await page.getByLabel('Group for Secrets').fill('Hidden routes');
   await page.getByLabel('Group for Secrets').press('Enter');
   await expect(page.getByLabel('Blend mode for Secrets')).toHaveValue('multiply');
+  await expect(
+    page.getByRole('group', { name: 'Layer group Hidden routes' }),
+  ).toBeVisible();
+  await page.getByLabel('Show group Hidden routes').uncheck();
+  await expect(page.getByText('North Ford', { exact: true })).toHaveCount(0);
+  await page.getByLabel('Show group Hidden routes').check();
+  await expect(page.getByText('North Ford', { exact: true })).toBeVisible();
 
   await page.getByText('Export options').click();
   await page.getByLabel('Export layer Secrets').uncheck();

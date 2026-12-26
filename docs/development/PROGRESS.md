@@ -45,8 +45,9 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
 - Maps with parent/child relationships, markers linked to wiki entities and
   progression-based visibility, layers, terrain/river/road features with terrain
   presets, textures, pressure-aware strokes, map templates with seeded layers
-  and grid defaults, square and hex grid settings with scale/unit, blend modes
-  and group labels, asset attribution records per project asset, background image
+  and grid defaults, square and hex grid settings with scale/unit, blend modes,
+  layer groups with group show/hide controls, asset attribution records per
+  project asset, background image
   import,
   snapshot create/compare/restore/delete with single-layer restore, continuity
   warnings, reader-filtered view, undo/redo, and SVG, PNG, JPEG, and PDF export.
@@ -178,8 +179,7 @@ offline language rules and broader browser spellcheck integration.
 
 ### Phase 4
 
-- True layer grouping and Android tablet touch/stylus verification at the
-  hardware level.
+- Android tablet touch/stylus verification at the hardware level.
 
 ### Phase 5
 

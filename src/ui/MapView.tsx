@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
 import { api } from '../platform/api';
 import { exportMap, type MapExportFormat, type MapPrintLayout } from './mapExport';
 import { hexGridPattern, readMapGrid, type MapGridSettings } from './mapGrid';
@@ -330,6 +338,19 @@ export function MapView({ profiles, documents }: MapViewProps) {
   const selectedMarker =
     map?.markers.find((marker) => marker.id === selectedMarkerId) ?? null;
   const grid = useMemo(() => readMapGrid(map?.grid), [map?.grid]);
+  const layerGroups = useMemo(() => {
+    const groups: Array<{ key: string; name: string; layers: MapDocument['layers'] }> = [];
+    for (const layer of map?.layers ?? []) {
+      const name = (layer.groupName ?? '').trim();
+      const previous = groups[groups.length - 1];
+      if (previous && previous.name === name) {
+        previous.layers.push(layer);
+      } else {
+        groups.push({ key: `${name}-${groups.length}`, name, layers: [layer] });
+      }
+    }
+    return groups;
+  }, [map]);
   const hexPattern = useMemo(
     () => (grid.shape === 'hex' ? hexGridPattern(grid.size) : null),
     [grid.shape, grid.size],
@@ -652,6 +673,27 @@ export function MapView({ profiles, documents }: MapViewProps) {
     setError(null);
     try {
       await api.setMapLayerAppearance(layerId, null, groupName);
+      await loadMap();
+    } catch (failure: unknown) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleLayerGroup(groupName: string, visible: boolean) {
+    if (!map) {
+      return;
+    }
+    pushHistory();
+    setBusy(true);
+    setError(null);
+    try {
+      for (const layer of map.layers) {
+        if ((layer.groupName ?? '').trim() === groupName) {
+          await api.updateMapLayer(layer.id, null, visible);
+        }
+      }
       await loadMap();
     } catch (failure: unknown) {
       setError(failure instanceof Error ? failure.message : String(failure));
@@ -1504,7 +1546,10 @@ export function MapView({ profiles, documents }: MapViewProps) {
       {busy ? <p className="hint">Working…</p> : null}
       {map && !profileId ? (
         <div className="map-layers" aria-label="Map layers">
-          {map.layers.map((layer, index) => (
+          {layerGroups.map((group) => {
+            const rows = group.layers.map((layer) => {
+              const index = map.layers.findIndex((item) => item.id === layer.id);
+              return (
             <div
               key={layer.id}
               className={`map-layer ${layer.visible ? '' : 'is-hidden'} ${layer.locked ? 'is-locked' : ''}`}
@@ -1615,7 +1660,33 @@ export function MapView({ profiles, documents }: MapViewProps) {
                 ×
               </button>
             </div>
-          ))}
+              );
+            });
+            if (!group.name) {
+              return <Fragment key={group.key}>{rows}</Fragment>;
+            }
+            return (
+              <div
+                key={group.key}
+                className="map-layer-group"
+                role="group"
+                aria-label={`Layer group ${group.name}`}
+              >
+                <label className="map-layer-group-heading">
+                  <input
+                    type="checkbox"
+                    checked={group.layers.every((layer) => layer.visible)}
+                    aria-label={`Show group ${group.name}`}
+                    onChange={(event) =>
+                      void toggleLayerGroup(group.name, event.target.checked)
+                    }
+                  />
+                  <span>{group.name}</span>
+                </label>
+                {rows}
+              </div>
+            );
+          })}
           <input
             value={newLayerTitle}
             onChange={(event) => setNewLayerTitle(event.target.value)}
