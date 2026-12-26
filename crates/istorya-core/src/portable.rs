@@ -154,7 +154,10 @@ impl Project {
                     "portable package is too large",
                 ));
             }
-            let name = entry.name().to_string();
+            let name = entry
+                .name()
+                .map_err(|error| IstoryaError::invalid_project(error.to_string()))?
+                .to_string();
             let relative = safe_path(&name)?;
             let target = destination.join(&relative);
             if entry.is_dir() {

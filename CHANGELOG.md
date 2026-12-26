@@ -22,6 +22,8 @@ Changelog. Versions follow semantic versioning once releases begin.
   enforce the writing, grammar, and punctuation capabilities.
 - CI audits frontend and Rust dependencies and reports desktop shell checks on
   Linux, Windows, and macOS.
+- Upgraded `zip` to 9.x to resolve the archive extraction advisories reported by
+  `cargo audit`.
 - Android pairing and sync surface with QR scanning, paste fallback, remote
   project download, local-project linking, pull/push, sync-all, automatic sync
   on launch and reconnect, and timestamped conflict copies.
