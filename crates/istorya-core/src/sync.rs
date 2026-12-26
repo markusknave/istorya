@@ -186,7 +186,10 @@ pub fn import_bundle(archive: &Path, destination: &Path) -> Result<PathBuf> {
 }
 
 pub fn replace_with_bundle(root: &Path, archive: &Path) -> Result<ReplacedProject> {
-    let project = Project::open(root)?;
+    let title = {
+        let project = Project::open(root)?;
+        project.manifest().title.clone()
+    };
     let parent = root
         .parent()
         .ok_or_else(|| IstoryaError::invalid_input("project has no parent folder"))?;
@@ -203,8 +206,13 @@ pub fn replace_with_bundle(root: &Path, archive: &Path) -> Result<ReplacedProjec
     }
 
     let stamp = Utc::now().format("%Y%m%dT%H%M%S");
-    let backup = parent.join(format!(".{}-pre-sync-{stamp}", project.manifest().title));
-    fs::rename(root, &backup)?;
+    let backup = parent.join(format!(".{title}-pre-sync-{stamp}"));
+    if let Err(error) = fs::rename(root, &backup) {
+        let _ = fs::remove_dir_all(&staging);
+        return Err(IstoryaError::io(format!(
+            "cannot move the current project aside: {error}"
+        )));
+    }
     if let Err(error) = fs::rename(&staging, root) {
         let _ = fs::rename(&backup, root);
         let _ = fs::remove_dir_all(&staging);

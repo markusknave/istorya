@@ -37,6 +37,10 @@ Changelog. Versions follow semantic versioning once releases begin.
   desktop, and triggers automatic sync at launch, on focus, on reconnect, on
   project close, and every five minutes. The host reuses its port across
   restarts when available so existing pairings keep working.
+- Syncing an Android update into a desktop project closes the project database
+  before moving the folder aside. This fixes the Windows `Access is denied`
+  error when a push replaced a project, and failed replacements clean up their
+  staging folder.
 - Global headless Android testing through the Docker `docker-android` image at
   `~/projects/docker-android`, with the `android-emulator` helper and camera
   image support.
