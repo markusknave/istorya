@@ -985,6 +985,26 @@ pub fn spoiler_report(
         if report.len() >= limit {
             return Ok(report);
         }
+        if !summary.summary.trim().is_empty() {
+            report.push(SpoilerDecisionView {
+                subject_type: "summary".into(),
+                subject_id: summary.id.clone(),
+                label: format!("Summary: {}", summary.name),
+                visibility: summary.visibility.clone(),
+                visible: subject_visible(
+                    &summary.visibility,
+                    &summary.reveal,
+                    "entity",
+                    &summary.id,
+                    &revealed,
+                    &manual,
+                ),
+                manual: manual.contains_key(&("entity".into(), summary.id.clone())),
+            });
+            if report.len() >= limit {
+                return Ok(report);
+            }
+        }
         if let Ok(detail) = wiki::get_entity(db, &summary.id) {
             for field in detail.fields {
                 let manual_override =

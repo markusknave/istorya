@@ -138,11 +138,16 @@ fn spoiler_matrix_covers_view_search_export_context_audit_and_overrides() {
     let export = project.reader_export_markdown(&profile.id).unwrap();
     assert!(!export.contains(&hidden.id));
     assert!(!export.contains("secret crossing"));
+    assert!(!export.contains("Must not be exposed"));
+    assert!(export.contains("A guide."));
+    assert!(export.contains("Mara"));
 
     let gate = AiGate::new(AiConsent::Enabled);
     let context = project.ai_context(&gate, &profile.id, "", 20).unwrap();
     assert!(!context.context.contains(&hidden.id));
     assert!(!context.context.contains("secret crossing"));
+    assert!(!context.context.contains("Must not be exposed"));
+    assert!(context.context.contains("A guide."));
 
     let report = project.spoiler_report(&profile.id, 200).unwrap();
     assert!(
@@ -150,6 +155,18 @@ fn spoiler_matrix_covers_view_search_export_context_audit_and_overrides() {
             .iter()
             .any(|entry| entry.subject_id == hidden.id && !entry.visible)
     );
+    assert!(report.iter().any(|entry| {
+        entry.subject_type == "summary"
+            && entry.subject_id == hidden.id
+            && !entry.visible
+            && entry.label == "Summary: Hidden Heir"
+    }));
+    assert!(report.iter().any(|entry| {
+        entry.subject_type == "summary"
+            && entry.subject_id == mara.id
+            && entry.visible
+            && entry.label == "Summary: Mara"
+    }));
     assert!(report.iter().any(|entry| {
         entry.subject_type == "field" && entry.label == "Secrets" && !entry.visible
     }));

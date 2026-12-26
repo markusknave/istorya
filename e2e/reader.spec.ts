@@ -27,10 +27,14 @@ test('reader mode hides author-only entries and keeps profiles independent', asy
   await page.getByLabel('Entry name').fill('Mara');
   await page.getByRole('button', { name: 'Create entry' }).click();
   await expect(page.getByRole('heading', { name: 'Mara' })).toBeVisible();
+  await page.getByLabel('Summary').fill('A guide to the salt road.');
+  await page.getByRole('button', { name: 'Save entity' }).first().click();
+  await expect(page.getByText('Entity saved.')).toBeVisible();
 
   await page.getByRole('button', { name: 'New Character' }).click();
   await page.getByLabel('Entry name').fill('The Hidden Heir');
   await page.getByRole('button', { name: 'Create entry' }).click();
+  await page.getByLabel('Summary').fill('Must not be exposed.');
   await page.getByLabel('Visibility').selectOption('author_only');
   await page.getByRole('button', { name: 'Save entity' }).first().click();
   await expect(page.getByText('Entity saved.')).toBeVisible();
@@ -74,6 +78,9 @@ test('reader mode hides author-only entries and keeps profiles independent', asy
   await expect(
     page.getByRole('complementary', { name: 'Reader wiki' }).getByText('The Hidden Heir'),
   ).toHaveCount(0);
+  await expect(
+    page.getByRole('complementary', { name: 'Reader wiki' }).getByText('Must not be exposed.'),
+  ).toHaveCount(0);
   await expect(page.getByText('The Hidden Heir watches.')).toBeVisible();
 
   await page.getByLabel('Search reading').fill('Mara');
@@ -88,7 +95,9 @@ test('reader mode hides author-only entries and keeps profiles independent', asy
   const htmlDownload = await htmlPromise;
   const html = await readFile((await htmlDownload.path())!, 'utf8');
   expect(html).toContain('<h3>Mara</h3>');
+  expect(html).toContain('A guide to the salt road.');
   expect(html).not.toContain('<h3>The Hidden Heir</h3>');
+  expect(html).not.toContain('Must not be exposed.');
 
   const epubPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export reader EPUB' }).click();

@@ -23,8 +23,10 @@ Changelog. Versions follow semantic versioning once releases begin.
   and the Windows executable, plus automated light and dark theme contrast checks.
 - Project export scope selector for whole project, current book, or current
   chapter across Markdown, DOCX, EPUB, HTML, PDF, and print output.
- - Spoiler audit report includes map markers and features; AI language checks
-   enforce the writing, grammar, and punctuation capabilities.
+- Spoiler audit report includes entity summaries, map markers, and features; AI
+  language checks enforce the writing, grammar, and punctuation capabilities.
+- Spoiler matrix and reader HTML flow verify hidden summaries stay out of reader
+  view, export, and AI context.
 - Offline language check in Settings scans the manuscript for repeated words,
   spacing, and punctuation issues without loading an AI model.
 - Book export options for title page, table of contents, chapter numbering,

@@ -76,6 +76,9 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
   independent profiles. The spoiler audit report includes map markers and
   features as well as entities, fields, references, and relationships. Language
   checks enforce the writing, grammar, and punctuation capabilities.
+- The spoiler audit report includes entity summary decisions, and the spoiler
+  matrix plus reader Playwright flow verify hidden summaries stay out of reader
+  view, Markdown export, AI context, and reader HTML export.
 - The offline language check scans manuscript documents for repeated words,
   spacing before punctuation, missing spaces after punctuation, and repeated
   punctuation without loading an AI runtime or requiring AI consent.
@@ -151,9 +154,10 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
 
 ### Phase 3
 
-- Spoiler Audit report coverage for summaries, AI outputs, and exported reader
-  artifacts; map markers/features, entities, fields, references, and
-  relationships are included, and the audit log records manual overrides.
+- Restructuring progression-impact reports (R-10.5) and explicit audit entries
+  for AI outputs and exported reader artifacts remain open; the current audit
+  report includes summaries, map markers/features, entities, fields,
+  references, and relationships, and the audit log records manual overrides.
 - Extend offline language rules beyond repeated words, spacing, and repeated
   punctuation, and add browser spellcheck integration.
 

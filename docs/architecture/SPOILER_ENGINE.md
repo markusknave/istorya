@@ -210,8 +210,10 @@ content never appear. A confirmed leak blocks release (R-25.10).
 ## Current implementation statement
 
 The spoiler engine is implemented for entities, fields, references,
-relationships, maps, graphs, search, exports, AI context, and reader mode.
-Manual override actions are recorded in `spoiler_audit`, reader filtering runs
-before rows reach reader surfaces, and the audit report covers map markers and
-features. Plugin and cache channels do not exist in the current product;
+relationships, summaries, maps, graphs, search, exports, AI context, and reader
+mode. Manual override actions are recorded in `spoiler_audit`, reader filtering
+runs before rows reach reader surfaces, and the audit report covers summaries,
+map markers, and features. The spoiler matrix verifies hidden summaries stay out
+of reader view, Markdown export, AI context, and the Playwright reader HTML
+export. Plugin and cache channels do not exist in the current product;
 restructuring impact reports remain an open Phase 3 item.
