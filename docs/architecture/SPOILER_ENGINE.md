@@ -128,15 +128,17 @@ R-10.9: the existence of unrevealed entities is hidden by default.
 - Audit records are stored with the project and follow the same integrity
   rules as the rest of the database.
 
-## Restructuring and progression impact (PLANNED PHASE 3)
+## Restructuring and progression impact (IMPLEMENTED PREVIEW)
 
 Chapter and scene IDs are stable and files are named by ID, so moving or
 retitling content never rewrites conditions. Reordering still changes meaning:
-a chapter moved earlier satisfies `ChapterReached` sooner. On restructuring,
-the engine produces a progression-impact report (R-10.5) that lists, per canon
-branch and per profile, which subjects change visibility and in which
-direction. The report is shown before the change is committed where the
-interface allows, and always as a reviewable artifact afterwards.
+a chapter moved earlier satisfies `ChapterReached` sooner.
+`Project::progression_impact_preview` accepts a proposed chapter order and
+returns, per reader profile and subject with a chapter reveal condition, the
+affected chapter, move direction, and previous and proposed positions. The
+manuscript interface does not yet expose drag reordering; the preview API is
+covered by core tests so a future reorder flow can show the report before
+committing.
 
 ## API shape (PLANNED PHASE 3, Rust)
 
@@ -215,5 +217,4 @@ mode. Manual override actions are recorded in `spoiler_audit`, reader filtering
 runs before rows reach reader surfaces, and the audit report covers summaries,
 map markers, and features. The spoiler matrix verifies hidden summaries stay out
 of reader view, Markdown export, AI context, and the Playwright reader HTML
-export. Plugin and cache channels do not exist in the current product;
-restructuring impact reports remain an open Phase 3 item.
+export. Plugin and cache channels do not exist in the current product.

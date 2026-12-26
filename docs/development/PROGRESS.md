@@ -11,10 +11,10 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
 |---|---|---|
 | 1. Core foundation | Implementation complete; exit checklist open | Core and shell build, tests and CI pass; Linux, Windows, and macOS desktop shell checks pass; Android debug/release builds exist; sync, backup, and local diagnostics foundations exist. Remaining Phase 1 scope: multiple workspace folders, native folder picker, and project locking. |
 | 2. Writing and knowledge | Implemented and tested | Schema v17, editor, rich mode, layouts, statistics, canon, versions, external-change review, search, wiki, templates, mentions, links, deletion policies |
-| 3. Story intelligence and spoiler protection | Most surfaces implemented; audit/check completion open | Reader profiles, progression, nested reveal conditions, manual overrides and audit log, reader-safe search and exports, bookmarks, annotations, reader-filtered graph/map, local AI manager, permissions, evaluations, spoiler matrix tests, offline language scanner |
-| 4. Visual worldbuilding | Implemented core surfaces; advanced map tooling open | Seven graph presets and five layouts, bidirectional wiki edge editing, maps with parent maps, markers, layers, terrain/river/road features, backgrounds, grid/scale, snapshots, continuity checks, exports, reader filtering, undo/redo |
-| 5. Portability and customization | Sync and data portability largely implemented; encryption and advanced production open | Desktop TLS host, QR pairing, all-project sharing, automatic download/publish sync, push/pull, conflict copies and review, backup policy/full backups, archive retention/restore, portable packages, import for nine formats, project and reader exports, book export options |
-| 6. Stabilization and release | In progress | CI runs Rust, frontend, Playwright, and desktop shell checks on Linux, Windows, and macOS; performance and map-scale tests exist; release, updater, audits, accessibility automation, coverage, and coverage of physical-device matrix remain |
+| 3. Story intelligence and spoiler protection | Implemented and tested | Reader profiles, progression, nested reveal conditions, manual overrides and audit log, reader-safe search and exports, bookmarks, annotations, reader-filtered graph/map, local AI manager, permissions, evaluations, spoiler matrix tests, progression-impact preview, offline language scanner |
+| 4. Visual worldbuilding | Implemented core surfaces; advanced map tooling open | Seven graph presets and five layouts, bidirectional wiki edge editing, maps with parent maps, markers, layers, terrain/river/road features and presets, backgrounds, square and hex grids with scale, snapshot comparison and layer restore, continuity checks, rich exports, reader filtering, undo/redo |
+| 5. Portability and customization | Sync and data portability largely implemented; encryption and advanced production open | Desktop TLS host, QR pairing, all-project sharing, automatic download/publish sync, push/pull, conflict copies and review, backup policy/full backups, archive retention/restore, portable packages, import for nine formats, project and reader exports, book front matter and trim/bleed PDF options |
+| 6. Stabilization and release | In progress | CI runs Rust format, clippy, tests, cargo audit, frontend checks, Playwright, and Tauri shell format/clippy on Linux, Windows, and macOS; contrast and 150% text scaling checks run; artifact validation exists; performance, updater, release packaging, coverage, manual accessibility, and owner sign-off remain |
 
 ## Implemented now
 
@@ -43,10 +43,10 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
   hierarchy, timeline, freeform), type filters, type colors, node selection,
   edge editing, wiki navigation, and reader-filtered graphs.
 - Maps with parent/child relationships, markers linked to wiki entities and
-  progression-based visibility, layers, terrain/river/road features, square grid
-  settings with scale/unit, background image import, snapshot create/restore/delete,
-  continuity warnings, reader-filtered view, undo/redo, and SVG, PNG, JPEG, and
-  PDF export.
+  progression-based visibility, layers, terrain/river/road features and terrain
+  presets, square and hex grid settings with scale/unit, background image import,
+  snapshot create/compare/restore/delete with single-layer restore, continuity
+  warnings, reader-filtered view, undo/redo, and SVG, PNG, JPEG, and PDF export.
 - Chapter-based progression marker visibility and reader preview for maps.
 - Map scale test covers 200 markers, 10 layers, 40 features, snapshot restore,
   and reader-filtered output within the documented ceilings.
@@ -79,9 +79,14 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
 - The spoiler audit report includes entity summary decisions, and the spoiler
   matrix plus reader Playwright flow verify hidden summaries stay out of reader
   view, Markdown export, AI context, and reader HTML export.
+- The spoiler audit report includes explicit reader-export and AI-output
+  decisions, and `progression_impact_preview` reports subjects whose chapter
+  reveal conditions move earlier or later under a proposed chapter order.
 - The offline language check scans manuscript documents for repeated words,
-  spacing before punctuation, missing spaces after punctuation, and repeated
-  punctuation without loading an AI runtime or requiring AI consent.
+  spacing before punctuation, missing spaces after punctuation, repeated
+  punctuation, repeated spaces, and bracket spacing without loading an AI
+  runtime or requiring AI consent. Source and rich editors enable browser
+  spellcheck.
 
 ### Portability, backups, and sync
 
@@ -90,7 +95,9 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
   whole-project, current-book, or current-chapter scope; CSV history export;
   portable `.istorya.zip` package export/import. EPUB, DOCX, and PDF exports
   support an optional title page, table of contents, chapter numbering, running
-  header, and footer; PDF replaces `{page}` and `{pages}` placeholders.
+  header, footer, and custom front matter; PDF replaces `{page}` and `{pages}`
+  placeholders and supports Letter, A4, A5, and 6 x 9 page sizes with optional
+  print bleed and TrimBox metadata.
 - Backup policy per project with scheduled full backup interval, retention
   cleanup, manual full backup, database backup, last-backup timestamp, full
   backup preview comparison (chapters, scenes, words, entities, maps), and
@@ -128,8 +135,8 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
 ### Verification and CI
 
 - CI runs `cargo fmt --check`, clippy, workspace tests, frontend dependency
-  audit, typecheck/build, Rust dependency audit, 81 Playwright tests, and
-  desktop shell checks on Ubuntu, Windows, and macOS.
+  audit, typecheck/build, Rust dependency audit, 82 Playwright tests, and
+  desktop shell format and clippy checks on Ubuntu, Windows, and macOS.
 - Settings includes a local-only diagnostic report with copy and manual GitHub
   issue actions.
 - Dedicated tests cover spoiler matrix, AI manager/opt-out, reader, canon, maps,
@@ -140,8 +147,10 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
 - The Playwright accessibility spec verifies light and dark theme token contrast
   at or above 4.5:1 for body, muted, panel, accent, success, warning, and error
   text.
+- The accessibility spec also verifies the workspace remains usable with no
+  horizontal document overflow at 150% root text scaling.
 - Final local gate run on 2026-12-26: Rust tests, clippy, `pnpm typecheck`,
-  `pnpm build`, 81 Playwright tests, Android release builds, and Windows release
+  `pnpm build`, 82 Playwright tests, Android release builds, and Windows release
   build passed.
 
 ## Remaining work
@@ -154,40 +163,33 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
 
 ### Phase 3
 
-- Restructuring progression-impact reports (R-10.5) and explicit audit entries
-  for AI outputs and exported reader artifacts remain open; the current audit
-  report includes summaries, map markers/features, entities, fields,
-  references, and relationships, and the audit log records manual overrides.
-- Extend offline language rules beyond repeated words, spacing, and repeated
-  punctuation, and add browser spellcheck integration.
+No open Phase 3 implementation items. Post-MVP extensions include richer
+offline language rules and broader browser spellcheck integration.
 
 ### Phase 4
 
-- Hex/custom grids, terrain brushes/textures/presets, blend modes, groups,
-  templates, bundled asset and attribution tracking, layer restore from
-  snapshots, and stylus pressure.
+- Terrain brushes and textures, blend modes, groups, map templates, bundled
+  asset and attribution tracking, and stylus pressure.
 - Android tablet touch/stylus verification at the hardware level.
 
 ### Phase 5
 
 - Encrypted manual transfer packages (R-17.5), app lock/project password, and
   optional encrypted backups (R-17.3).
-- Additional book-production templates, custom front matter, and print-ready
-  trim/bleed PDF options.
+- Additional book layout and front-matter templates.
 - AI-assisted structure proposals for imports with explicit approval (R-15.2).
 - Plugin execution remains post-MVP; the permission model, reserved schema, and
   security review inputs are documented in `PLUGIN_SDK.md` and `DATA_FORMAT.md`.
 
 ### Phase 6
 
-- Static analysis beyond clippy in CI.
-- Cross-platform release packaging, artifact validation, and updater channels
-  (R-27.4).
+- Cross-platform release packaging and updater channels (R-27.4).
 - Broader performance measurements recorded in `TESTING_STRATEGY.md` against the
   target hardware; current tests cover series-scale and map-scale budgets.
-- Automated and manual accessibility/contrast/scaling verification.
-- Security review, threat-model review, dependency audit, coverage reporting,
-  and the full release checklist.
+- Manual keyboard and screen reader accessibility passes; automated contrast and
+  150% text scaling checks run in CI.
+- Security review, threat-model review, coverage reporting, and the full release
+  checklist.
 - Final owner sign-off on `MVP_ACCEPTANCE_CHECKLIST.md`.
 
 ## Limits

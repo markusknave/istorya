@@ -612,6 +612,9 @@ export function Workspace({
   const [exportNumberChapters, setExportNumberChapters] = useState(false);
   const [exportHeader, setExportHeader] = useState('');
   const [exportFooter, setExportFooter] = useState('');
+  const [exportFrontMatter, setExportFrontMatter] = useState('');
+  const [exportPageSize, setExportPageSize] = useState<'letter' | 'a4' | 'a5' | '6x9'>('letter');
+  const [exportBleed, setExportBleed] = useState(false);
   const [calendarOffset, setCalendarOffset] = useState(0);
   const [selectedDay, setSelectedDay] = useState(() => dayKey(new Date()));
   const [wikiFocus, setWikiFocus] = useState<WikiFocusRequest | null>(null);
@@ -1515,6 +1518,9 @@ export function Workspace({
       }
     }
     const lines: string[] = [`# ${project.manifest.title}`, ''];
+    if (exportFrontMatter.trim() !== '') {
+      lines.push(exportFrontMatter.trim(), '');
+    }
     let chapterNumber = 0;
     for (const book of selectedBooks) {
       lines.push(`# ${book.title}`, '');
@@ -1555,6 +1561,8 @@ export function Workspace({
       includeToc: exportToc,
       header: exportHeader.trim(),
       footer: exportFooter.trim(),
+      pageSize: exportPageSize,
+      bleed: exportBleed,
     };
   }
 
@@ -4892,6 +4900,39 @@ pre { overflow-x: auto; padding: 0.75rem; background: #f4f4f4; }
                     onChange={(event) => setExportNumberChapters(event.target.checked)}
                   />
                   <span>Number chapters</span>
+                </label>
+                <label className="field">
+                  <span>Front matter</span>
+                  <textarea
+                    rows={2}
+                    value={exportFrontMatter}
+                    placeholder="Dedication, epigraph, or other opening text"
+                    onChange={(event) => setExportFrontMatter(event.target.value)}
+                  />
+                </label>
+                <label className="field">
+                  <span>PDF page size</span>
+                  <select
+                    value={exportPageSize}
+                    onChange={(event) =>
+                      setExportPageSize(
+                        event.target.value as 'letter' | 'a4' | 'a5' | '6x9',
+                      )
+                    }
+                  >
+                    <option value="letter">Letter</option>
+                    <option value="a4">A4</option>
+                    <option value="a5">A5</option>
+                    <option value="6x9">6 x 9 in</option>
+                  </select>
+                </label>
+                <label className="checkbox-row">
+                  <input
+                    type="checkbox"
+                    checked={exportBleed}
+                    onChange={(event) => setExportBleed(event.target.checked)}
+                  />
+                  <span>Include print bleed</span>
                 </label>
                 <label className="field">
                   <span>Page header</span>

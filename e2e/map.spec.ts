@@ -179,8 +179,11 @@ test('map snapshots restore markers after edits', async ({ page }) => {
   const comparison = page.getByRole('region', { name: 'Snapshot comparison' });
   await expect(comparison.getByText('Removed markers')).toBeVisible();
   await expect(comparison.getByText('− North Ford')).toBeVisible();
+  await page.getByRole('button', { name: 'Restore layer Base' }).click();
+  await expect(page.locator('.map-marker text', { hasText: 'North Ford' })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Restore' }).click();
+  await page.getByRole('button', { name: 'Compare' }).click();
+  await page.getByRole('button', { name: 'Restore', exact: true }).click();
   await expect(page.locator('.map-marker text', { hasText: 'North Ford' })).toBeVisible();
 });
 
@@ -216,6 +219,8 @@ test('terrain tools draw a polygon and include it in exports', async ({ page }) 
   await page.getByLabel('Unit').fill('km');
   await page.getByLabel('Unit').press('Tab');
   await expect(page.locator('.map-scale-bar text')).toHaveText('5 km');
+  await page.getByLabel('Grid type').selectOption('hex');
+  await page.getByLabel('Terrain preset').selectOption('forest');
   await page.getByText('Export options').click();
   await page.getByLabel('Export width').fill('600');
   await page.getByLabel('Transparent PNG/SVG').check();
@@ -238,6 +243,8 @@ test('terrain tools draw a polygon and include it in exports', async ({ page }) 
   expect(exported).toContain('5 km');
   expect(exported).toContain('width="600"');
   expect(exported).toContain('map-export-legend');
+  expect(exported).toContain('export-grid');
+  expect(exported).toContain('#4f7a52');
   expect(exported).not.toMatch(/<svg[^>]*>\n<rect /);
 });
 

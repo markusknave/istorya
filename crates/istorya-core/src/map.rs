@@ -1296,6 +1296,48 @@ pub fn get_snapshot(db: &Connection, snapshot_id: &str) -> Result<MapView> {
     Ok(snapshot)
 }
 
+pub fn restore_snapshot_layer(
+    db: &Connection,
+    snapshot_id: &str,
+    layer_id: &str,
+) -> Result<MapView> {
+    let snapshot = get_snapshot(db, snapshot_id)?;
+    let snapshot_layer = snapshot
+        .layers
+        .iter()
+        .find(|layer| layer.id == layer_id)
+        .cloned()
+        .ok_or_else(|| IstoryaError::not_found("snapshot layer not found"))?;
+    let mut current = get_map(db, &snapshot.id)?;
+    let mut restored_layer = snapshot_layer;
+    restored_layer.map_id = current.id.clone();
+    if let Some(existing) = current.layers.iter_mut().find(|layer| layer.id == layer_id) {
+        *existing = restored_layer;
+    } else {
+        current.layers.push(restored_layer);
+    }
+    current
+        .features
+        .retain(|feature| feature.layer_id.as_deref() != Some(layer_id));
+    current.features.extend(
+        snapshot
+            .features
+            .into_iter()
+            .filter(|feature| feature.layer_id.as_deref() == Some(layer_id)),
+    );
+    current
+        .markers
+        .retain(|marker| marker.layer_id.as_deref() != Some(layer_id));
+    current.markers.extend(
+        snapshot
+            .markers
+            .into_iter()
+            .filter(|marker| marker.layer_id.as_deref() == Some(layer_id)),
+    );
+    let map_id = current.id.clone();
+    replace_map_state(db, &map_id, current)
+}
+
 pub fn restore_snapshot(db: &Connection, snapshot_id: &str) -> Result<MapView> {
     let (map_id, data_json): (String, String) = db
         .query_row(
@@ -1485,6 +1527,14 @@ impl Project {
 
     pub fn restore_map_snapshot(&self, snapshot_id: &str) -> Result<MapView> {
         restore_snapshot(self.db().connection(), snapshot_id)
+    }
+
+    pub fn restore_map_layer_from_snapshot(
+        &self,
+        snapshot_id: &str,
+        layer_id: &str,
+    ) -> Result<MapView> {
+        restore_snapshot_layer(self.db().connection(), snapshot_id, layer_id)
     }
 
     pub fn delete_map_snapshot(&self, snapshot_id: &str) -> Result<()> {

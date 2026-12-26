@@ -65,17 +65,20 @@ The inspector covers document metadata, save state, word and character counts,
 reading time, session words, goals, version history, recovery, export, backup,
 integrity checks, canon branches, typography, and saved layouts. Exports support
 project, book, or chapter scope, plus optional title pages, tables of contents,
-chapter numbering, page headers, and page footers for EPUB, DOCX, and PDF.
+chapter numbering, page headers, page footers, and custom front matter for EPUB,
+DOCX, and PDF. PDF also offers Letter, A4, A5, and 6 x 9 page sizes plus optional
+print bleed.
 
 ## Wiki, maps, graphs, and reader mode
 
 - The wiki has configurable entity types, profile fields, aliases,
   relationships, references, custom fields, canon branches, reveal conditions,
   and mention scanning.
-- Maps have markers, layers, backgrounds, features, snapshots, continuity
-  checks, snapshot comparison, new entities created from markers, and export
-  options for size, transparent background, grid, distance bar, legend, layer
-  selection, and PDF page layout.
+- Maps have markers, layers, backgrounds, features and terrain presets, square
+  and hex grids, snapshots with comparison and single-layer restore, continuity
+  checks, new entities created from markers, and export options for size,
+  transparent background, grid, distance bar, legend, layer selection, and PDF
+  page layout.
 - The relationship graph has author and reader-filtered nodes and edges, several
   layouts, type colors, filters, and wiki navigation.
 - Reader mode applies a reader profile and hides unrevealed entities, fields,

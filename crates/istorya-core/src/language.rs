@@ -95,6 +95,54 @@ fn missing_space_after_punctuation(line: &str) -> Option<(usize, String)> {
     None
 }
 
+fn repeated_spaces(line: &str) -> Option<(usize, String)> {
+    let trimmed = line.trim_start();
+    let characters: Vec<char> = trimmed.chars().collect();
+    for index in 0..characters.len().saturating_sub(1) {
+        if characters[index] == ' '
+            && characters[index + 1] == ' '
+            && characters[index + 2..]
+                .iter()
+                .any(|character| !character.is_whitespace())
+        {
+            return Some((index + 1, "Repeated spaces.".into()));
+        }
+    }
+    None
+}
+
+fn opening_bracket_spacing(line: &str) -> Option<(usize, String)> {
+    let characters: Vec<char> = line.chars().collect();
+    for (index, character) in characters.iter().enumerate() {
+        if matches!(character, '(' | '[')
+            && characters
+                .get(index + 1)
+                .is_some_and(|next| next.is_whitespace())
+        {
+            return Some((
+                index + 1,
+                format!("Remove the space after \"{character}\"."),
+            ));
+        }
+    }
+    None
+}
+
+fn closing_bracket_spacing(line: &str) -> Option<(usize, String)> {
+    let characters: Vec<char> = line.chars().collect();
+    for (index, character) in characters.iter().enumerate() {
+        if character.is_whitespace()
+            && characters
+                .get(index + 1)
+                .is_some_and(|next| matches!(next, ')' | ']'))
+        {
+            let next = characters[index + 1];
+            return Some((index + 1, format!("Remove the space before \"{next}\".")));
+        }
+    }
+    None
+}
+
 fn repeated_punctuation(line: &str) -> Option<(usize, String)> {
     let characters: Vec<char> = line.chars().collect();
     for index in 1..characters.len() {
@@ -202,6 +250,24 @@ pub fn scan_content(
             "punctuation",
             "info",
             repeated_punctuation(line),
+        );
+        collect(
+            "repeated_spaces",
+            "punctuation",
+            "info",
+            repeated_spaces(line),
+        );
+        collect(
+            "bracket_spacing",
+            "punctuation",
+            "warning",
+            opening_bracket_spacing(line),
+        );
+        collect(
+            "closing_bracket_spacing",
+            "punctuation",
+            "warning",
+            closing_bracket_spacing(line),
         );
         drop(collect);
         for finding in findings {

@@ -1,5 +1,5 @@
 import type { MapView } from '../platform/types';
-import { readMapGrid } from './mapGrid';
+import { hexGridPattern, readMapGrid } from './mapGrid';
 
 export type MapExportFormat = 'svg' | 'png' | 'jpeg' | 'pdf';
 export type MapPrintLayout = 'fit' | 'a4' | 'letter';
@@ -153,8 +153,9 @@ function mapSvg(map: MapView, background: string | undefined, options: MapExport
   const size = targetSize(map, options.width);
   const gridSettings = readMapGrid(map.grid);
   const gridSize = gridSettings.size;
+  const showGrid = options.showGrid !== false && gridSettings.visible;
   const grid: string[] = [];
-  if (options.showGrid !== false && gridSettings.visible) {
+  if (showGrid && gridSettings.shape === 'square') {
     for (let x = gridSize; x < map.width; x += gridSize) {
       grid.push(`<line x1="${x}" y1="0" x2="${x}" y2="${map.height}" />`);
     }
@@ -162,6 +163,13 @@ function mapSvg(map: MapView, background: string | undefined, options: MapExport
       grid.push(`<line x1="0" y1="${y}" x2="${map.width}" y2="${y}" />`);
     }
   }
+  const hex = showGrid && gridSettings.shape === 'hex' ? hexGridPattern(gridSize) : null;
+  const gridDefs = hex
+    ? `<defs><pattern id="export-grid" width="${hex.width}" height="${hex.height}" patternUnits="userSpaceOnUse"><path d="${hex.path}" fill="none" stroke="${palette.grid}" stroke-width="1" opacity="0.25" /></pattern></defs>`
+    : '';
+  const gridLayer = hex
+    ? `<rect width="${map.width}" height="${map.height}" fill="url(#export-grid)" />`
+    : `<g stroke="${palette.grid}" stroke-width="1" opacity="0.25">${grid.join('')}</g>`;
   const features = (map.features ?? [])
     .map((feature) => {
       const points = feature.points.map(([x, y]) => `${x},${y}`).join(' ');
@@ -210,9 +218,10 @@ function mapSvg(map: MapView, background: string | undefined, options: MapExport
     ? ''
     : `<rect width="${map.width}" height="${map.height}" fill="${palette.background}" />`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${map.width} ${map.height}" width="${size.width}" height="${size.height}">
+${gridDefs}
 ${surface}
 ${image}
-<g stroke="${palette.grid}" stroke-width="1" opacity="0.25">${grid.join('')}</g>
+${gridLayer}
 ${features}
 ${scale}
 ${markers}
@@ -264,6 +273,56 @@ function drawCanvasLegend(
   context.restore();
 }
 
+function drawHexGrid(
+  context: CanvasRenderingContext2D,
+  map: MapView,
+  size: number,
+  color: string,
+): void {
+  const radius = size / Math.sqrt(3);
+  const stepX = Math.sqrt(3) * radius;
+  const stepY = radius * 1.5;
+  const halfWidth = stepX * 0.5;
+  context.strokeStyle = color;
+  context.lineWidth = 1;
+  context.globalAlpha = 0.25;
+  for (let row = 0; ; row += 1) {
+    const centerY = radius + row * stepY;
+    if (centerY - radius > map.height) {
+      break;
+    }
+    const offset = row % 2 === 0 ? halfWidth : 0;
+    for (let column = -1; ; column += 1) {
+      const centerX = offset + column * stepX;
+      if (centerX - halfWidth > map.width) {
+        break;
+      }
+      if (centerX + halfWidth < 0) {
+        continue;
+      }
+      context.beginPath();
+      const vertices: Array<[number, number]> = [
+        [centerX, centerY - radius],
+        [centerX + halfWidth, centerY - radius / 2],
+        [centerX + halfWidth, centerY + radius / 2],
+        [centerX, centerY + radius],
+        [centerX - halfWidth, centerY + radius / 2],
+        [centerX - halfWidth, centerY - radius / 2],
+      ];
+      vertices.forEach(([x, y], index) => {
+        if (index === 0) {
+          context.moveTo(x, y);
+        } else {
+          context.lineTo(x, y);
+        }
+      });
+      context.closePath();
+      context.stroke();
+    }
+  }
+  context.globalAlpha = 1;
+}
+
 async function renderCanvas(
   map: MapView,
   background: string | undefined,
@@ -293,17 +352,21 @@ async function renderCanvas(
   context.globalAlpha = 0.25;
   context.lineWidth = 1;
   if (options.showGrid !== false && gridSettings.visible) {
-    for (let x = gridSize; x < map.width; x += gridSize) {
-      context.beginPath();
-      context.moveTo(x, 0);
-      context.lineTo(x, map.height);
-      context.stroke();
-    }
-    for (let y = gridSize; y < map.height; y += gridSize) {
-      context.beginPath();
-      context.moveTo(0, y);
-      context.lineTo(map.width, y);
-      context.stroke();
+    if (gridSettings.shape === 'hex') {
+      drawHexGrid(context, map, gridSize, palette.grid);
+    } else {
+      for (let x = gridSize; x < map.width; x += gridSize) {
+        context.beginPath();
+        context.moveTo(x, 0);
+        context.lineTo(x, map.height);
+        context.stroke();
+      }
+      for (let y = gridSize; y < map.height; y += gridSize) {
+        context.beginPath();
+        context.moveTo(0, y);
+        context.lineTo(map.width, y);
+        context.stroke();
+      }
     }
   }
   context.globalAlpha = 1;

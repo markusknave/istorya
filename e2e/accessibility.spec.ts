@@ -1,4 +1,18 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+async function onboard(page: Page) {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: /Keep the whole story/i })).toBeVisible();
+  await page.getByRole('radio', { name: 'Dark' }).check();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByLabel('Projects folder').fill('/tmp/istorya-accessibility-e2e');
+  await page.getByRole('radio', { name: /Keep AI off/ }).check();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByLabel('Project title').fill('The Salt Road');
+  await page.getByLabel('Author name (optional)').fill('A. Writer');
+  await page.getByRole('button', { name: 'Create project' }).click();
+  await expect(page.getByRole('heading', { name: 'Chapter One' })).toBeVisible();
+}
 
 interface ContrastPair {
   label: string;
@@ -35,6 +49,19 @@ function contrast(foreground: string, background: string): number {
   const darker = Math.min(first, second);
   return (lighter + 0.05) / (darker + 0.05);
 }
+
+test('workspace remains usable at 150 percent text scaling', async ({ page }) => {
+  await onboard(page);
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '150%';
+  });
+  await expect(page.getByRole('heading', { name: 'Chapter One' })).toBeVisible();
+  await expect(page.getByLabel('Manuscript text')).toBeVisible();
+  const horizontalOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(horizontalOverflow).toBeLessThanOrEqual(1);
+});
 
 test('light and dark theme tokens meet text contrast requirements', async ({ page }) => {
   await page.goto('/');

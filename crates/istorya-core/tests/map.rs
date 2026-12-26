@@ -284,6 +284,39 @@ fn reader_maps_hide_hidden_entities_and_author_only_markers() {
     let saved_view = project.map_snapshot(&snapshot.id).unwrap();
     assert_eq!(saved_view.markers.len(), 5);
     assert_eq!(saved_view.features.len(), 2);
+    let layer_marker = author
+        .markers
+        .iter()
+        .find(|marker| marker.layer_id.as_deref() == Some(layer.id.as_str()))
+        .expect("layer marker")
+        .id
+        .clone();
+    project
+        .update_map_layer(&layer.id, Some("Changed"), Some(true))
+        .unwrap();
+    project
+        .set_map_layer_properties(&layer.id, Some(1.0), Some(false))
+        .unwrap();
+    project.delete_map_marker(&layer_marker).unwrap();
+    let restored_layer = project
+        .restore_map_layer_from_snapshot(&snapshot.id, &layer.id)
+        .unwrap();
+    let restored_metadata = restored_layer
+        .layers
+        .iter()
+        .find(|item| item.id == layer.id)
+        .unwrap();
+    assert_eq!(restored_metadata.title, "Secrets");
+    assert!(!restored_metadata.visible);
+    assert!((restored_metadata.opacity - 0.5).abs() < 1e-6);
+    assert!(restored_metadata.locked);
+    assert!(
+        restored_layer
+            .markers
+            .iter()
+            .any(|marker| marker.id == layer_marker)
+    );
+    assert_eq!(restored_layer.markers.len(), 5);
     project.delete_map_marker(&author.markers[0].id).unwrap();
     assert_eq!(project.map(&map.id).unwrap().markers.len(), 4);
     let restored = project.restore_map_snapshot(&snapshot.id).unwrap();

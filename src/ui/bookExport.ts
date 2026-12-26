@@ -5,4 +5,6 @@ export interface BookExportOptions {
   author?: string;
   header?: string;
   footer?: string;
+  pageSize?: 'letter' | 'a4' | 'a5' | '6x9';
+  bleed?: boolean;
 }

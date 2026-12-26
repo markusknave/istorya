@@ -3192,6 +3192,16 @@ span.wiki-mention-document {
   padding-left: 1.1rem;
 }
 
+.map-snapshot-layer-restore {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.6rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--border);
+}
+
 .map-snapshot-diff li {
   margin-bottom: 0.3rem;
 }

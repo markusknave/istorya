@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../platform/api';
 import { exportMap, type MapExportFormat, type MapPrintLayout } from './mapExport';
-import { readMapGrid, type MapGridSettings } from './mapGrid';
+import { hexGridPattern, readMapGrid, type MapGridSettings } from './mapGrid';
 import type {
   EntitySummary,
   EntityType,
@@ -29,6 +29,14 @@ interface Point {
   x: number;
   y: number;
 }
+
+const FEATURE_PRESETS = [
+  { id: 'custom', label: 'Custom', kind: null, color: '' },
+  { id: 'forest', label: 'Forest', kind: 'terrain', color: '#4f7a52' },
+  { id: 'hills', label: 'Hills', kind: 'terrain', color: '#8a7a55' },
+  { id: 'water', label: 'Water', kind: 'river', color: '#3f78a8' },
+  { id: 'road', label: 'Road', kind: 'road', color: '#8f6a4b' },
+] as const;
 
 interface SnapshotComparison {
   snapshotTitle: string;
@@ -81,6 +89,7 @@ export function MapView({ profiles, documents }: MapViewProps) {
   const [snapshots, setSnapshots] = useState<MapSnapshotSummary[]>([]);
   const [snapshotTitle, setSnapshotTitle] = useState('');
   const [tool, setTool] = useState<'select' | 'terrain' | 'river' | 'road'>('select');
+  const [featurePreset, setFeaturePreset] = useState('custom');
   const [draftPoints, setDraftPoints] = useState<Array<[number, number]>>([]);
   const [selectedFeatureId, setSelectedFeatureId] = useState('');
   const [featureLabel, setFeatureLabel] = useState('');
@@ -93,6 +102,7 @@ export function MapView({ profiles, documents }: MapViewProps) {
     visible: true,
     scale: 0,
     unit: 'km',
+    shape: 'square',
   });
   const [markerLabel, setMarkerLabel] = useState('');
   const [markerVisibility, setMarkerVisibility] = useState('public');
@@ -109,6 +119,10 @@ export function MapView({ profiles, documents }: MapViewProps) {
   const [exportExcludedLayerIds, setExportExcludedLayerIds] = useState<string[]>([]);
   const [exportPrintLayout, setExportPrintLayout] = useState<MapPrintLayout>('fit');
   const [snapshotDiff, setSnapshotDiff] = useState<SnapshotComparison | null>(null);
+  const [snapshotPreview, setSnapshotPreview] = useState<{
+    snapshotId: string;
+    map: MapDocument;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const [exporting, setExporting] = useState<MapExportFormat | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -189,6 +203,7 @@ export function MapView({ profiles, documents }: MapViewProps) {
     setExportWidth(map?.width ?? 0);
     setExportExcludedLayerIds([]);
     setSnapshotDiff(null);
+    setSnapshotPreview(null);
   }, [map?.id]);
 
   useEffect(() => {
@@ -283,6 +298,10 @@ export function MapView({ profiles, documents }: MapViewProps) {
   const selectedMarker =
     map?.markers.find((marker) => marker.id === selectedMarkerId) ?? null;
   const grid = useMemo(() => readMapGrid(map?.grid), [map?.grid]);
+  const hexPattern = useMemo(
+    () => (grid.shape === 'hex' ? hexGridPattern(grid.size) : null),
+    [grid.shape, grid.size],
+  );
 
   useEffect(() => {
     if (map) {
@@ -446,6 +465,7 @@ export function MapView({ profiles, documents }: MapViewProps) {
       const restored = await api.restoreMapSnapshot(snapshot.id);
       setMap(restored);
       setSnapshotDiff(null);
+      setSnapshotPreview(null);
       await loadMaps();
     } catch (failure: unknown) {
       setError(failure instanceof Error ? failure.message : String(failure));
@@ -462,6 +482,7 @@ export function MapView({ profiles, documents }: MapViewProps) {
     setError(null);
     try {
       const saved = await api.mapSnapshot(snapshot.id);
+      setSnapshotPreview({ snapshotId: snapshot.id, map: saved });
       setSnapshotDiff({
         snapshotTitle: snapshot.title,
         markersAdded: map.markers
@@ -489,6 +510,23 @@ export function MapView({ profiles, documents }: MapViewProps) {
           .filter((layer) => !map.layers.some((item) => item.id === layer.id))
           .map((layer) => layer.title),
       });
+    } catch (failure: unknown) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function restoreSnapshotLayer(snapshotId: string, layerId: string) {
+    pushHistory();
+    setBusy(true);
+    setError(null);
+    try {
+      const restored = await api.restoreMapLayerFromSnapshot(snapshotId, layerId);
+      setMap(restored);
+      setSnapshotDiff(null);
+      setSnapshotPreview(null);
+      await loadMaps();
     } catch (failure: unknown) {
       setError(failure instanceof Error ? failure.message : String(failure));
     } finally {
@@ -710,9 +748,6 @@ export function MapView({ profiles, documents }: MapViewProps) {
     };
   }
 
-  const featureColorFor = (kind: 'terrain' | 'river' | 'road') =>
-    kind === 'river' ? '#4f86b8' : kind === 'road' ? '#a98a5b' : '#6b8f71';
-
   function chooseFeature(feature: MapFeatureView) {
     setSelectedFeatureId(feature.id);
     setSelectedMarkerId('');
@@ -747,7 +782,7 @@ export function MapView({ profiles, documents }: MapViewProps) {
         layerId: selectedLayerId || null,
         kind: tool,
         points: draftPoints,
-        color: featureColorFor(tool),
+        color: featureColor,
       });
       setDraftPoints([]);
       setTool('select');
@@ -1043,6 +1078,7 @@ export function MapView({ profiles, documents }: MapViewProps) {
                 onChange={(event) => {
                   const value = event.target.value as 'select' | 'terrain' | 'river' | 'road';
                   setTool(value);
+                  setFeaturePreset('custom');
                   setDraftPoints([]);
                 }}
               >
@@ -1050,6 +1086,27 @@ export function MapView({ profiles, documents }: MapViewProps) {
                 <option value="terrain">Terrain</option>
                 <option value="river">River</option>
                 <option value="road">Road</option>
+              </select>
+            </label>
+            <label>
+              Terrain preset
+              <select
+                value={featurePreset}
+                onChange={(event) => {
+                  const preset = FEATURE_PRESETS.find((item) => item.id === event.target.value);
+                  setFeaturePreset(event.target.value);
+                  if (preset?.kind) {
+                    setTool(preset.kind);
+                    setFeatureColor(preset.color);
+                    setDraftPoints([]);
+                  }
+                }}
+              >
+                {FEATURE_PRESETS.map((preset) => (
+                  <option key={preset.id} value={preset.id}>
+                    {preset.label}
+                  </option>
+                ))}
               </select>
             </label>
             {tool !== 'select' ? (
@@ -1082,6 +1139,23 @@ export function MapView({ profiles, documents }: MapViewProps) {
                 }
                 onBlur={() => void saveGrid({ ...gridDraft, size: Math.max(10, gridDraft.size) })}
               />
+            </label>
+            <label>
+              Grid type
+              <select
+                value={gridDraft.shape}
+                onChange={(event) => {
+                  const next = {
+                    ...gridDraft,
+                    shape: event.target.value as MapGridSettings['shape'],
+                  };
+                  setGridDraft(next);
+                  void saveGrid(next);
+                }}
+              >
+                <option value="square">Square</option>
+                <option value="hex">Hex</option>
+              </select>
             </label>
             <label>
               Scale
@@ -1474,6 +1548,29 @@ export function MapView({ profiles, documents }: MapViewProps) {
               ))}
             </ul>
           )}
+          {snapshotPreview ? (
+            <div className="map-snapshot-layer-restore">
+              <strong>Restore a layer from this snapshot</strong>
+              {snapshotPreview.map.layers.length === 0 ? (
+                <span className="hint">The snapshot has no layers.</span>
+              ) : (
+                snapshotPreview.map.layers.map((layer) => (
+                  <button
+                    key={layer.id}
+                    type="button"
+                    className="button button-small"
+                    aria-label={`Restore layer ${layer.title}`}
+                    onClick={() =>
+                      void restoreSnapshotLayer(snapshotPreview.snapshotId, layer.id)
+                    }
+                    disabled={busy}
+                  >
+                    Restore {layer.title}
+                  </button>
+                ))
+              )}
+            </div>
+          ) : null}
         </section>
       ) : null}
       {!profileId && continuity.length > 0 ? (
@@ -1509,20 +1606,37 @@ export function MapView({ profiles, documents }: MapViewProps) {
             }}
           >
             <defs>
-              <pattern
-                id="map-grid"
-                width={grid.size}
-                height={grid.size}
-                patternUnits="userSpaceOnUse"
-              >
-                <path
-                  d={`M ${grid.size} 0 L 0 0 0 ${grid.size}`}
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1"
-                  opacity="0.25"
-                />
-              </pattern>
+              {hexPattern ? (
+                <pattern
+                  id="map-grid"
+                  width={hexPattern.width}
+                  height={hexPattern.height}
+                  patternUnits="userSpaceOnUse"
+                >
+                  <path
+                    d={hexPattern.path}
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1"
+                    opacity="0.25"
+                  />
+                </pattern>
+              ) : (
+                <pattern
+                  id="map-grid"
+                  width={grid.size}
+                  height={grid.size}
+                  patternUnits="userSpaceOnUse"
+                >
+                  <path
+                    d={`M ${grid.size} 0 L 0 0 0 ${grid.size}`}
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1"
+                    opacity="0.25"
+                  />
+                </pattern>
+              )}
             </defs>
             <rect width={displayMap.width} height={displayMap.height} className="map-surface" />
             {backgroundDataUrl ? (
@@ -1573,7 +1687,7 @@ export function MapView({ profiles, documents }: MapViewProps) {
                 className="map-draft"
                 points={draftPoints.map(([x, y]) => `${x},${y}`).join(' ')}
                 fill={tool === 'terrain' ? 'rgba(107,143,113,0.3)' : 'none'}
-                stroke={tool === 'select' ? '#6b8f71' : featureColorFor(tool)}
+                stroke={featureColor}
                 strokeWidth={tool === 'river' ? 8 : 3}
               />
             ) : null}

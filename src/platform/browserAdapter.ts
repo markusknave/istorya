@@ -6,6 +6,7 @@ import type {
   AiFindingView,
   AiIndexStatus,
   LanguageIssueView,
+  ProgressionImpactView,
   AiJobView,
   AiModelView,
   AiPermissionView,
@@ -1922,6 +1923,19 @@ export const browserApi: IstoryaApi = {
       if (report.length >= limit) {
         break;
       }
+      if (entity.summary.trim() !== '') {
+        report.push({
+          subjectType: 'summary',
+          subjectId: entity.id,
+          label: `Summary: ${entity.name}`,
+          visibility: entity.visibility,
+          visible,
+          manual: manual[`entity:${entity.id}`] !== undefined,
+        });
+        if (report.length >= limit) {
+          break;
+        }
+      }
       const type = wikiTypeFor(wiki, entity);
       for (const definition of type?.fields ?? []) {
         const stored = entity.values[definition.fieldKey];
@@ -1973,7 +1987,179 @@ export const browserApi: IstoryaApi = {
         manual: manual[`relationship:${relationship.id}`] !== undefined,
       });
     }
+    if (report.length < limit) {
+      report.push({
+        subjectType: 'reader_export',
+        subjectId: profile.id,
+        label: 'Reader exports (Markdown, HTML, EPUB, PDF)',
+        visibility: 'reader_filtered',
+        visible: true,
+        manual: false,
+      });
+    }
+    for (const finding of project.aiFindings ?? []) {
+      if (report.length >= limit) {
+        break;
+      }
+      report.push({
+        subjectType: 'ai_output',
+        subjectId: finding.id,
+        label: finding.title,
+        visibility: 'author_only',
+        visible: false,
+        manual: false,
+      });
+    }
     return report;
+  },
+
+  async progressionImpactPreview(proposedOrder: string[]): Promise<ProgressionImpactView[]> {
+    const project = activeProject(getState());
+    const profiles = ensureReaderProfiles(project);
+    const chapters = [...project.books]
+      .sort((left, right) => left.order - right.order)
+      .flatMap((book) =>
+        [...book.chapters]
+          .sort((left, right) => left.order - right.order)
+          .map((chapter) => ({ id: chapter.id, title: chapter.title })),
+      );
+    if (chapters.length === 0) {
+      return [];
+    }
+    const proposed: string[] = [];
+    for (const id of proposedOrder) {
+      if (chapters.some((chapter) => chapter.id === id) && !proposed.includes(id)) {
+        proposed.push(id);
+      }
+    }
+    for (const chapter of chapters) {
+      if (!proposed.includes(chapter.id)) {
+        proposed.push(chapter.id);
+      }
+    }
+    const previousRanks = new Map(chapters.map((chapter, index) => [chapter.id, index + 1]));
+    const proposedRanks = new Map(proposed.map((id, index) => [id, index + 1]));
+    const affected = new Map<string, { previous: number; proposed: number; change: string }>();
+    for (const chapter of chapters) {
+      const previous = previousRanks.get(chapter.id)!;
+      const next = proposedRanks.get(chapter.id)!;
+      if (previous !== next) {
+        affected.set(chapter.id, {
+          previous,
+          proposed: next,
+          change: next < previous ? 'earlier' : 'later',
+        });
+      }
+    }
+    if (affected.size === 0) {
+      return [];
+    }
+    const conditionChapters = (condition: unknown): string[] => {
+      const result: string[] = [];
+      const visit = (value: unknown): void => {
+        if (!value || typeof value !== 'object') {
+          return;
+        }
+        const record = value as Record<string, unknown>;
+        if (typeof record.chapter === 'string' && !result.includes(record.chapter)) {
+          result.push(record.chapter);
+        }
+        for (const key of ['all', 'any']) {
+          if (Array.isArray(record[key])) {
+            for (const item of record[key] as unknown[]) {
+              visit(item);
+            }
+          }
+        }
+        if (record.not !== undefined) {
+          visit(record.not);
+        }
+      };
+      visit(condition);
+      return result;
+    };
+    const wiki = ensureWiki(project);
+    const maps = ensureMaps(project);
+    const report: ProgressionImpactView[] = [];
+    const push = (
+      profile: BrowserReaderProfile,
+      revealed: Set<string>,
+      subjectType: string,
+      subjectId: string,
+      label: string,
+      condition: unknown,
+    ): void => {
+      for (const chapterId of conditionChapters(condition)) {
+        if (revealed.has(chapterId)) {
+          continue;
+        }
+        const change = affected.get(chapterId);
+        if (!change) {
+          continue;
+        }
+        report.push({
+          profileId: profile.id,
+          profileName: profile.name,
+          subjectType,
+          subjectId,
+          label,
+          chapterId,
+          chapterTitle: chapters.find((chapter) => chapter.id === chapterId)?.title ?? '',
+          change: change.change,
+          previousPosition: change.previous,
+          proposedPosition: change.proposed,
+        });
+        return;
+      }
+    };
+    for (const profile of profiles) {
+      const revealed = new Set(project.readerProgress?.[profile.id] ?? []);
+      for (const entity of wiki.entities) {
+        push(profile, revealed, 'entity', entity.id, entity.name, entity.reveal);
+        const type = wikiTypeFor(wiki, entity);
+        for (const definition of type?.fields ?? []) {
+          if (entity.values[definition.fieldKey]) {
+            push(
+              profile,
+              revealed,
+              'field',
+              `${entity.id}:${definition.fieldKey}`,
+              `${entity.name} / ${definition.label}`,
+              definition.reveal,
+            );
+          }
+        }
+        for (const reference of entity.references ?? []) {
+          push(profile, revealed, 'reference', reference.id, reference.label, reference.reveal);
+        }
+      }
+      for (const relationship of wiki.relationships) {
+        const from = wiki.entities.find((entity) => entity.id === relationship.fromEntityId);
+        const to = wiki.entities.find((entity) => entity.id === relationship.toEntityId);
+        push(
+          profile,
+          revealed,
+          'relationship',
+          relationship.id,
+          `${from?.name ?? 'Unknown'} → ${to?.name ?? 'Unknown'}`,
+          relationship.reveal,
+        );
+      }
+      for (const map of maps) {
+        for (const marker of map.markers) {
+          push(profile, revealed, 'marker', marker.id, marker.label, marker.reveal);
+        }
+        for (const feature of map.features ?? []) {
+          push(profile, revealed, 'feature', feature.id, feature.label, feature.reveal);
+        }
+      }
+    }
+    return report.sort(
+      (left, right) =>
+        left.profileName.localeCompare(right.profileName) ||
+        left.subjectType.localeCompare(right.subjectType) ||
+        left.label.localeCompare(right.label),
+    );
   },
 
   async spoilerAudit(profileId: string, limit = 50) {
@@ -2713,6 +2899,44 @@ export const browserApi: IstoryaApi = {
     saved.id = snapshot.mapId;
     saved.markers = saved.markers.map((marker) => ({ ...marker, mapId: snapshot.mapId }));
     return mapView(project, saved);
+  },
+
+  async restoreMapLayerFromSnapshot(snapshotId: string, layerId: string) {
+    const project = activeProject(getState());
+    const snapshot = project.mapSnapshots?.find((item) => item.id === snapshotId);
+    if (!snapshot) {
+      fail('Snapshot not found.');
+    }
+    const maps = ensureMaps(project);
+    const map = maps.find((item) => item.id === snapshot.mapId);
+    if (!map) {
+      fail('Map not found.');
+    }
+    const saved = JSON.parse(snapshot.data) as BrowserMap;
+    const savedLayer = saved.layers?.find((layer) => layer.id === layerId);
+    if (!savedLayer) {
+      fail('Snapshot layer not found.');
+    }
+    map.layers = map.layers ?? [];
+    const existingIndex = map.layers.findIndex((layer) => layer.id === layerId);
+    const restoredLayer = { ...savedLayer, mapId: map.id };
+    if (existingIndex >= 0) {
+      map.layers[existingIndex] = restoredLayer;
+    } else {
+      map.layers.push(restoredLayer);
+    }
+    map.features = [
+      ...(map.features ?? []).filter((feature) => feature.layerId !== layerId),
+      ...(saved.features ?? []).filter((feature) => feature.layerId === layerId),
+    ];
+    map.markers = [
+      ...map.markers.filter((marker) => marker.layerId !== layerId),
+      ...saved.markers
+        .filter((marker) => marker.layerId === layerId)
+        .map((marker) => ({ ...marker, mapId: map.id })),
+    ];
+    commit();
+    return mapView(project, map);
   },
 
   async restoreMapSnapshot(snapshotId: string) {

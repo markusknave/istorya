@@ -20,7 +20,7 @@ test('offline language check reports mechanical issues without AI', async ({ pag
   await onboard(page);
   await page
     .getByLabel('Manuscript text')
-    .fill('The the road  , then word,next and a pause!!');
+    .fill('The the road  , then word,next and ( spaced ) and a pause!!');
   await page.keyboard.press('Control+s');
   await expect(page.getByTestId('save-state')).toHaveText('Saved');
 
@@ -33,4 +33,7 @@ test('offline language check reports mechanical issues without AI', async ({ pag
   await expect(issues).toContainText('Remove the space before ","');
   await expect(issues).toContainText('Add a space after ","');
   await expect(issues).toContainText('Repeated punctuation: "!!"');
+  await expect(issues).toContainText('Repeated spaces.');
+  await expect(issues).toContainText('Remove the space after "(".');
+  await expect(issues).toContainText('Remove the space before ")".');
 });

@@ -1,4 +1,5 @@
 use istorya_core::ai::{AiConsent, AiGate};
+use istorya_core::ai_manager::{NewAiFindingInput, create_finding};
 use istorya_core::project::Project;
 use istorya_core::wiki::{FieldValueInput, NewEntityInput, NewRelationshipInput};
 use serde_json::json;
@@ -149,12 +150,37 @@ fn spoiler_matrix_covers_view_search_export_context_audit_and_overrides() {
     assert!(!context.context.contains("Must not be exposed"));
     assert!(context.context.contains("A guide."));
 
+    let gate = AiGate::new(AiConsent::Enabled);
+    create_finding(
+        project.db().connection(),
+        &gate,
+        &NewAiFindingInput {
+            assistant: "writing".into(),
+            severity: "info".into(),
+            confidence: 0.5,
+            title: "Author-only AI note".into(),
+            detail: "Generated output for the author.".into(),
+            source: "model:test".into(),
+        },
+    )
+    .unwrap();
     let report = project.spoiler_report(&profile.id, 200).unwrap();
     assert!(
         report
             .iter()
             .any(|entry| entry.subject_id == hidden.id && !entry.visible)
     );
+    assert!(report.iter().any(|entry| {
+        entry.subject_type == "ai_output"
+            && entry.label == "Author-only AI note"
+            && !entry.visible
+            && entry.visibility == "author_only"
+    }));
+    assert!(report.iter().any(|entry| {
+        entry.subject_type == "reader_export"
+            && entry.visible
+            && entry.visibility == "reader_filtered"
+    }));
     assert!(report.iter().any(|entry| {
         entry.subject_type == "summary"
             && entry.subject_id == hidden.id

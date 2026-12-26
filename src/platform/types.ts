@@ -794,6 +794,19 @@ export interface AiAssistantResult {
   contextSources: string[];
 }
 
+export interface ProgressionImpactView {
+  profileId: string;
+  profileName: string;
+  subjectType: string;
+  subjectId: string;
+  label: string;
+  chapterId: string;
+  chapterTitle: string;
+  change: 'earlier' | 'later' | string;
+  previousPosition: number;
+  proposedPosition: number;
+}
+
 export interface SpoilerDecisionView {
   subjectType: string;
   subjectId: string;

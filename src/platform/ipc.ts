@@ -41,6 +41,7 @@ import type {
   NewRelationshipInput,
   ProjectSnapshot,
   ProjectSummary,
+  ProgressionImpactView,
   CanonBranch,
   ReaderAnnotationView,
   ReaderBookmarkView,
@@ -136,6 +137,7 @@ export interface IstoryaApi {
   clearManualReveal(profileId: string, subjectType: string, subjectId: string): Promise<void>;
   spoilerAudit(profileId: string, limit?: number): Promise<SpoilerAuditView[]>;
   spoilerReport(profileId: string, limit?: number): Promise<SpoilerDecisionView[]>;
+  progressionImpactPreview(proposedOrder: string[]): Promise<ProgressionImpactView[]>;
   readerView(profileId: string): Promise<ReaderView>;
   relationshipGraph(profileId?: string | null): Promise<RelationshipGraphView>;
   readerSearch(profileId: string, query: string, limit?: number): Promise<ReaderSearchResults>;
@@ -230,6 +232,7 @@ export interface IstoryaApi {
   mapSnapshots(mapId: string): Promise<MapSnapshotSummary[]>;
   mapSnapshot(snapshotId: string): Promise<MapView>;
   restoreMapSnapshot(snapshotId: string): Promise<MapView>;
+  restoreMapLayerFromSnapshot(snapshotId: string, layerId: string): Promise<MapView>;
   deleteMapSnapshot(snapshotId: string): Promise<void>;
   createMapFeature(input: NewMapFeatureInput): Promise<MapFeatureView>;
   updateMapFeature(
@@ -365,6 +368,8 @@ export const tauriApi: IstoryaApi = {
     invoke<SpoilerAuditView[]>('spoiler_audit', { profileId, limit }),
   spoilerReport: (profileId: string, limit?: number) =>
     invoke<SpoilerDecisionView[]>('spoiler_report', { profileId, limit }),
+  progressionImpactPreview: (proposedOrder: string[]) =>
+    invoke<ProgressionImpactView[]>('progression_impact_preview', { proposedOrder }),
   readerView: (profileId: string) =>
     invoke<ReaderView>('reader_view', { profileId }),
   relationshipGraph: (profileId?: string | null) =>
@@ -502,6 +507,8 @@ export const tauriApi: IstoryaApi = {
   mapSnapshot: (snapshotId: string) => invoke<MapView>('map_snapshot', { snapshotId }),
   restoreMapSnapshot: (snapshotId: string) =>
     invoke<MapView>('restore_map_snapshot', { snapshotId }),
+  restoreMapLayerFromSnapshot: (snapshotId: string, layerId: string) =>
+    invoke<MapView>('restore_map_layer_from_snapshot', { snapshotId, layerId }),
   deleteMapSnapshot: (snapshotId: string) =>
     invoke<void>('delete_map_snapshot', { snapshotId }),
   createMapFeature: (input: NewMapFeatureInput) =>

@@ -29,6 +29,9 @@ test('book export options add title page, contents, numbering, and running heade
   await page.getByLabel('Number chapters').check();
   await page.getByLabel('Page header').fill('Salt Road Header');
   await page.getByLabel('Page footer').fill('Salt Road Footer {page}/{pages}');
+  await page.getByLabel('Front matter').fill('For the test readers.');
+  await page.getByLabel('PDF page size').selectOption('6x9');
+  await page.getByLabel('Include print bleed').check();
 
   const epubPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export EPUB' }).click();
@@ -39,6 +42,7 @@ test('book export options add title page, contents, numbering, and running heade
   expect(titlePage).toContain('A. Writer');
   const chapter = strFromU8(epubEntries['OEBPS/chapter.xhtml'] ?? new Uint8Array());
   expect(chapter).toContain('Chapter 1: Chapter One');
+  expect(chapter).toContain('For the test readers.');
   expect(chapter).toContain('Salt Road Header');
   expect(chapter).toContain('Salt Road Footer');
 
@@ -49,6 +53,7 @@ test('book export options add title page, contents, numbering, and running heade
   const documentXml = strFromU8(docxEntries['word/document.xml'] ?? new Uint8Array());
   expect(documentXml).toContain('The Salt Road');
   expect(documentXml).toContain('Contents');
+  expect(documentXml).toContain('For the test readers.');
   expect(documentXml).toContain('Chapter 1: Chapter One');
   expect(strFromU8(docxEntries['word/header1.xml'] ?? new Uint8Array())).toContain(
     'Salt Road Header',
@@ -63,7 +68,10 @@ test('book export options add title page, contents, numbering, and running heade
   const pdf = readFileSync(pdfPath!).toString('latin1');
   expect(pdf.startsWith('%PDF')).toBe(true);
   expect(pdf).toContain('Contents');
+  expect(pdf).toContain('For the test readers.');
   expect(pdf).toContain('Chapter 1: Chapter One');
   expect(pdf).toContain('Salt Road Header');
   expect(pdf).toMatch(/Salt Road Footer 2\/\d+/);
+  expect(pdf).toContain('MediaBox [0 0 450 666]');
+  expect(pdf).toContain('TrimBox [9 9 441 657]');
 });

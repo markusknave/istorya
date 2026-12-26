@@ -9,30 +9,39 @@ Changelog. Versions follow semantic versioning once releases begin.
 
 - Local device synchronization: a desktop TLS host with a per-installation CA,
   QR pairing, paired-device revocation, and selected shared projects.
- - Map layer controls for opacity, locking, ordering, and duplication, with
-   exported maps honoring layer opacity.
+- Map layer controls for opacity, locking, ordering, and duplication, with
+  exported maps honoring layer opacity.
 - Map export options for output width, transparent PNG/SVG, grid and distance
   bar toggles, legends, layer selection, and PDF page layout; snapshot comparison
-  against the current map; and creating or linking a wiki entity from a marker.
+  against the current map; single-layer restore from snapshots; and creating or
+  linking a wiki entity from a marker.
+- Map hex grids, terrain presets, and feature colors applied when drawing new
+  features.
 - Backup preview comparison and restore into a new folder, plus scheduled
   safety backups before export and import when backup scheduling is enabled.
 - Paragraph-level conflict comparisons and paragraph merge builder in conflict
   review.
- - Local-only diagnostics report in Settings with copy and GitHub issue actions.
+- Local-only diagnostics report in Settings with copy and GitHub issue actions.
 - Release artifact validation script for APK hashes, signatures, ABI coverage,
-  and the Windows executable, plus automated light and dark theme contrast checks.
+  and the Windows executable, plus automated light and dark theme contrast and
+  150% text scaling checks.
 - Project export scope selector for whole project, current book, or current
   chapter across Markdown, DOCX, EPUB, HTML, PDF, and print output.
-- Spoiler audit report includes entity summaries, map markers, and features; AI
-  language checks enforce the writing, grammar, and punctuation capabilities.
+- Spoiler audit report includes entity summaries, map markers, features,
+  reader-export decisions, and AI-output decisions; AI language checks enforce
+  the writing, grammar, and punctuation capabilities.
+- Progression-impact preview reports subjects whose chapter reveal conditions
+  move earlier or later under a proposed chapter order.
 - Spoiler matrix and reader HTML flow verify hidden summaries stay out of reader
-  view, export, and AI context.
+  view, export, AI context, and reader HTML export.
 - Offline language check in Settings scans the manuscript for repeated words,
-  spacing, and punctuation issues without loading an AI model.
+  missing or extra spaces, bracket spacing, and punctuation issues without
+  loading an AI model.
 - Book export options for title page, table of contents, chapter numbering,
-  running header, and footer across EPUB, DOCX, and PDF exports.
-- CI audits frontend and Rust dependencies and reports desktop shell checks on
-  Linux, Windows, and macOS.
+  running header, footer, and custom front matter across EPUB, DOCX, and PDF
+  exports, plus PDF page sizes and optional print bleed.
+- CI audits frontend and Rust dependencies, runs Tauri shell format and clippy
+  checks, and reports desktop shell checks on Linux, Windows, and macOS.
 - Upgraded `zip` to 9.x and `serde_json` to 1.0.157 to resolve the advisories
   reported by `cargo audit`.
 - Android pairing and sync surface with QR scanning, paste fallback, remote

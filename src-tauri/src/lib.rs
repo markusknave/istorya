@@ -1,13 +1,12 @@
 use istorya_core::ai::{AiGate, AiStatus};
-use istorya_core::archive::ArchiveEntry;
-use istorya_core::backup::{BackupEntry, BackupPolicy, BackupPreview};
-use istorya_core::sync::{ProjectManifest, read_sync_state};
 use istorya_core::ai_eval::{self, EvalResult};
 use istorya_core::ai_manager::{
     self, AiAssignmentView, AiAssistantResult, AiContextProfileView, AiContextResult,
     AiFindingView, AiIndexStatus, AiJobView, AiModelView, AiPermissionView, AiRuntimeView,
     AiScheduleView, DetectedRuntime, NewAiFindingInput,
 };
+use istorya_core::archive::ArchiveEntry;
+use istorya_core::backup::{BackupEntry, BackupPolicy, BackupPreview};
 use istorya_core::error::{IstoryaError, Result};
 use istorya_core::graph::RelationshipGraphView;
 use istorya_core::index::SearchResults;
@@ -15,20 +14,21 @@ use istorya_core::integrity::IntegrityReport;
 use istorya_core::language::LanguageIssueView;
 use istorya_core::manuscript::Document;
 use istorya_core::map::{
-    MapContinuityIssue, MapFeatureView, MapLayerView, MapMarkerView, MapSnapshotSummary, MapSummary, MapView,
-    NewMapFeatureInput, NewMapInput, NewMapMarkerInput, UpdateMapFeatureInput, UpdateMapInput,
-    UpdateMapMarkerInput,
-};
-use istorya_core::reader::{
-    ReaderAnnotationView, ReaderBookmarkView, ReaderProfileView, ReaderSearchResults, ReaderView,
-    SpoilerAuditView, SpoilerDecisionView,
+    MapContinuityIssue, MapFeatureView, MapLayerView, MapMarkerView, MapSnapshotSummary,
+    MapSummary, MapView, NewMapFeatureInput, NewMapInput, NewMapMarkerInput, UpdateMapFeatureInput,
+    UpdateMapInput, UpdateMapMarkerInput,
 };
 use istorya_core::mentions::MentionView;
 use istorya_core::project::{
     list_projects as scan_projects, CanonBranch, Project, ProjectSnapshot, ProjectSummary,
     RecoveryView,
 };
+use istorya_core::reader::{
+    ProgressionImpactView, ReaderAnnotationView, ReaderBookmarkView, ReaderProfileView,
+    ReaderSearchResults, ReaderView, SpoilerAuditView, SpoilerDecisionView,
+};
 use istorya_core::settings::{AppSettings, SettingsPatch, SettingsStore};
+use istorya_core::sync::{read_sync_state, ProjectManifest};
 use istorya_core::versions::VersionInfo;
 use istorya_core::wiki::{
     DeleteEntityOptions, EntityDetail, EntityReferenceView, EntitySummary, EntityType,
@@ -36,17 +36,15 @@ use istorya_core::wiki::{
     NewRelationshipInput, RelationshipView, UpdateEntityInput, UpdateEntityTypeInput,
     UpdateRelationshipInput, WikiSearchResults,
 };
-use istorya_sync::client::{SyncClient, pair as pair_device, server_url};
+use istorya_sync::client::{pair as pair_device, server_url, SyncClient};
 use istorya_sync::engine::{
     download_project as download_sync_project, link_project, sync_all_projects,
     sync_project as run_sync_project,
 };
-use istorya_sync::protocol::{
-    HostStatus, PairingOffer, RemoteProject, SyncOutcome,
-};
+use istorya_sync::protocol::{HostStatus, PairingOffer, RemoteProject, SyncOutcome};
 use istorya_sync::review::{
-    ConflictResolutionInput, ConflictResolutionReport, ConflictReviewView, ConflictSummary,
-    list_conflicts, resolve_conflict, review_conflict,
+    list_conflicts, resolve_conflict, review_conflict, ConflictResolutionInput,
+    ConflictResolutionReport, ConflictReviewView, ConflictSummary,
 };
 use istorya_sync::SyncError;
 #[cfg(not(target_os = "android"))]
@@ -216,18 +214,9 @@ fn ai_permissions(state: State<'_, AppState>) -> Result<Vec<AiPermissionView>> {
 }
 
 #[tauri::command]
-fn ai_set_permission(
-    state: State<'_, AppState>,
-    capability: String,
-    allowed: bool,
-) -> Result<()> {
+fn ai_set_permission(state: State<'_, AppState>, capability: String, allowed: bool) -> Result<()> {
     with_ai_project(&state, |project, gate| {
-        ai_manager::set_permission(
-            project.db().connection(),
-            gate,
-            &capability,
-            allowed,
-        )
+        ai_manager::set_permission(project.db().connection(), gate, &capability, allowed)
     })
 }
 
@@ -284,9 +273,7 @@ fn ai_index_status(state: State<'_, AppState>) -> Result<AiIndexStatus> {
 
 #[tauri::command]
 fn ai_reindex(state: State<'_, AppState>) -> Result<AiIndexStatus> {
-    with_ai_project(&state, |project, gate| {
-        project.ai_reindex(gate)
-    })
+    with_ai_project(&state, |project, gate| project.ai_reindex(gate))
 }
 
 #[tauri::command]
@@ -339,10 +326,7 @@ fn ai_add_runtime(
 }
 
 #[tauri::command]
-fn ai_refresh_runtime(
-    state: State<'_, AppState>,
-    runtime_id: String,
-) -> Result<Vec<AiModelView>> {
+fn ai_refresh_runtime(state: State<'_, AppState>, runtime_id: String) -> Result<Vec<AiModelView>> {
     with_ai_project(&state, |project, gate| {
         ai_manager::refresh_runtime(project.db().connection(), gate, &runtime_id)
     })
@@ -382,12 +366,7 @@ fn ai_set_assignment(
     model_id: Option<String>,
 ) -> Result<()> {
     with_ai_project(&state, |project, gate| {
-        ai_manager::set_assignment(
-            project.db().connection(),
-            gate,
-            &task,
-            model_id.as_deref(),
-        )
+        ai_manager::set_assignment(project.db().connection(), gate, &task, model_id.as_deref())
     })
 }
 
@@ -415,12 +394,7 @@ fn ai_set_finding_status(
     status: String,
 ) -> Result<()> {
     with_ai_project(&state, |project, gate| {
-        ai_manager::set_finding_status(
-            project.db().connection(),
-            gate,
-            &finding_id,
-            &status,
-        )
+        ai_manager::set_finding_status(project.db().connection(), gate, &finding_id, &status)
     })
 }
 
@@ -520,11 +494,10 @@ fn create_canon_branch(
 }
 
 #[tauri::command]
-fn set_default_canon_branch(
-    state: State<'_, AppState>,
-    branch_id: String,
-) -> Result<()> {
-    with_project(&state, |project| project.set_default_canon_branch(&branch_id))
+fn set_default_canon_branch(state: State<'_, AppState>, branch_id: String) -> Result<()> {
+    with_project(&state, |project| {
+        project.set_default_canon_branch(&branch_id)
+    })
 }
 
 #[tauri::command]
@@ -602,7 +575,9 @@ fn add_reader_bookmark(
 
 #[tauri::command]
 fn delete_reader_bookmark(state: State<'_, AppState>, bookmark_id: String) -> Result<()> {
-    with_project(&state, |project| project.delete_reader_bookmark(&bookmark_id))
+    with_project(&state, |project| {
+        project.delete_reader_bookmark(&bookmark_id)
+    })
 }
 
 #[tauri::command]
@@ -622,12 +597,7 @@ fn add_reader_annotation(
     note: String,
 ) -> Result<ReaderAnnotationView> {
     with_project(&state, |project| {
-        project.add_reader_annotation(
-            &profile_id,
-            &document_id,
-            quote.as_deref(),
-            &note,
-        )
+        project.add_reader_annotation(&profile_id, &document_id, quote.as_deref(), &note)
     })
 }
 
@@ -639,11 +609,10 @@ fn delete_reader_annotation(state: State<'_, AppState>, annotation_id: String) -
 }
 
 #[tauri::command]
-fn reader_export_markdown(
-    state: State<'_, AppState>,
-    profile_id: String,
-) -> Result<String> {
-    with_project(&state, |project| project.reader_export_markdown(&profile_id))
+fn reader_export_markdown(state: State<'_, AppState>, profile_id: String) -> Result<String> {
+    with_project(&state, |project| {
+        project.reader_export_markdown(&profile_id)
+    })
 }
 
 #[tauri::command]
@@ -680,6 +649,16 @@ fn clear_manual_reveal(
 ) -> Result<()> {
     with_project(&state, |project| {
         project.clear_manual_reveal(&profile_id, &subject_type, &subject_id)
+    })
+}
+
+#[tauri::command]
+fn progression_impact_preview(
+    state: State<'_, AppState>,
+    proposed_order: Vec<String>,
+) -> Result<Vec<ProgressionImpactView>> {
+    with_project(&state, |project| {
+        project.progression_impact_preview(&proposed_order)
     })
 }
 
@@ -839,10 +818,7 @@ fn list_entity_types(state: State<'_, AppState>) -> Result<Vec<EntityType>> {
 }
 
 #[tauri::command]
-fn create_entity_type(
-    state: State<'_, AppState>,
-    input: NewEntityTypeInput,
-) -> Result<EntityType> {
+fn create_entity_type(state: State<'_, AppState>, input: NewEntityTypeInput) -> Result<EntityType> {
     with_project(&state, |project| project.create_entity_type(&input))
 }
 
@@ -852,7 +828,9 @@ fn update_entity_type(
     type_id: String,
     input: UpdateEntityTypeInput,
 ) -> Result<EntityType> {
-    with_project(&state, |project| project.update_entity_type(&type_id, &input))
+    with_project(&state, |project| {
+        project.update_entity_type(&type_id, &input)
+    })
 }
 
 #[tauri::command]
@@ -861,7 +839,9 @@ fn create_entity_field(
     type_id: String,
     input: NewFieldInput,
 ) -> Result<EntityType> {
-    with_project(&state, |project| project.create_entity_field(&type_id, &input))
+    with_project(&state, |project| {
+        project.create_entity_field(&type_id, &input)
+    })
 }
 
 #[tauri::command]
@@ -919,7 +899,9 @@ fn list_relationships(
     state: State<'_, AppState>,
     entity_id: Option<String>,
 ) -> Result<Vec<RelationshipView>> {
-    with_project(&state, |project| project.relationships(entity_id.as_deref()))
+    with_project(&state, |project| {
+        project.relationships(entity_id.as_deref())
+    })
 }
 
 #[tauri::command]
@@ -960,10 +942,7 @@ fn delete_relationship(state: State<'_, AppState>, relationship_id: String) -> R
 }
 
 #[tauri::command]
-fn list_entity_mentions(
-    state: State<'_, AppState>,
-    entity_id: String,
-) -> Result<Vec<MentionView>> {
+fn list_entity_mentions(state: State<'_, AppState>, entity_id: String) -> Result<Vec<MentionView>> {
     with_project(&state, |project| project.mentions(&entity_id))
 }
 
@@ -996,7 +975,6 @@ fn create_entity_reference(
 ) -> Result<EntityReferenceView> {
     with_project(&state, |project| project.create_entity_reference(&input))
 }
-
 
 #[tauri::command]
 fn list_maps(state: State<'_, AppState>) -> Result<Vec<MapSummary>> {
@@ -1064,10 +1042,7 @@ fn set_map_background(
 }
 
 #[tauri::command]
-fn map_background(
-    state: State<'_, AppState>,
-    map_id: String,
-) -> Result<(String, Vec<u8>)> {
+fn map_background(state: State<'_, AppState>, map_id: String) -> Result<(String, Vec<u8>)> {
     with_project(&state, |project| project.map_background(&map_id))
 }
 
@@ -1119,10 +1094,7 @@ fn move_map_layer(
 }
 
 #[tauri::command]
-fn duplicate_map_layer(
-    state: State<'_, AppState>,
-    layer_id: String,
-) -> Result<MapLayerView> {
+fn duplicate_map_layer(state: State<'_, AppState>, layer_id: String) -> Result<MapLayerView> {
     with_project(&state, |project| project.duplicate_map_layer(&layer_id))
 }
 
@@ -1137,14 +1109,13 @@ fn create_map_snapshot(
     map_id: String,
     title: String,
 ) -> Result<MapSnapshotSummary> {
-    with_project(&state, |project| project.create_map_snapshot(&map_id, &title))
+    with_project(&state, |project| {
+        project.create_map_snapshot(&map_id, &title)
+    })
 }
 
 #[tauri::command]
-fn map_snapshots(
-    state: State<'_, AppState>,
-    map_id: String,
-) -> Result<Vec<MapSnapshotSummary>> {
+fn map_snapshots(state: State<'_, AppState>, map_id: String) -> Result<Vec<MapSnapshotSummary>> {
     with_project(&state, |project| project.map_snapshots(&map_id))
 }
 
@@ -1154,11 +1125,19 @@ fn map_snapshot(state: State<'_, AppState>, snapshot_id: String) -> Result<MapVi
 }
 
 #[tauri::command]
-fn restore_map_snapshot(
+fn restore_map_snapshot(state: State<'_, AppState>, snapshot_id: String) -> Result<MapView> {
+    with_project(&state, |project| project.restore_map_snapshot(&snapshot_id))
+}
+
+#[tauri::command]
+fn restore_map_layer_from_snapshot(
     state: State<'_, AppState>,
     snapshot_id: String,
+    layer_id: String,
 ) -> Result<MapView> {
-    with_project(&state, |project| project.restore_map_snapshot(&snapshot_id))
+    with_project(&state, |project| {
+        project.restore_map_layer_from_snapshot(&snapshot_id, &layer_id)
+    })
 }
 
 #[tauri::command]
@@ -1196,7 +1175,9 @@ fn replace_map_state(
     map_id: String,
     map_state: MapView,
 ) -> Result<MapView> {
-    with_project(&app, |project| project.replace_map_state(&map_id, map_state))
+    with_project(&app, |project| {
+        project.replace_map_state(&map_id, map_state)
+    })
 }
 
 #[tauri::command]
@@ -1251,10 +1232,7 @@ fn list_full_backups(state: State<'_, AppState>) -> Result<Vec<BackupEntry>> {
 }
 
 #[tauri::command]
-fn preview_full_backup(
-    state: State<'_, AppState>,
-    archive_path: String,
-) -> Result<BackupPreview> {
+fn preview_full_backup(state: State<'_, AppState>, archive_path: String) -> Result<BackupPreview> {
     with_project(&state, |project| {
         project.preview_full_backup(Path::new(&archive_path))
     })
@@ -1281,10 +1259,7 @@ fn export_portable_package(state: State<'_, AppState>) -> Result<String> {
 }
 
 #[tauri::command]
-fn import_portable_package(
-    archive_path: String,
-    destination: String,
-) -> Result<String> {
+fn import_portable_package(archive_path: String, destination: String) -> Result<String> {
     Project::import_portable_package(Path::new(&archive_path), Path::new(&destination))
         .map(|path| path.to_string_lossy().to_string())
 }
@@ -1295,19 +1270,12 @@ fn map_continuity(state: State<'_, AppState>) -> Result<Vec<MapContinuityIssue>>
 }
 
 #[tauri::command]
-fn reader_map(
-    state: State<'_, AppState>,
-    profile_id: String,
-    map_id: String,
-) -> Result<MapView> {
+fn reader_map(state: State<'_, AppState>, profile_id: String, map_id: String) -> Result<MapView> {
     with_project(&state, |project| project.reader_map(&profile_id, &map_id))
 }
 
 #[tauri::command]
-fn delete_entity_reference(
-    state: State<'_, AppState>,
-    reference_id: String,
-) -> Result<()> {
+fn delete_entity_reference(state: State<'_, AppState>, reference_id: String) -> Result<()> {
     with_project(&state, |project| {
         project.delete_entity_reference(&reference_id)
     })
@@ -1401,8 +1369,9 @@ async fn sync_pair(
     payload: String,
     device_name: String,
 ) -> Result<SyncPairView> {
-    let offer: PairingOffer = serde_json::from_str(&payload)
-        .map_err(|error| IstoryaError::invalid_input(format!("pairing payload is not valid: {error}")))?;
+    let offer: PairingOffer = serde_json::from_str(&payload).map_err(|error| {
+        IstoryaError::invalid_input(format!("pairing payload is not valid: {error}"))
+    })?;
     let existing = state.settings.lock().map_err(poison)?.load()?;
     let device_id = existing
         .sync_device_id
@@ -1420,14 +1389,19 @@ async fn sync_pair(
         .await
         .map_err(sync_error)?;
     let server = server_url(&offer);
-    let settings = state.settings.lock().map_err(poison)?.update(istorya_core::settings::SettingsPatch {
-        sync_server: Some(Some(server)),
-        sync_ca_pem: Some(Some(offer.ca_pem)),
-        sync_device_token: Some(Some(response.device_token)),
-        sync_device_id: Some(Some(device_id)),
-        sync_device_name: Some(Some(name)),
-        ..Default::default()
-    })?;
+    let settings =
+        state
+            .settings
+            .lock()
+            .map_err(poison)?
+            .update(istorya_core::settings::SettingsPatch {
+                sync_server: Some(Some(server)),
+                sync_ca_pem: Some(Some(offer.ca_pem)),
+                sync_device_token: Some(Some(response.device_token)),
+                sync_device_id: Some(Some(device_id)),
+                sync_device_name: Some(Some(name)),
+                ..Default::default()
+            })?;
     Ok(SyncPairView {
         status: sync_status(&settings),
         projects: response.projects,
@@ -1436,16 +1410,19 @@ async fn sync_pair(
 
 #[tauri::command]
 fn sync_unpair(state: State<'_, AppState>) -> Result<SyncClientStatus> {
-    let settings = state.settings.lock().map_err(poison)?.update(
-        istorya_core::settings::SettingsPatch {
-            sync_server: Some(None),
-            sync_ca_pem: Some(None),
-            sync_device_token: Some(None),
-            sync_device_id: Some(None),
-            sync_device_name: Some(None),
-            ..Default::default()
-        },
-    )?;
+    let settings =
+        state
+            .settings
+            .lock()
+            .map_err(poison)?
+            .update(istorya_core::settings::SettingsPatch {
+                sync_server: Some(None),
+                sync_ca_pem: Some(None),
+                sync_device_token: Some(None),
+                sync_device_id: Some(None),
+                sync_device_name: Some(None),
+                ..Default::default()
+            })?;
     Ok(sync_status(&settings))
 }
 
@@ -1533,10 +1510,7 @@ fn sync_conflicts(state: State<'_, AppState>) -> Result<Vec<ConflictSummary>> {
 }
 
 #[tauri::command]
-fn sync_conflict_review(
-    state: State<'_, AppState>,
-    path: String,
-) -> Result<ConflictReviewView> {
+fn sync_conflict_review(state: State<'_, AppState>, path: String) -> Result<ConflictReviewView> {
     let settings = state.settings.lock().map_err(poison)?.load()?;
     review_conflict(Path::new(&settings.project_root), Path::new(&path)).map_err(sync_error)
 }
@@ -1567,10 +1541,7 @@ fn sync_resolve_conflict(
 }
 
 #[tauri::command]
-async fn sync_project(
-    state: State<'_, AppState>,
-    path: String,
-) -> Result<SyncOutcome> {
+async fn sync_project(state: State<'_, AppState>, path: String) -> Result<SyncOutcome> {
     let settings = state.settings.lock().map_err(poison)?.load()?;
     let client = sync_client(&settings)?;
     let open = state.open_root.lock().map_err(poison)?.clone();
@@ -1707,11 +1678,7 @@ pub fn run() {
                 let open_root = state.open_root.clone();
                 app.manage(state);
                 let config_dir = app.path().app_config_dir()?.join("sync-host");
-                let host = SyncHost::start(
-                    config_dir,
-                    PathBuf::from(project_root),
-                    open_root,
-                )?;
+                let host = SyncHost::start(config_dir, PathBuf::from(project_root), open_root)?;
                 app.manage(host);
             }
             Ok(())
@@ -1774,6 +1741,7 @@ pub fn run() {
             set_manual_reveal,
             clear_manual_reveal,
             spoiler_report,
+            progression_impact_preview,
             spoiler_audit,
             advance_reader,
             reset_reader_progress,
@@ -1838,6 +1806,7 @@ pub fn run() {
             map_snapshots,
             map_snapshot,
             restore_map_snapshot,
+            restore_map_layer_from_snapshot,
             delete_map_snapshot,
             create_map_feature,
             update_map_feature,

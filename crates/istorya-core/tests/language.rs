@@ -10,7 +10,7 @@ fn offline_language_check_finds_common_mechanical_issues() {
     project
         .save_document(
             &chapter,
-            "The the road  , then word,next and a pause.\n\n```\nThe the , code block\n```\n\nWait!! Look.\n",
+            "The the road  , then word,next and ( spaced ) and a pause.\n\n```\nThe the , code block\n```\n\nWait!! Look.\n",
             false,
         )
         .unwrap();
@@ -42,6 +42,24 @@ fn offline_language_check_finds_common_mechanical_issues() {
         messages
             .iter()
             .any(|message| message.contains("Repeated punctuation: \"!!\"")),
+        "{messages:?}"
+    );
+    assert!(
+        messages
+            .iter()
+            .any(|message| message.contains("Repeated spaces.")),
+        "{messages:?}"
+    );
+    assert!(
+        messages
+            .iter()
+            .any(|message| message.contains("Remove the space after \"(\"")),
+        "{messages:?}"
+    );
+    assert!(
+        messages
+            .iter()
+            .any(|message| message.contains("Remove the space before \")\"")),
         "{messages:?}"
     );
     assert!(

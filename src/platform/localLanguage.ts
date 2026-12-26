@@ -102,6 +102,60 @@ function missingSpaceAfterPunctuation(line: string): RuleMatch | null {
   return null;
 }
 
+function repeatedSpaces(line: string): RuleMatch | null {
+  const trimmed = line.trimStart();
+  for (let index = 0; index < trimmed.length - 1; index += 1) {
+    if (
+      trimmed[index] === ' ' &&
+      trimmed[index + 1] === ' ' &&
+      /[^ \t]/.test(trimmed.slice(index + 2))
+    ) {
+      return {
+        rule: 'repeated_spaces',
+        kind: 'punctuation',
+        severity: 'info',
+        column: index + 1,
+        message: 'Repeated spaces.',
+      };
+    }
+  }
+  return null;
+}
+
+function openingBracketSpacing(line: string): RuleMatch | null {
+  for (let index = 0; index < line.length; index += 1) {
+    const character = line[index]!;
+    const next = line[index + 1];
+    if (next && /[(\[]/.test(character) && /\s/.test(next)) {
+      return {
+        rule: 'bracket_spacing',
+        kind: 'punctuation',
+        severity: 'warning',
+        column: index + 1,
+        message: `Remove the space after "${character}".`,
+      };
+    }
+  }
+  return null;
+}
+
+function closingBracketSpacing(line: string): RuleMatch | null {
+  for (let index = 0; index < line.length; index += 1) {
+    const character = line[index]!;
+    const next = line[index + 1];
+    if (next && /\s/.test(character) && /[)\]]/.test(next)) {
+      return {
+        rule: 'closing_bracket_spacing',
+        kind: 'punctuation',
+        severity: 'warning',
+        column: index + 1,
+        message: `Remove the space before "${next}".`,
+      };
+    }
+  }
+  return null;
+}
+
 function repeatedPunctuation(line: string): RuleMatch | null {
   for (let index = 1; index < line.length; index += 1) {
     const current = line[index]!;
@@ -139,6 +193,9 @@ export function scanLanguageDocument(
       spaceBeforePunctuation(line),
       missingSpaceAfterPunctuation(line),
       repeatedPunctuation(line),
+      repeatedSpaces(line),
+      openingBracketSpacing(line),
+      closingBracketSpacing(line),
     ].filter((match): match is RuleMatch => match !== null);
     for (const match of matches) {
       const lineNumber = lineIndex + 1;

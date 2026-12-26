@@ -487,6 +487,13 @@ impl Project {
         reader::reset_progress(self.db.connection(), profile_id)
     }
 
+    pub fn progression_impact_preview(
+        &self,
+        proposed_order: &[String],
+    ) -> Result<Vec<reader::ProgressionImpactView>> {
+        reader::progression_impact_report(self.db.connection(), &self.manuscript, proposed_order)
+    }
+
     pub fn spoiler_report(
         &self,
         profile_id: &str,

@@ -1157,6 +1157,292 @@ pub fn spoiler_report(
             }
         }
     }
+    if report.len() < limit {
+        report.push(SpoilerDecisionView {
+            subject_type: "reader_export".into(),
+            subject_id: profile.id.clone(),
+            label: "Reader exports (Markdown, HTML, EPUB, PDF)".into(),
+            visibility: "reader_filtered".into(),
+            visible: true,
+            manual: false,
+        });
+    }
+    if let Ok(mut statement) =
+        db.prepare("SELECT id, title FROM ai_findings ORDER BY created_at DESC")
+        && let Ok(rows) = statement.query_map([], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })
+    {
+        for row in rows.flatten() {
+            if report.len() >= limit {
+                return Ok(report);
+            }
+            report.push(SpoilerDecisionView {
+                subject_type: "ai_output".into(),
+                subject_id: row.0,
+                label: row.1,
+                visibility: "author_only".into(),
+                visible: false,
+                manual: false,
+            });
+        }
+    }
+    Ok(report)
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProgressionImpactView {
+    pub profile_id: String,
+    pub profile_name: String,
+    pub subject_type: String,
+    pub subject_id: String,
+    pub label: String,
+    pub chapter_id: String,
+    pub chapter_title: String,
+    pub change: String,
+    pub previous_position: i64,
+    pub proposed_position: i64,
+}
+
+fn collect_condition_chapters(condition: &Value, chapters: &mut Vec<String>) {
+    let Some(object) = condition.as_object() else {
+        return;
+    };
+    if let Some(value) = object.get("chapter").and_then(Value::as_str)
+        && !chapters.iter().any(|chapter| chapter == value)
+    {
+        chapters.push(value.to_string());
+    }
+    for key in ["all", "any"] {
+        if let Some(values) = object.get(key).and_then(Value::as_array) {
+            for value in values {
+                collect_condition_chapters(value, chapters);
+            }
+        }
+    }
+    if let Some(value) = object.get("not") {
+        collect_condition_chapters(value, chapters);
+    }
+}
+
+fn condition_impact(
+    condition: &Value,
+    revealed: &HashSet<String>,
+    affected: &std::collections::HashMap<String, (i64, i64, String)>,
+    chapter_titles: &std::collections::HashMap<String, String>,
+) -> Option<(String, String, String, i64, i64)> {
+    let mut chapters = Vec::new();
+    collect_condition_chapters(condition, &mut chapters);
+    for chapter_id in chapters {
+        if revealed.contains(&chapter_id) {
+            continue;
+        }
+        if let Some((previous, proposed, change)) = affected.get(&chapter_id) {
+            return Some((
+                chapter_id.clone(),
+                chapter_titles
+                    .get(&chapter_id)
+                    .cloned()
+                    .unwrap_or_else(|| chapter_id.clone()),
+                change.clone(),
+                *previous,
+                *proposed,
+            ));
+        }
+    }
+    None
+}
+
+#[allow(clippy::too_many_arguments)]
+fn push_impact(
+    report: &mut Vec<ProgressionImpactView>,
+    profile: &ReaderProfileView,
+    subject_type: &str,
+    subject_id: &str,
+    label: &str,
+    condition: &Value,
+    revealed: &HashSet<String>,
+    affected: &std::collections::HashMap<String, (i64, i64, String)>,
+    chapter_titles: &std::collections::HashMap<String, String>,
+) {
+    if let Some((chapter_id, chapter_title, change, previous, proposed)) =
+        condition_impact(condition, revealed, affected, chapter_titles)
+    {
+        report.push(ProgressionImpactView {
+            profile_id: profile.id.clone(),
+            profile_name: profile.name.clone(),
+            subject_type: subject_type.to_string(),
+            subject_id: subject_id.to_string(),
+            label: label.to_string(),
+            chapter_id,
+            chapter_title,
+            change,
+            previous_position: previous,
+            proposed_position: proposed,
+        });
+    }
+}
+
+pub fn progression_impact_report(
+    db: &Connection,
+    manuscript: &Manuscript,
+    proposed_order: &[String],
+) -> Result<Vec<ProgressionImpactView>> {
+    let scan = manuscript.scan();
+    let current: Vec<(String, String)> = scan
+        .books
+        .iter()
+        .flat_map(|book| {
+            book.chapters
+                .iter()
+                .map(move |chapter| (chapter.id.clone(), chapter.title.clone()))
+        })
+        .collect();
+    if current.is_empty() {
+        return Ok(Vec::new());
+    }
+    let chapter_titles: std::collections::HashMap<String, String> =
+        current.iter().cloned().collect();
+    let current_ids: Vec<&str> = current.iter().map(|(id, _)| id.as_str()).collect();
+    let mut proposed: Vec<String> = Vec::new();
+    for id in proposed_order {
+        if current_ids.iter().any(|current_id| *current_id == id)
+            && !proposed.iter().any(|item| item == id)
+        {
+            proposed.push(id.clone());
+        }
+    }
+    for (id, _) in &current {
+        if !proposed.iter().any(|item| item == id) {
+            proposed.push(id.clone());
+        }
+    }
+    let previous_ranks: std::collections::HashMap<&str, i64> = current
+        .iter()
+        .enumerate()
+        .map(|(index, (id, _))| (id.as_str(), index as i64 + 1))
+        .collect();
+    let proposed_ranks: std::collections::HashMap<&str, i64> = proposed
+        .iter()
+        .enumerate()
+        .map(|(index, id)| (id.as_str(), index as i64 + 1))
+        .collect();
+    let affected: std::collections::HashMap<String, (i64, i64, String)> = current
+        .iter()
+        .filter_map(|(id, _)| {
+            let previous = *previous_ranks.get(id.as_str())?;
+            let next = *proposed_ranks.get(id.as_str())?;
+            if previous == next {
+                return None;
+            }
+            let change = if next < previous { "earlier" } else { "later" };
+            Some((id.clone(), (previous, next, change.to_string())))
+        })
+        .collect();
+    if affected.is_empty() {
+        return Ok(Vec::new());
+    }
+    let profiles = list_profiles(db)?;
+    let entities = wiki::list_entities(db, None)?;
+    let maps = crate::map::list_maps(db)?;
+    let mut report = Vec::new();
+    for profile in &profiles {
+        let revealed: HashSet<String> = progression(db, &profile.id)?.into_iter().collect();
+        for entity in &entities {
+            push_impact(
+                &mut report,
+                profile,
+                "entity",
+                &entity.id,
+                &entity.name,
+                &entity.reveal,
+                &revealed,
+                &affected,
+                &chapter_titles,
+            );
+            if let Ok(detail) = wiki::get_entity(db, &entity.id) {
+                for field in detail.fields {
+                    if field.visibility != "inherit" {
+                        push_impact(
+                            &mut report,
+                            profile,
+                            "field",
+                            &format!("{}:{}", entity.id, field.field_key),
+                            &format!("{} / {}", entity.name, field.label),
+                            &field.reveal,
+                            &revealed,
+                            &affected,
+                            &chapter_titles,
+                        );
+                    }
+                }
+                for relationship in detail.relationships {
+                    push_impact(
+                        &mut report,
+                        profile,
+                        "relationship",
+                        &relationship.id,
+                        &format!("{} → {}", relationship.from_name, relationship.to_name),
+                        &relationship.reveal,
+                        &revealed,
+                        &affected,
+                        &chapter_titles,
+                    );
+                }
+                for reference in detail.references {
+                    push_impact(
+                        &mut report,
+                        profile,
+                        "reference",
+                        &reference.id,
+                        &reference.label,
+                        &reference.reveal,
+                        &revealed,
+                        &affected,
+                        &chapter_titles,
+                    );
+                }
+            }
+        }
+        for map_summary in &maps {
+            let Ok(map) = crate::map::get_map(db, &map_summary.id) else {
+                continue;
+            };
+            for marker in &map.markers {
+                push_impact(
+                    &mut report,
+                    profile,
+                    "marker",
+                    &marker.id,
+                    &marker.label,
+                    &marker.reveal,
+                    &revealed,
+                    &affected,
+                    &chapter_titles,
+                );
+            }
+            for feature in &map.features {
+                push_impact(
+                    &mut report,
+                    profile,
+                    "feature",
+                    &feature.id,
+                    &feature.label,
+                    &feature.reveal,
+                    &revealed,
+                    &affected,
+                    &chapter_titles,
+                );
+            }
+        }
+    }
+    report.sort_by(|left, right| {
+        left.profile_name
+            .cmp(&right.profile_name)
+            .then(left.subject_type.cmp(&right.subject_type))
+            .then(left.label.cmp(&right.label))
+    });
     Ok(report)
 }
 

@@ -15,10 +15,15 @@ interface Line {
   pageBreak?: boolean;
 }
 
-const PAGE_WIDTH = 612;
-const PAGE_HEIGHT = 792;
+const PAGE_SIZES: Record<NonNullable<BookExportOptions['pageSize']>, [number, number]> = {
+  letter: [612, 792],
+  a4: [595, 842],
+  a5: [420, 595],
+  '6x9': [432, 648],
+};
 const MARGIN = 54;
 const BOTTOM = 58;
+const BLEED = 9;
 
 function ascii(value: string): string {
   return [...value]
@@ -59,6 +64,7 @@ function makeLines(
   title: string,
   blocks: TextBlock[],
   options: BookExportOptions,
+  lineLimit: number,
 ): Line[] {
   const lines: Line[] = [];
   if (options.titlePage) {
@@ -75,7 +81,8 @@ function makeLines(
     }
     lines.push({ text: '', size: 11, bold: false, advance: 0, pageBreak: true });
   }
-  for (const text of wrap(title, 62)) {
+  const headingLimit = Math.max(28, Math.floor(lineLimit * 0.68));
+  for (const text of wrap(title, headingLimit)) {
     lines.push({ text, size: 16, bold: true, advance: 20 });
   }
   lines.push({ text: '', size: 11, bold: false, advance: 8 });
@@ -85,7 +92,7 @@ function makeLines(
       .map((block) => block.heading?.trim())
       .filter((heading): heading is string => Boolean(heading));
     for (const heading of headings) {
-      for (const text of wrap(heading, 80)) {
+      for (const text of wrap(heading, Math.max(36, lineLimit - 8))) {
         lines.push({ text, size: 11, bold: false, advance: 17 });
       }
     }
@@ -93,14 +100,14 @@ function makeLines(
   }
   for (const block of blocks) {
     if (block.heading) {
-      for (const text of wrap(block.heading, 62)) {
+      for (const text of wrap(block.heading, headingLimit)) {
         lines.push({ text, size: 16, bold: true, advance: 20 });
       }
       lines.push({ text: '', size: 11, bold: false, advance: 8 });
     }
     if (block.text) {
       for (const paragraph of block.text.split(/\n{2,}/)) {
-        for (const text of wrap(paragraph.replace(/\n/g, ' '), 92)) {
+        for (const text of wrap(paragraph.replace(/\n/g, ' '), lineLimit)) {
           lines.push({ text, size: 11, bold: false, advance: 15 });
         }
         lines.push({ text: '', size: 11, bold: false, advance: 8 });
@@ -115,28 +122,35 @@ export function buildTextPdf(
   blocks: TextBlock[],
   options: BookExportOptions = {},
 ): Uint8Array {
+  const [pageWidth, pageHeight] = PAGE_SIZES[options.pageSize ?? 'letter'];
+  const bleed = options.bleed ? BLEED : 0;
+  const mediaWidth = pageWidth + bleed * 2;
+  const mediaHeight = pageHeight + bleed * 2;
+  const lineLimit = Math.max(32, Math.floor((pageWidth - MARGIN * 2) / 5.5));
+  const bottom = bleed + BOTTOM;
+  const startY = bleed + pageHeight - MARGIN;
   const pages: string[][] = [];
   let page: string[] = [];
-  let y = PAGE_HEIGHT - MARGIN;
-  const lines = makeLines(title, blocks, options);
+  let y = startY;
+  const lines = makeLines(title, blocks, options, lineLimit);
   for (const line of lines) {
     if (line.pageBreak) {
       if (page.length > 0) {
         pages.push(page);
       }
       page = [];
-      y = PAGE_HEIGHT - MARGIN;
+      y = startY;
       continue;
     }
-    if (y - line.advance < BOTTOM) {
+    if (y - line.advance < bottom) {
       pages.push(page);
       page = [];
-      y = PAGE_HEIGHT - MARGIN;
+      y = startY;
     }
     const font = line.bold ? '/F2' : '/F1';
     const x = line.center
-      ? Math.max(MARGIN, (PAGE_WIDTH - line.text.length * line.size * 0.5) / 2)
-      : MARGIN;
+      ? Math.max(bleed + MARGIN, bleed + (pageWidth - line.text.length * line.size * 0.5) / 2)
+      : bleed + MARGIN;
     page.push(
       `BT ${font} ${line.size} Tf ${x.toFixed(2)} ${y.toFixed(2)} Td (${escapePdf(line.text)}) Tj ET`,
     );
@@ -159,14 +173,16 @@ export function buildTextPdf(
         .replaceAll('{page}', String(index + 1))
         .replaceAll('{pages}', String(pages.length));
       linesOnPage.push(
-        `BT /F1 9 Tf ${MARGIN} ${(PAGE_HEIGHT - 28).toFixed(2)} Td (${escapePdf(text)}) Tj ET`,
+        `BT /F1 9 Tf ${bleed + MARGIN} ${(bleed + pageHeight - 28).toFixed(2)} Td (${escapePdf(text)}) Tj ET`,
       );
     }
     if (footer) {
       const text = footer
         .replaceAll('{page}', String(index + 1))
         .replaceAll('{pages}', String(pages.length));
-      linesOnPage.push(`BT /F1 9 Tf ${MARGIN} 26 Td (${escapePdf(text)}) Tj ET`);
+      linesOnPage.push(
+        `BT /F1 9 Tf ${bleed + MARGIN} ${bleed + 26} Td (${escapePdf(text)}) Tj ET`,
+      );
     }
   });
 
@@ -197,7 +213,7 @@ export function buildTextPdf(
     const contentId = pageId + 1;
     object(
       pageId,
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentId} 0 R >>`,
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${mediaWidth} ${mediaHeight}] /TrimBox [${bleed} ${bleed} ${bleed + pageWidth} ${bleed + pageHeight}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentId} 0 R >>`,
     );
     const content = linesOnPage.join('\n');
     const bytes = encoder.encode(content);
