@@ -26,6 +26,8 @@ Changelog. Versions follow semantic versioning once releases begin.
   the listed projects-root form so they are hidden from the normal library.
 - Release Android builds keep ML Kit component registrar constructors so the
   bundled QR scanner works after R8 minification.
+- Desktop pairing QR codes render as crisp SVG with a full quiet zone at a
+  larger size, improving scanning reliability on high-DPI and scaled displays.
 - Global headless Android testing through the Docker `docker-android` image at
   `~/projects/docker-android`, with the `android-emulator` helper and camera
   image support.

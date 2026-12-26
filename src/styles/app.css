@@ -3283,7 +3283,7 @@ span.wiki-mention-document {
 
 .sync-pairing {
   display: grid;
-  grid-template-columns: minmax(180px, 280px) minmax(0, 1fr);
+  grid-template-columns: minmax(260px, 380px) minmax(0, 1fr);
   gap: var(--space-4);
   align-items: start;
   margin: var(--space-4) 0;
@@ -3291,10 +3291,12 @@ span.wiki-mention-document {
 
 .sync-qr {
   width: 100%;
-  max-width: 280px;
+  max-width: 380px;
+  padding: 8px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-card);
+  border-radius: 0;
   background: #fff;
+  image-rendering: pixelated;
 }
 
 .sync-pairing-copy {

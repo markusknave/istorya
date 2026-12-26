@@ -81,14 +81,14 @@ function HostSync({ refresh }: { refresh: () => Promise<AppSettings> }) {
       return;
     }
     let active = true;
-    void QRCode.toDataURL(JSON.stringify(offer), {
-      errorCorrectionLevel: 'L',
-      margin: 1,
-      width: 340,
+    void QRCode.toString(JSON.stringify(offer), {
+      type: 'svg',
+      errorCorrectionLevel: 'M',
+      margin: 4,
     })
-      .then((url) => {
+      .then((svg) => {
         if (active) {
-          setQr(url);
+          setQr(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`);
         }
       })
       .catch(() => {
