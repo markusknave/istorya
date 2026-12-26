@@ -66,6 +66,8 @@ pub struct MapFeatureView {
     pub color: String,
     pub visibility: String,
     pub reveal: Value,
+    #[serde(default)]
+    pub texture: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -132,6 +134,8 @@ pub struct NewMapFeatureInput {
     pub color: Option<String>,
     pub visibility: Option<String>,
     pub reveal: Option<Value>,
+    #[serde(default)]
+    pub texture: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -143,6 +147,7 @@ pub struct UpdateMapFeatureInput {
     pub color: Option<String>,
     pub visibility: Option<String>,
     pub reveal: Option<Value>,
+    pub texture: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -247,6 +252,14 @@ fn clean_title(value: &str) -> Result<String> {
         return Err(IstoryaError::invalid_input("map title cannot be empty"));
     }
     Ok(value.to_string())
+}
+
+fn validate_texture(texture: &str) -> Result<()> {
+    if matches!(texture, "" | "grass" | "water" | "hatch" | "dots") {
+        Ok(())
+    } else {
+        Err(IstoryaError::invalid_input("unknown feature texture"))
+    }
 }
 
 fn validate_visibility(visibility: &str) -> Result<()> {
@@ -488,13 +501,14 @@ fn feature_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<MapFeatureView>
         color: row.get(6)?,
         visibility: row.get(7)?,
         reveal: serde_json::from_str(&reveal_json).unwrap_or_else(|_| serde_json::json!({})),
+        texture: row.get(9)?,
     })
 }
 
 fn features_for_map(db: &Connection, map_id: &str) -> Result<Vec<MapFeatureView>> {
     let mut statement = db.prepare(
         "SELECT id, map_id, layer_id, kind, label, points_json, color, visibility,
-                reveal_json
+                reveal_json, texture
          FROM map_features WHERE map_id = ?1 ORDER BY created_at, label",
     )?;
     let rows = statement.query_map(params![map_id], feature_from_row)?;
@@ -552,6 +566,8 @@ pub fn create_feature(db: &Connection, input: &NewMapFeatureInput) -> Result<Map
     let color = input.color.clone().unwrap_or_else(|| "#6b8f71".into());
     let visibility = input.visibility.clone().unwrap_or_else(|| "public".into());
     validate_visibility(&visibility)?;
+    let texture = input.texture.clone().unwrap_or_default();
+    validate_texture(&texture)?;
     let reveal = input
         .reveal
         .clone()
@@ -564,8 +580,8 @@ pub fn create_feature(db: &Connection, input: &NewMapFeatureInput) -> Result<Map
     db.execute(
         "INSERT INTO map_features(
            id, map_id, layer_id, kind, label, points_json, color, visibility,
-           reveal_json, created_at, updated_at
-         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10)",
+           reveal_json, texture, created_at, updated_at
+         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?11)",
         params![
             id,
             input.map_id,
@@ -576,6 +592,7 @@ pub fn create_feature(db: &Connection, input: &NewMapFeatureInput) -> Result<Map
             color,
             visibility,
             reveal_json,
+            texture,
             created
         ],
     )?;
@@ -621,6 +638,11 @@ pub fn update_feature(
         .clone()
         .unwrap_or_else(|| current.visibility.clone());
     validate_visibility(&visibility)?;
+    let texture = input
+        .texture
+        .clone()
+        .unwrap_or_else(|| current.texture.clone());
+    validate_texture(&texture)?;
     let reveal = match &input.reveal {
         Some(value) => reveal_json(value)?,
         None => serde_json::to_string(&current.reveal)
@@ -630,8 +652,8 @@ pub fn update_feature(
         .map_err(|_| IstoryaError::invalid_input("feature points are invalid"))?;
     db.execute(
         "UPDATE map_features SET layer_id = ?1, label = ?2, points_json = ?3,
-           color = ?4, visibility = ?5, reveal_json = ?6, updated_at = ?7
-         WHERE id = ?8",
+           color = ?4, visibility = ?5, reveal_json = ?6, texture = ?7,
+           updated_at = ?8 WHERE id = ?9",
         params![
             layer_id,
             label,
@@ -639,6 +661,7 @@ pub fn update_feature(
             color,
             visibility,
             reveal,
+            texture,
             now(),
             feature_id
         ],
@@ -1195,8 +1218,8 @@ pub fn duplicate_layer(db: &Connection, layer_id: &str) -> Result<MapLayerView> 
         tx.execute(
             "INSERT INTO map_features(
                id, map_id, layer_id, kind, label, points_json, color, visibility,
-               reveal_json, created_at, updated_at
-             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10)",
+               reveal_json, texture, created_at, updated_at
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?11)",
             params![
                 Uuid::new_v4().to_string(),
                 feature.map_id,
@@ -1207,6 +1230,7 @@ pub fn duplicate_layer(db: &Connection, layer_id: &str) -> Result<MapLayerView> 
                 feature.color,
                 feature.visibility,
                 reveal,
+                feature.texture,
                 stamp
             ],
         )?;
@@ -1347,8 +1371,8 @@ pub fn replace_map_state(db: &Connection, map_id: &str, snapshot: MapView) -> Re
         tx.execute(
             "INSERT INTO map_features(
                id, map_id, layer_id, kind, label, points_json, color, visibility,
-               reveal_json, created_at, updated_at
-             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10)",
+               reveal_json, texture, created_at, updated_at
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?11)",
             params![
                 feature.id,
                 map_id,
@@ -1359,6 +1383,7 @@ pub fn replace_map_state(db: &Connection, map_id: &str, snapshot: MapView) -> Re
                 feature.color,
                 feature.visibility,
                 reveal_json,
+                feature.texture,
                 now()
             ],
         )?;

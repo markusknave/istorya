@@ -29,6 +29,29 @@ function blendAttribute(mode?: string): string {
   return value === 'normal' ? '' : ` style="mix-blend-mode:${value}"`;
 }
 
+function textureDef(feature: MapView['features'][number]): string {
+  const color = safeLabel(feature.color);
+  const id = `export-texture-${safeLabel(feature.id)}`;
+  let shapes = '';
+  switch (feature.texture) {
+    case 'grass':
+      shapes = `<path d="M1 9 L3 4 M6 9 L8 4" fill="none" stroke="${color}" stroke-width="1.5" opacity="0.65" />`;
+      break;
+    case 'water':
+      shapes = `<path d="M0 5 Q2.5 2 5 5 T10 5" fill="none" stroke="${color}" stroke-width="1.5" opacity="0.65" />`;
+      break;
+    case 'hatch':
+      shapes = `<path d="M0 10 L10 0" fill="none" stroke="${color}" stroke-width="1.5" opacity="0.65" />`;
+      break;
+    case 'dots':
+      shapes = `<g fill="${color}" opacity="0.65"><circle cx="2" cy="2" r="1.2" /><circle cx="7" cy="7" r="1.2" /></g>`;
+      break;
+    default:
+      break;
+  }
+  return `<pattern id="${id}" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="10" height="10" fill="${color}" fill-opacity="0.22" />${shapes}</pattern>`;
+}
+
 function compositeOperation(mode?: string): GlobalCompositeOperation {
   if (mode && BLEND_MODES[mode] && mode !== 'normal') {
     return mode as GlobalCompositeOperation;
@@ -184,9 +207,15 @@ function mapSvg(map: MapView, background: string | undefined, options: MapExport
     }
   }
   const hex = showGrid && gridSettings.shape === 'hex' ? hexGridPattern(gridSize) : null;
-  const gridDefs = hex
-    ? `<defs><pattern id="export-grid" width="${hex.width}" height="${hex.height}" patternUnits="userSpaceOnUse"><path d="${hex.path}" fill="none" stroke="${palette.grid}" stroke-width="1" opacity="0.25" /></pattern></defs>`
+  const hexGridDef = hex
+    ? `<pattern id="export-grid" width="${hex.width}" height="${hex.height}" patternUnits="userSpaceOnUse"><path d="${hex.path}" fill="none" stroke="${palette.grid}" stroke-width="1" opacity="0.25" /></pattern>`
     : '';
+  const textureDefs = (map.features ?? [])
+    .filter((feature) => feature.kind === 'terrain' && feature.texture)
+    .map(textureDef)
+    .join('');
+  const gridDefs =
+    hexGridDef || textureDefs ? `<defs>${hexGridDef}${textureDefs}</defs>` : '';
   const gridLayer = hex
     ? `<rect width="${map.width}" height="${map.height}" fill="url(#export-grid)" />`
     : `<g stroke="${palette.grid}" stroke-width="1" opacity="0.25">${grid.join('')}</g>`;
@@ -199,7 +228,11 @@ function mapSvg(map: MapView, background: string | undefined, options: MapExport
         feature.points.reduce((total, [, y]) => total + y, 0) / Math.max(feature.points.length, 1);
       const shape =
         feature.kind === 'terrain'
-          ? `<polygon points="${points}" fill="${safeLabel(feature.color)}" fill-opacity="0.38" stroke="${safeLabel(feature.color)}" stroke-width="3" />`
+          ? `<polygon points="${points}" fill="${
+              feature.texture
+                ? `url(#export-texture-${safeLabel(feature.id)})`
+                : safeLabel(feature.color)
+            }" fill-opacity="${feature.texture ? 1 : 0.38}" stroke="${safeLabel(feature.color)}" stroke-width="3" />`
           : `<polyline points="${points}" fill="none" stroke="${safeLabel(feature.color)}" stroke-width="${feature.kind === 'river' ? 8 : 4}" stroke-linecap="round" stroke-linejoin="round" />`;
       const layer = feature.layerId
         ? map.layers.find((item) => item.id === feature.layerId)
@@ -258,6 +291,75 @@ function loadImage(url: string): Promise<HTMLImageElement> {
   image.onerror = () => reject(new Error('Unable to load the map background.'));
   image.src = url;
   return promise;
+}
+
+function drawTextureOverlay(
+  context: CanvasRenderingContext2D,
+  feature: MapView['features'][number],
+  layerOpacity: number,
+) {
+  if (feature.kind !== 'terrain' || !feature.texture || feature.points.length < 3) {
+    return;
+  }
+  const xs = feature.points.map(([x]) => x);
+  const ys = feature.points.map(([, y]) => y);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minY = Math.min(...ys);
+  const maxY = Math.max(...ys);
+  context.save();
+  context.beginPath();
+  feature.points.forEach(([x, y], index) => {
+    if (index === 0) {
+      context.moveTo(x, y);
+    } else {
+      context.lineTo(x, y);
+    }
+  });
+  context.closePath();
+  context.clip();
+  context.globalAlpha = layerOpacity * 0.65;
+  context.strokeStyle = feature.color;
+  context.fillStyle = feature.color;
+  context.lineWidth = 1.5;
+  if (feature.texture === 'dots') {
+    for (let x = minX + 2; x <= maxX; x += 10) {
+      for (let y = minY + 2; y <= maxY; y += 10) {
+        context.beginPath();
+        context.arc(x, y, 1.2, 0, Math.PI * 2);
+        context.fill();
+      }
+    }
+  } else if (feature.texture === 'grass') {
+    for (let x = minX + 1; x <= maxX; x += 12) {
+      for (let y = minY + 9; y <= maxY; y += 12) {
+        context.beginPath();
+        context.moveTo(x, y);
+        context.lineTo(x + 2, y - 5);
+        context.moveTo(x + 5, y);
+        context.lineTo(x + 7, y - 5);
+        context.stroke();
+      }
+    }
+  } else if (feature.texture === 'water') {
+    for (let y = minY + 5; y <= maxY; y += 10) {
+      for (let x = minX; x < maxX; x += 16) {
+        context.beginPath();
+        context.moveTo(x, y);
+        context.quadraticCurveTo(x + 4, y - 3, x + 8, y);
+        context.quadraticCurveTo(x + 12, y + 3, x + 16, y);
+        context.stroke();
+      }
+    }
+  } else if (feature.texture === 'hatch') {
+    for (let offset = minX - (maxY - minY); offset <= maxX; offset += 8) {
+      context.beginPath();
+      context.moveTo(offset, maxY);
+      context.lineTo(offset + (maxY - minY), minY);
+      context.stroke();
+    }
+  }
+  context.restore();
 }
 
 function drawCanvasLegend(
@@ -408,13 +510,17 @@ async function renderCanvas(
     });
     if (feature.kind === 'terrain') {
       context.closePath();
-      context.globalAlpha = layerOpacity * 0.38;
+      context.globalAlpha = feature.texture ? 1 : layerOpacity * 0.38;
       context.fillStyle = feature.color;
+      if (feature.texture) {
+        context.globalAlpha = layerOpacity * 0.22;
+      }
       context.fill();
       context.globalAlpha = layerOpacity;
       context.lineWidth = 3;
       context.strokeStyle = feature.color;
       context.stroke();
+      drawTextureOverlay(context, feature, layerOpacity);
     } else {
       context.globalAlpha = layerOpacity;
       context.lineWidth = feature.kind === 'river' ? 8 : 4;

@@ -1,0 +1,1 @@
+ALTER TABLE map_features ADD COLUMN texture TEXT NOT NULL DEFAULT '';

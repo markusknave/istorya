@@ -198,6 +198,7 @@ interface BrowserMapFeature {
   color: string;
   visibility: string;
   reveal: unknown;
+  texture?: string;
 }
 
 interface BrowserMapMarker {
@@ -2874,6 +2875,10 @@ export const browserApi: IstoryaApi = {
     if (input.layerId && !(map.layers ?? []).some((layer) => layer.id === input.layerId)) {
       fail('Layer not found.');
     }
+    const texture = input.texture ?? '';
+    if (!['', 'grass', 'water', 'hatch', 'dots'].includes(texture)) {
+      fail('Feature texture is not supported.');
+    }
     const feature: BrowserMapFeature = {
       id: uuid(),
       mapId: map.id,
@@ -2886,6 +2891,7 @@ export const browserApi: IstoryaApi = {
       color: input.color ?? '#6b8f71',
       visibility: input.visibility ?? 'public',
       reveal: input.reveal ?? {},
+      texture,
     };
     map.features = [...(map.features ?? []), feature];
     commit();
@@ -2907,6 +2913,12 @@ export const browserApi: IstoryaApi = {
     if (input.layerId !== undefined) feature.layerId = input.layerId;
     if (input.visibility !== undefined) feature.visibility = input.visibility;
     if (input.reveal !== undefined) feature.reveal = input.reveal;
+    if (input.texture !== undefined) {
+      if (!['', 'grass', 'water', 'hatch', 'dots'].includes(input.texture)) {
+        fail('Feature texture is not supported.');
+      }
+      feature.texture = input.texture;
+    }
     if (feature.points.some(([x, y]) => x < 0 || y < 0 || x > map.width || y > map.height)) {
       fail('A feature point is outside the map.');
     }

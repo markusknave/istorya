@@ -437,6 +437,7 @@ export interface MapFeatureView {
   color: string;
   visibility: string;
   reveal: unknown;
+  texture?: string;
 }
 
 export interface MapMarkerView {
@@ -529,6 +530,7 @@ export interface NewMapFeatureInput {
   color?: string;
   visibility?: string;
   reveal?: unknown;
+  texture?: string;
 }
 
 export interface UpdateMapFeatureInput {
@@ -538,6 +540,7 @@ export interface UpdateMapFeatureInput {
   color?: string;
   visibility?: string;
   reveal?: unknown;
+  texture?: string;
 }
 
 export interface NewMapInput {

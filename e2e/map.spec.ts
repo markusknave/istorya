@@ -254,6 +254,14 @@ test('terrain tools draw a polygon and include it in exports', async ({ page }) 
   await map.click({ position: { x: 320, y: 400 } });
   await page.getByRole('button', { name: 'Finish feature' }).click();
   await expect(page.locator('.map-feature polygon')).toHaveCount(1);
+  await expect(page.locator('.map-feature polygon')).toHaveAttribute(
+    'fill',
+    /url\(#map-texture-/,
+  );
+  await page.locator('.map-feature polygon').click();
+  await expect(page.getByLabel('Texture')).toHaveValue('grass');
+  await page.getByLabel('Texture').selectOption('dots');
+  await page.getByRole('button', { name: 'Save feature' }).click();
 
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export SVG' }).click();
@@ -267,6 +275,7 @@ test('terrain tools draw a polygon and include it in exports', async ({ page }) 
   expect(exported).toContain('map-export-legend');
   expect(exported).toContain('export-grid');
   expect(exported).toContain('#4f7a52');
+  expect(exported).toContain('export-texture-');
   expect(exported).not.toMatch(/<svg[^>]*>\n<rect /);
 });
 

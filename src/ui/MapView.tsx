@@ -31,12 +31,41 @@ interface Point {
 }
 
 const FEATURE_PRESETS = [
-  { id: 'custom', label: 'Custom', kind: null, color: '' },
-  { id: 'forest', label: 'Forest', kind: 'terrain', color: '#4f7a52' },
-  { id: 'hills', label: 'Hills', kind: 'terrain', color: '#8a7a55' },
-  { id: 'water', label: 'Water', kind: 'river', color: '#3f78a8' },
-  { id: 'road', label: 'Road', kind: 'road', color: '#8f6a4b' },
+  { id: 'custom', label: 'Custom', kind: null, color: '', texture: '' },
+  { id: 'forest', label: 'Forest', kind: 'terrain', color: '#4f7a52', texture: 'grass' },
+  { id: 'hills', label: 'Hills', kind: 'terrain', color: '#8a7a55', texture: 'hatch' },
+  { id: 'water', label: 'Water', kind: 'river', color: '#3f78a8', texture: '' },
+  { id: 'road', label: 'Road', kind: 'road', color: '#8f6a4b', texture: '' },
 ] as const;
+
+function TexturePatternShape({ texture, color }: { texture: string; color: string }) {
+  if (texture === 'grass') {
+    return <path d="M1 9 L3 4 M6 9 L8 4" fill="none" stroke={color} strokeWidth="1.5" opacity="0.65" />;
+  }
+  if (texture === 'water') {
+    return (
+      <path
+        d="M0 5 Q2.5 2 5 5 T10 5"
+        fill="none"
+        stroke={color}
+        strokeWidth="1.5"
+        opacity="0.65"
+      />
+    );
+  }
+  if (texture === 'hatch') {
+    return <path d="M0 10 L10 0" fill="none" stroke={color} strokeWidth="1.5" opacity="0.65" />;
+  }
+  if (texture === 'dots') {
+    return (
+      <g fill={color} opacity="0.65">
+        <circle cx="2" cy="2" r="1.2" />
+        <circle cx="7" cy="7" r="1.2" />
+      </g>
+    );
+  }
+  return null;
+}
 
 interface SnapshotComparison {
   snapshotTitle: string;
@@ -95,6 +124,7 @@ export function MapView({ profiles, documents }: MapViewProps) {
   const [selectedFeatureId, setSelectedFeatureId] = useState('');
   const [featureLabel, setFeatureLabel] = useState('');
   const [featureColor, setFeatureColor] = useState('#6b8f71');
+  const [featureTexture, setFeatureTexture] = useState('');
   const [continuity, setContinuity] = useState<MapContinuityIssue[]>([]);
   const [checking, setChecking] = useState(false);
   const [historyVersion, setHistoryVersion] = useState(0);
@@ -784,6 +814,7 @@ export function MapView({ profiles, documents }: MapViewProps) {
     setSelectedMarkerId('');
     setFeatureLabel(feature.label);
     setFeatureColor(feature.color);
+    setFeatureTexture(feature.texture ?? '');
     setSelectedLayerId(feature.layerId ?? '');
   }
 
@@ -814,6 +845,7 @@ export function MapView({ profiles, documents }: MapViewProps) {
         kind: tool,
         points: draftPoints,
         color: featureColor,
+        texture: tool === 'terrain' ? featureTexture : '',
       });
       setDraftPoints([]);
       setTool('select');
@@ -837,6 +869,7 @@ export function MapView({ profiles, documents }: MapViewProps) {
         label: featureLabel,
         color: featureColor,
         layerId: selectedLayerId || null,
+        texture: selectedFeature.kind === 'terrain' ? featureTexture : '',
       });
       await loadMap();
     } catch (failure: unknown) {
@@ -1129,6 +1162,7 @@ export function MapView({ profiles, documents }: MapViewProps) {
                   if (preset?.kind) {
                     setTool(preset.kind);
                     setFeatureColor(preset.color);
+                    setFeatureTexture(preset.texture);
                     setDraftPoints([]);
                   }
                 }}
@@ -1140,6 +1174,21 @@ export function MapView({ profiles, documents }: MapViewProps) {
                 ))}
               </select>
             </label>
+            {tool === 'terrain' ? (
+              <label>
+                Texture
+                <select
+                  value={featureTexture}
+                  onChange={(event) => setFeatureTexture(event.target.value)}
+                >
+                  <option value="">None</option>
+                  <option value="grass">Grass</option>
+                  <option value="water">Water</option>
+                  <option value="hatch">Hatch</option>
+                  <option value="dots">Dots</option>
+                </select>
+              </label>
+            ) : null}
             {tool !== 'select' ? (
               <>
                 <span className="hint">{draftPoints.length} points</span>
@@ -1714,6 +1763,23 @@ export function MapView({ profiles, documents }: MapViewProps) {
                   />
                 </pattern>
               )}
+              {displayMap.features
+                .filter((feature) => feature.kind === 'terrain' && feature.texture)
+                .map((feature) => (
+                  <pattern
+                    key={feature.id}
+                    id={`map-texture-${feature.id}`}
+                    width="10"
+                    height="10"
+                    patternUnits="userSpaceOnUse"
+                  >
+                    <rect width="10" height="10" fill={feature.color} fillOpacity="0.22" />
+                    <TexturePatternShape
+                      texture={feature.texture ?? ''}
+                      color={feature.color}
+                    />
+                  </pattern>
+                ))}
             </defs>
             <rect width={displayMap.width} height={displayMap.height} className="map-surface" />
             {backgroundDataUrl ? (
@@ -1748,7 +1814,17 @@ export function MapView({ profiles, documents }: MapViewProps) {
                 >
                   <title>{feature.label}</title>
                   {feature.kind === 'terrain' ? (
-                    <polygon points={points} fill={feature.color} fillOpacity={0.38} stroke={feature.color} strokeWidth={3} />
+                    <polygon
+                      points={points}
+                      fill={
+                        feature.texture
+                          ? `url(#map-texture-${feature.id})`
+                          : feature.color
+                      }
+                      fillOpacity={feature.texture ? 1 : 0.38}
+                      stroke={feature.color}
+                      strokeWidth={3}
+                    />
                   ) : (
                     <polyline
                       points={points}
@@ -1843,6 +1919,21 @@ export function MapView({ profiles, documents }: MapViewProps) {
                   onChange={(event) => setFeatureColor(event.target.value)}
                 />
               </label>
+              {selectedFeature.kind === 'terrain' ? (
+                <label>
+                  Texture
+                  <select
+                    value={featureTexture}
+                    onChange={(event) => setFeatureTexture(event.target.value)}
+                  >
+                    <option value="">None</option>
+                    <option value="grass">Grass</option>
+                    <option value="water">Water</option>
+                    <option value="hatch">Hatch</option>
+                    <option value="dots">Dots</option>
+                  </select>
+                </label>
+              ) : null}
               <label>
                 Layer
                 <select

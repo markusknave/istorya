@@ -198,6 +198,7 @@ fn reader_maps_hide_hidden_entities_and_author_only_markers() {
             color: None,
             visibility: None,
             reveal: None,
+            texture: None,
         })
         .unwrap();
     project
@@ -210,6 +211,7 @@ fn reader_maps_hide_hidden_entities_and_author_only_markers() {
             color: None,
             visibility: None,
             reveal: None,
+            texture: None,
         })
         .unwrap();
 
@@ -335,6 +337,72 @@ fn reader_maps_hide_hidden_entities_and_author_only_markers() {
     project.delete_map(&map.id).unwrap();
     assert!(project.maps().unwrap().is_empty());
     assert!(project.map(&map.id).is_err());
+}
+
+#[test]
+fn map_feature_textures_validate_and_survive_updates() {
+    let dir = tempdir().unwrap();
+    let project = create_project(dir.path());
+    let map = project
+        .create_map(&NewMapInput {
+            title: "Textured".into(),
+            width: Some(800.0),
+            height: Some(600.0),
+            parent_map_id: None,
+            template: None,
+        })
+        .unwrap();
+    let feature = project
+        .create_map_feature(&NewMapFeatureInput {
+            map_id: map.id.clone(),
+            layer_id: Some(map.layers[0].id.clone()),
+            kind: "terrain".into(),
+            label: Some("Forest".into()),
+            points: vec![[50.0, 50.0], [250.0, 80.0], [180.0, 260.0]],
+            color: Some("#4f7a52".into()),
+            visibility: None,
+            reveal: None,
+            texture: Some("grass".into()),
+        })
+        .unwrap();
+    assert_eq!(feature.texture, "grass");
+    assert!(
+        project
+            .create_map_feature(&NewMapFeatureInput {
+                map_id: map.id.clone(),
+                layer_id: Some(map.layers[0].id.clone()),
+                kind: "terrain".into(),
+                label: None,
+                points: vec![[50.0, 50.0], [250.0, 80.0], [180.0, 260.0]],
+                color: None,
+                visibility: None,
+                reveal: None,
+                texture: Some("invalid".into()),
+            })
+            .is_err()
+    );
+    let updated = project
+        .update_map_feature(
+            &feature.id,
+            &istorya_core::map::UpdateMapFeatureInput {
+                texture: Some("dots".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(updated.texture, "dots");
+    let snapshot = project.create_map_snapshot(&map.id, "Textures").unwrap();
+    let duplicated = project.duplicate_map_layer(&map.layers[0].id).unwrap();
+    let copied = project
+        .map(&map.id)
+        .unwrap()
+        .features
+        .into_iter()
+        .find(|item| item.layer_id.as_deref() == Some(duplicated.id.as_str()))
+        .expect("duplicated feature");
+    assert_eq!(copied.texture, "dots");
+    let restored = project.restore_map_snapshot(&snapshot.id).unwrap();
+    assert_eq!(restored.features[0].texture, "dots");
 }
 
 #[test]
