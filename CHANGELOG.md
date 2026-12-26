@@ -9,6 +9,9 @@ Changelog. Versions follow semantic versioning once releases begin.
 
 - Local device synchronization: a desktop TLS host with a per-installation CA,
   QR pairing, paired-device revocation, and selected shared projects.
+- Approval-gated import structure proposals that split chapters and scenes,
+  extract notes and front-matter metadata into a separate Import Notes chapter,
+  and optionally refine the proposal with a local AI extraction model.
 - Map layer controls for opacity, locking, ordering, duplication, blend modes,
   and layer groups with group show/hide controls, with canvas and exported maps
   honoring layer opacity and blend modes.

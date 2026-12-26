@@ -38,7 +38,10 @@ tree, an `assets/` folder, and `istorya.db`, the project's own SQLite database.
 Enter the folder of an existing project in the library and choose Open project.
 A project from a newer application format is refused rather than rewritten.
 Portable project packages can be imported from the library and exported from the
-workspace.
+workspace. Manuscript imports open an approval-gated structure proposal first:
+heading-based chapters and scenes, extracted notes, and front-matter metadata are
+shown before anything is added. With local AI enabled, a reader profile selected,
+and an extraction model assigned, the proposal can be refined by the local model.
 
 ### Library
 

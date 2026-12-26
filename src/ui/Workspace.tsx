@@ -48,6 +48,12 @@ import { GraphView } from './Graph';
 import { buildReaderHtml, buildReaderPdf, downloadReaderFile } from './readerExport';
 import { buildTextPdf } from './textPdf';
 import { pdfToMarkdown } from './pdfImport';
+import {
+  applyAiStructureProposal,
+  buildImportRefinePrompt,
+  proposeImportStructure,
+  type ImportStructureProposal,
+} from './importStructure';
 import { MapView } from './MapView';
 import { WikiView, type WikiDocumentOption, type WikiFocusRequest } from './Wiki';
 import { formatDate, messageOf } from './format';
@@ -664,6 +670,8 @@ export function Workspace({
     encryptScheduled: false,
   });
   const [backupKey, setBackupKey] = useState<string | null>(null);
+  const [importProposal, setImportProposal] = useState<ImportStructureProposal | null>(null);
+  const [importAiBusy, setImportAiBusy] = useState(false);
   const [backupEntries, setBackupEntries] = useState<BackupEntry[]>([]);
   const [backupPreview, setBackupPreview] = useState<BackupPreview | null>(null);
   const [assetAttributions, setAssetAttributions] = useState<AssetAttributionView[]>([]);
@@ -2132,14 +2140,12 @@ export function Workspace({
   }
 
   async function importMarkdownFiles(files: File[]) {
-    const book = snapshotRef.current.books[0];
-    if (!book) {
+    if (!snapshotRef.current.books[0]) {
       setMessage('Create a book before importing a manuscript.');
       return;
     }
     try {
-      await backupBeforeChange();
-      let lastId: string | null = null;
+      const prepared = [];
       for (const file of files) {
         const fallbackTitle =
           file.name.replace(/\.(md|markdown|html?|docx|epub|txt|rtf|odt|pdf)$/i, '').trim() ||
@@ -2166,18 +2172,93 @@ export function Workspace({
         } else {
           raw = await file.text();
         }
-        const text = /\.html?$/i.test(file.name) ? htmlToMarkdown(raw) : raw;
-        const title = epub?.title || fallbackTitle;
-        const created = await api.createChapter(book.id, title);
-        await api.saveDocument(created.id, text);
+        const markdown = /\.html?$/i.test(file.name) ? htmlToMarkdown(raw) : raw;
+        prepared.push({
+          name: file.name,
+          title: epub?.title || fallbackTitle,
+          markdown,
+        });
+      }
+      setImportProposal(proposeImportStructure(prepared));
+      setMessage('Review the import structure before applying it.');
+    } catch (error) {
+      setMessage(messageOf(error));
+    }
+  }
+
+  async function refineImportProposal() {
+    if (!importProposal) {
+      return;
+    }
+    if (settings.aiConsent !== 'enabled' || aiReaderProfileId === '') {
+      setMessage('Enable local AI and choose a reader profile before refining imports.');
+      return;
+    }
+    setImportAiBusy(true);
+    try {
+      const result = await api.aiRunAssistant(
+        aiReaderProfileId,
+        'extraction',
+        buildImportRefinePrompt(importProposal),
+        20,
+        null,
+      );
+      setImportProposal(applyAiStructureProposal(importProposal, result.text));
+      setMessage(
+        `Local AI (${result.model}) proposed a revised structure. Review it before approving.`,
+      );
+    } catch (error) {
+      setMessage(messageOf(error));
+    } finally {
+      setImportAiBusy(false);
+    }
+  }
+
+  async function approveImportProposal() {
+    const proposal = importProposal;
+    const book = snapshotRef.current.books[0];
+    if (!proposal || !book) {
+      return;
+    }
+    try {
+      await backupBeforeChange();
+      let lastId: string | null = null;
+      for (const chapter of proposal.chapters) {
+        const created = await api.createChapter(
+          book.id,
+          chapter.title || 'Imported chapter',
+        );
+        if (chapter.content !== '') {
+          await api.saveDocument(created.id, chapter.content);
+        }
         lastId = created.id;
+        for (const scene of chapter.scenes) {
+          const createdScene = await api.createScene(created.id, scene.title);
+          if (scene.content !== '') {
+            await api.saveDocument(createdScene.id, scene.content);
+          }
+          lastId = createdScene.id;
+        }
+      }
+      const noteParts = [...proposal.notes];
+      if (proposal.metadata.length > 0) {
+        noteParts.push(
+          [
+            '## Metadata',
+            ...proposal.metadata.map((item) => `- ${item.key}: ${item.value}`),
+          ].join('\n'),
+        );
+      }
+      if (noteParts.length > 0) {
+        const notesChapter = await api.createChapter(book.id, 'Import Notes');
+        await api.saveDocument(notesChapter.id, `${noteParts.join('\n\n')}\n`);
+        lastId = notesChapter.id;
       }
       if (lastId) {
         await refreshSnapshot(lastId);
       }
-      setMessage(
-        files.length === 1 ? `Imported ${files[0]?.name}.` : `Imported ${files.length} files.`,
-      );
+      setImportProposal(null);
+      setMessage('Import applied.');
     } catch (error) {
       setMessage(messageOf(error));
     }
@@ -3347,6 +3428,88 @@ pre { overflow-x: auto; padding: 0.75rem; background: #f4f4f4; }
           >
             Dismiss
           </button>
+        </div>
+      ) : null}
+
+      {importProposal ? (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onClick={() => setImportProposal(null)}
+        >
+          <div
+            className="shortcut-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="import-structure-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="panel-head">
+              <h2 id="import-structure-title">Import structure proposal</h2>
+              <button
+                type="button"
+                className="button button-small button-quiet"
+                aria-label="Close import proposal"
+                onClick={() => setImportProposal(null)}
+              >
+                ×
+              </button>
+            </div>
+            <p className="hint">
+              Review the proposed chapters and scenes. Nothing is added until you approve.
+            </p>
+            <ol className="import-proposal-list">
+              {importProposal.chapters.map((chapter, index) => (
+                <li key={`${chapter.title}-${index}`}>
+                  <strong>{chapter.title}</strong>
+                  {chapter.scenes.length > 0 ? (
+                    <ul>
+                      {chapter.scenes.map((scene, sceneIndex) => (
+                        <li key={`${scene.title}-${sceneIndex}`}>{scene.title}</li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </li>
+              ))}
+            </ol>
+            {importProposal.notes.length > 0 ? (
+              <p className="hint">
+                {importProposal.notes.length} extracted note section(s) will be saved
+                in an Import Notes chapter.
+              </p>
+            ) : null}
+            {importProposal.metadata.length > 0 ? (
+              <p className="hint">
+                Metadata: {importProposal.metadata.map((item) => `${item.key}=${item.value}`).join(', ')}
+              </p>
+            ) : null}
+            <div className="button-row">
+              {settings.aiConsent === 'enabled' ? (
+                <button
+                  type="button"
+                  className="button button-small button-quiet"
+                  disabled={importAiBusy}
+                  onClick={() => void refineImportProposal()}
+                >
+                  {importAiBusy ? 'Refining...' : 'Refine with local AI'}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="button button-small"
+                onClick={() => void approveImportProposal()}
+              >
+                Approve import
+              </button>
+              <button
+                type="button"
+                className="button button-small button-quiet"
+                onClick={() => setImportProposal(null)}
+              >
+                Cancel import
+              </button>
+            </div>
+          </div>
         </div>
       ) : null}
 

@@ -285,7 +285,8 @@ R-16.7, R-19.1, R-19.2. They appear only in
   (R-15.1) — evidence: test
 - [ ] Automatic organization with AI-assisted structure proposal requiring
   approval, chapter-first import with separate extraction (R-15.2) — evidence:
-  test + manual check
+  structure proposal dialog, notes/metadata extraction, and optional local AI
+  refinement covered by Playwright tests; manual check remains
 - [ ] Import never silently replaces project data (R-15.3) — evidence: test
 - [ ] Export to PDF, DOCX, EPUB, HTML for selection, book, or project
   (R-15.4) — evidence: test + manual check

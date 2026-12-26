@@ -94,7 +94,10 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
 
 ### Portability, backups, and sync
 
-- Import of Markdown, HTML, DOCX, EPUB, ODT, RTF, TXT, and PDF files as chapters;
+- Import of Markdown, HTML, DOCX, EPUB, ODT, RTF, TXT, and PDF files with an
+  approval-gated structure proposal that splits chapters and scenes, extracts
+  notes and front-matter metadata into a separate Import Notes chapter, and can
+  be refined by the local AI extraction assistant when AI is enabled;
   project exports to Markdown, DOCX, EPUB, HTML, PDF, and print/PDF with
   whole-project, current-book, or current-chapter scope; CSV history export;
   portable `.istorya.zip` package export/import with optional ZIP AES-256
@@ -186,7 +189,6 @@ offline language rules and broader browser spellcheck integration.
 
 ### Phase 5
 
-- AI-assisted structure proposals for imports with explicit approval (R-15.2).
 - Plugin execution remains post-MVP; the permission model, reserved schema, and
   security review inputs are documented in `PLUGIN_SDK.md` and `DATA_FORMAT.md`.
 

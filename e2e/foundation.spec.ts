@@ -542,11 +542,13 @@ test('imports Markdown files as chapters', async ({ page }) => {
       'e2e/fixtures/import-sample.md',
       'e2e/fixtures/import-two.md',
     ]);
+  await expect(page.getByRole('dialog', { name: 'Import structure proposal' })).toBeVisible();
+  await page.getByRole('button', { name: 'Approve import' }).click();
   await expect(
     page.getByRole('heading', { name: 'import-two' }),
   ).toBeVisible();
   await expect(
-    page.getByRole('button', { name: /^import-sample/ }),
+    page.getByRole('button', { name: /^Imported/ }),
   ).toBeVisible();
   await expect(page.getByLabel('Manuscript text')).toHaveValue(
     'Second imported body.\n',
@@ -637,9 +639,10 @@ test('imports an HTML file as a Markdown chapter', async ({ page }) => {
   await page
     .getByLabel('Import manuscript files')
     .setInputFiles('e2e/fixtures/import-html.html');
-  await expect(page.getByRole('heading', { name: 'import-html' })).toBeVisible();
+  await page.getByRole('button', { name: 'Approve import' }).click();
+  await expect(page.getByRole('heading', { name: 'Imported HTML' })).toBeVisible();
   await expect(page.getByLabel('Manuscript text')).toHaveValue(
-    '# Imported HTML\n\nA **bold** road.\n\n- one\n- two\n',
+    'A **bold** road.\n\n- one\n- two\n',
   );
 });
 
@@ -648,6 +651,7 @@ test('imports a DOCX file as a Markdown chapter', async ({ page }) => {
   await page
     .getByLabel('Import manuscript files')
     .setInputFiles('e2e/fixtures/import-sample.docx');
+  await page.getByRole('button', { name: 'Approve import' }).click();
   await expect(
     page.getByRole('heading', { name: 'import-sample' }),
   ).toBeVisible();
@@ -661,11 +665,12 @@ test('imports an EPUB file as a Markdown chapter', async ({ page }) => {
   await page
     .getByLabel('Import manuscript files')
     .setInputFiles('e2e/fixtures/import-sample.epub');
+  await page.getByRole('button', { name: 'Approve import' }).click();
   await expect(
-    page.getByRole('heading', { name: 'Imported EPUB' }),
+    page.getByRole('heading', { name: 'Chapter', exact: true }),
   ).toBeVisible();
   await expect(page.getByLabel('Manuscript text')).toHaveValue(
-    '# Chapter\n\nBody from EPUB.\n',
+    'Body from EPUB.\n',
   );
 });
 
@@ -700,10 +705,9 @@ test('imports TXT, RTF, and ODT files as Markdown chapters', async ({ page }) =>
       buffer: Buffer.from(odt),
     },
   ]);
-  await expect(page.getByRole('heading', { name: 'import-odt' })).toBeVisible();
-  await expect(page.getByLabel('Manuscript text')).toHaveValue(
-    '# ODT Title\n\nODT body.',
-  );
+  await page.getByRole('button', { name: 'Approve import' }).click();
+  await expect(page.getByRole('heading', { name: 'ODT Title' })).toBeVisible();
+  await expect(page.getByLabel('Manuscript text')).toHaveValue('ODT body.');
   await page.getByRole('button', { name: /^import-txt/ }).click();
   await expect(page.getByLabel('Manuscript text')).toHaveValue('Plain text body.');
   await page.getByRole('button', { name: /^import-rtf/ }).click();
@@ -720,6 +724,7 @@ test('imports a PDF file as a Markdown chapter', async ({ page }) => {
     mimeType: 'application/pdf',
     buffer: Buffer.from(pdf),
   });
+  await page.getByRole('button', { name: 'Approve import' }).click();
   await expect(page.getByRole('heading', { name: 'import-pdf' })).toBeVisible({
     timeout: 20_000,
   });
