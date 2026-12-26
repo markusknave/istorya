@@ -17,6 +17,8 @@ import type {
   NewAiFindingInput,
   AppSettings,
   ArchiveEntry,
+  AssetAttributionInput,
+  AssetAttributionView,
   BackupEntry,
   BackupPolicy,
   BackupPreview,
@@ -255,6 +257,9 @@ export interface IstoryaApi {
     destination: string,
     password: string,
   ): Promise<string>;
+  listAssetAttributions(): Promise<AssetAttributionView[]>;
+  upsertAssetAttribution(input: AssetAttributionInput): Promise<AssetAttributionView>;
+  deleteAssetAttribution(attributionId: string): Promise<void>;
   getBackupPolicy(): Promise<BackupPolicy>;
   setBackupPolicy(intervalMinutes: number, retentionDays: number): Promise<BackupPolicy>;
   runFullBackup(): Promise<string>;
@@ -565,6 +570,11 @@ export const tauriApi: IstoryaApi = {
       destination,
       password,
     }),
+  listAssetAttributions: () => invoke<AssetAttributionView[]>('list_asset_attributions'),
+  upsertAssetAttribution: (input: AssetAttributionInput) =>
+    invoke<AssetAttributionView>('upsert_asset_attribution', { input }),
+  deleteAssetAttribution: (attributionId: string) =>
+    invoke<void>('delete_asset_attribution', { attributionId }),
   getBackupPolicy: () => invoke<BackupPolicy>('get_backup_policy'),
   setBackupPolicy: (intervalMinutes: number, retentionDays: number) =>
     invoke<BackupPolicy>('set_backup_policy', { intervalMinutes, retentionDays }),

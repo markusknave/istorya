@@ -976,3 +976,24 @@ export interface ConflictResolutionReport {
   recordPath: string;
   removed: boolean;
 }
+
+export interface AssetAttributionView {
+  id: string;
+  assetPath: string;
+  title: string;
+  author: string;
+  sourceUrl: string;
+  license: string;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AssetAttributionInput {
+  assetPath: string;
+  title?: string | null;
+  author?: string | null;
+  sourceUrl?: string | null;
+  license?: string | null;
+  notes?: string | null;
+}

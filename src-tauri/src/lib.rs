@@ -6,6 +6,7 @@ use istorya_core::ai_manager::{
     AiScheduleView, DetectedRuntime, NewAiFindingInput,
 };
 use istorya_core::archive::ArchiveEntry;
+use istorya_core::attribution::{AssetAttributionInput, AssetAttributionView};
 use istorya_core::backup::{BackupEntry, BackupPolicy, BackupPreview};
 use istorya_core::error::{IstoryaError, Result};
 use istorya_core::graph::RelationshipGraphView;
@@ -1229,6 +1230,26 @@ fn delete_archive_entry(state: State<'_, AppState>, archive_id: String) -> Resul
 }
 
 #[tauri::command]
+fn list_asset_attributions(state: State<'_, AppState>) -> Result<Vec<AssetAttributionView>> {
+    with_project(&state, |project| project.asset_attributions())
+}
+
+#[tauri::command]
+fn upsert_asset_attribution(
+    state: State<'_, AppState>,
+    input: AssetAttributionInput,
+) -> Result<AssetAttributionView> {
+    with_project(&state, |project| project.upsert_asset_attribution(&input))
+}
+
+#[tauri::command]
+fn delete_asset_attribution(state: State<'_, AppState>, attribution_id: String) -> Result<()> {
+    with_project(&state, |project| {
+        project.delete_asset_attribution(&attribution_id)
+    })
+}
+
+#[tauri::command]
 fn run_full_backup(state: State<'_, AppState>) -> Result<String> {
     with_project(&state, |project| project.run_full_backup())
 }
@@ -1894,6 +1915,9 @@ pub fn run() {
             set_backup_policy,
             run_full_backup,
             maybe_full_backup,
+            list_asset_attributions,
+            upsert_asset_attribution,
+            delete_asset_attribution,
             list_full_backups,
             preview_full_backup,
             restore_full_backup,

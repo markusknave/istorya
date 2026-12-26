@@ -5,6 +5,7 @@ pub mod ai;
 pub mod ai_eval;
 pub mod ai_manager;
 pub mod archive;
+pub mod attribution;
 pub mod backup;
 pub mod db;
 pub mod error;

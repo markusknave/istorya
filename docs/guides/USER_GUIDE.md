@@ -68,9 +68,10 @@ project, book, or chapter scope, plus optional title pages, tables of contents,
 chapter numbering, page headers, page footers, and custom front matter for EPUB,
 DOCX, and PDF. PDF also offers Letter, A4, A5, and 6 x 9 page sizes plus optional
 print bleed. Book export options also provide front matter templates and layout
-templates for manuscript, trade 6 x 9, print bleed, and large print A5. Portable
-project packages and full backups can use a password for encrypted manual
-transfer and storage.
+templates for manuscript, trade 6 x 9, print bleed, and large print A5. The
+inspector also tracks asset attribution records with path, title, author, source
+URL, license, and notes. Portable project packages and full backups can use a
+password for encrypted manual transfer and storage.
 
 ## Wiki, maps, graphs, and reader mode
 

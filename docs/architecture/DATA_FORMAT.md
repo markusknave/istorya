@@ -545,6 +545,9 @@ another sync peer.
 - Backup and archive state use `backup_policy` and `archive_entries`
   (migrations 15 and 16).
 - Sync and conflict state use project files, not new tables.
+- Asset attribution records use `asset_attributions` (migration 20) keyed by
+  project-relative asset path, with title, author, source URL, license, and
+  notes.
 
 ## Reserved for post-MVP
 

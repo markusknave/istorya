@@ -20,7 +20,7 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
 
 ### Storage and editing
 
-- Per-project schema version 19 with WAL, foreign keys, migrations, pre-migration
+- Per-project schema version 20 with WAL, foreign keys, migrations, pre-migration
   `VACUUM INTO` backups, integrity checks, atomic writes, and path containment.
 - Markdown manuscript tree with books, chapters, scenes, stable UUIDs, front
   matter, external-change reconciliation, autosave, crash recovery, version
@@ -46,7 +46,8 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
   progression-based visibility, layers, terrain/river/road features with terrain
   presets and grass, water, hatch, and dot textures, map templates with seeded
   layers and grid defaults, square and hex grid settings with scale/unit, blend
-  modes and group labels, background image
+  modes and group labels, asset attribution records per project asset, background
+  image
   import,
   snapshot create/compare/restore/delete with single-layer restore, continuity
   warnings, reader-filtered view, undo/redo, and SVG, PNG, JPEG, and PDF export.
@@ -144,7 +145,7 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
 
 - CI runs `cargo fmt --check`, clippy, workspace tests, Rust coverage output via
   `cargo llvm-cov`, frontend dependency audit, typecheck/build, Rust dependency
-  audit, 83 Playwright tests, and desktop shell format and clippy checks on
+  audit, 84 Playwright tests, and desktop shell format and clippy checks on
   Ubuntu, Windows, and macOS.
 - Settings includes a local-only diagnostic report with copy and manual GitHub
   issue actions.
@@ -160,7 +161,7 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
 - The accessibility spec also verifies the workspace remains usable with no
   horizontal document overflow at 150% root text scaling.
 - Final local gate run on 2026-12-26: Rust tests, clippy, `pnpm typecheck`,
-  `pnpm build`, 83 Playwright tests, Android release builds, and Windows release
+  `pnpm build`, 84 Playwright tests, Android release builds, and Windows release
   build passed.
 
 ## Remaining work
@@ -178,8 +179,8 @@ offline language rules and broader browser spellcheck integration.
 
 ### Phase 4
 
-- True layer grouping, bundled asset attribution, and stylus pressure.
-- Android tablet touch/stylus verification at the hardware level.
+- True layer grouping, stylus pressure, and Android tablet touch/stylus
+  verification at the hardware level.
 
 ### Phase 5
 

@@ -6,6 +6,8 @@ import { createRoot } from 'react-dom/client';
 import { api } from '../platform/api';
 import type {
   ArchiveEntry,
+  AssetAttributionInput,
+  AssetAttributionView,
   BackupEntry,
   BackupPolicy,
   BackupPreview,
@@ -662,6 +664,13 @@ export function Workspace({
   });
   const [backupEntries, setBackupEntries] = useState<BackupEntry[]>([]);
   const [backupPreview, setBackupPreview] = useState<BackupPreview | null>(null);
+  const [assetAttributions, setAssetAttributions] = useState<AssetAttributionView[]>([]);
+  const [attributionPath, setAttributionPath] = useState('');
+  const [attributionTitle, setAttributionTitle] = useState('');
+  const [attributionAuthor, setAttributionAuthor] = useState('');
+  const [attributionSource, setAttributionSource] = useState('');
+  const [attributionLicense, setAttributionLicense] = useState('');
+  const [attributionNotes, setAttributionNotes] = useState('');
   const [archiveEntries, setArchiveEntries] = useState<ArchiveEntry[]>([]);
   const [exportScope, setExportScope] = useState<'project' | 'book' | 'chapter'>('project');
   const [exportTitlePage, setExportTitlePage] = useState(false);
@@ -2475,6 +2484,67 @@ pre { overflow-x: auto; padding: 0.75rem; background: #f4f4f4; }
     try {
       const target = await api.restoreFullBackup(entry.path, destination);
       setMessage(`Backup restored to ${target}. Open it from the library.`);
+    } catch (error) {
+      setMessage(messageOf(error));
+    }
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .listAssetAttributions()
+      .then((items) => {
+        if (!cancelled) {
+          setAssetAttributions(items);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [snapshot.projectPath]);
+
+  async function saveAttribution() {
+    const path = attributionPath.trim();
+    if (!path) {
+      setMessage('Asset path is required.');
+      return;
+    }
+    const input: AssetAttributionInput = {
+      assetPath: path,
+      title: attributionTitle,
+      author: attributionAuthor,
+      sourceUrl: attributionSource,
+      license: attributionLicense,
+      notes: attributionNotes,
+    };
+    try {
+      const saved = await api.upsertAssetAttribution(input);
+      setAssetAttributions((current) => {
+        const remaining = current.filter((item) => item.id !== saved.id);
+        return [...remaining, saved].sort((left, right) =>
+          left.assetPath.localeCompare(right.assetPath),
+        );
+      });
+      setAttributionPath('');
+      setAttributionTitle('');
+      setAttributionAuthor('');
+      setAttributionSource('');
+      setAttributionLicense('');
+      setAttributionNotes('');
+      setMessage(`Attribution saved for ${saved.assetPath}.`);
+    } catch (error) {
+      setMessage(messageOf(error));
+    }
+  }
+
+  async function deleteAttribution(attributionId: string) {
+    try {
+      await api.deleteAssetAttribution(attributionId);
+      setAssetAttributions((current) =>
+        current.filter((item) => item.id !== attributionId),
+      );
+      setMessage('Asset attribution deleted.');
     } catch (error) {
       setMessage(messageOf(error));
     }
@@ -5015,6 +5085,84 @@ pre { overflow-x: auto; padding: 0.75rem; background: #f4f4f4; }
                   <p className="hint">No saved layouts.</p>
                 )}
               </section>
+
+              <details className="export-options">
+                <summary>Asset attribution</summary>
+                <label className="field">
+                  <span>Asset path</span>
+                  <input
+                    value={attributionPath}
+                    placeholder="assets/maps/harbor.png"
+                    onChange={(event) => setAttributionPath(event.target.value)}
+                  />
+                </label>
+                <label className="field">
+                  <span>Attribution title</span>
+                  <input
+                    value={attributionTitle}
+                    onChange={(event) => setAttributionTitle(event.target.value)}
+                  />
+                </label>
+                <label className="field">
+                  <span>Attribution author</span>
+                  <input
+                    value={attributionAuthor}
+                    onChange={(event) => setAttributionAuthor(event.target.value)}
+                  />
+                </label>
+                <label className="field">
+                  <span>Source URL</span>
+                  <input
+                    value={attributionSource}
+                    onChange={(event) => setAttributionSource(event.target.value)}
+                  />
+                </label>
+                <label className="field">
+                  <span>License</span>
+                  <input
+                    value={attributionLicense}
+                    onChange={(event) => setAttributionLicense(event.target.value)}
+                  />
+                </label>
+                <label className="field">
+                  <span>Attribution notes</span>
+                  <textarea
+                    rows={2}
+                    value={attributionNotes}
+                    onChange={(event) => setAttributionNotes(event.target.value)}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="button button-small"
+                  onClick={() => void saveAttribution()}
+                >
+                  Save attribution
+                </button>
+                {assetAttributions.length > 0 ? (
+                  <ul className="archive-list" aria-label="Asset attributions">
+                    {assetAttributions.map((item) => (
+                      <li key={item.id}>
+                        <span>
+                          {item.title || item.assetPath} · {item.assetPath}
+                          {item.license ? ` · ${item.license}` : ''}
+                          {item.author ? ` · ${item.author}` : ''}
+                        </span>
+                        <button
+                          type="button"
+                          className="button button-small button-quiet"
+                          aria-label={`Delete attribution ${item.title || item.assetPath}`}
+                          onClick={() => void deleteAttribution(item.id)}
+                        >
+                          Delete
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="hint">No asset attributions yet.</p>
+                )}
+              </details>
 
               <label className="field">
                 <span>Export scope</span>

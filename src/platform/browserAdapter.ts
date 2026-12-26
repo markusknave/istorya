@@ -16,6 +16,8 @@ import type {
   DetectedRuntime,
   NewAiFindingInput,
   AppSettings,
+  AssetAttributionInput,
+  AssetAttributionView,
   BookNode,
   ChapterNode,
   CreateProjectInput,
@@ -262,6 +264,7 @@ interface BrowserProject {
   maps?: BrowserMap[];
   mapSnapshots?: BrowserMapSnapshot[];
   backupPolicy?: { intervalMinutes: number; retentionDays: number; archiveRetentionDays: number; lastBackupAt: string | null };
+  assetAttributions?: AssetAttributionView[];
 }
 
 interface BrowserState {
@@ -491,6 +494,33 @@ function ensureWiki(project: BrowserProject): BrowserWiki {
   }
   return project.wiki;
 }
+function ensureAssetAttributions(project: BrowserProject): AssetAttributionView[] {
+  if (!project.assetAttributions) {
+    project.assetAttributions = [];
+    commit();
+  }
+  return project.assetAttributions;
+}
+
+function normalizeAssetPath(value: string): string {
+  const path = value.trim().replace(/\\/g, '/');
+  if (path === '' || path.startsWith('/') || path.split('/').includes('..')) {
+    fail('Asset path must be relative and stay inside the project.');
+  }
+  if (path.length > 500) {
+    fail('Asset path cannot exceed 500 characters.');
+  }
+  return path;
+}
+
+function attributionField(value: string | null | undefined, label: string, limit: number): string {
+  const text = (value ?? '').trim();
+  if (text.length > limit) {
+    fail(`Asset attribution ${label} cannot exceed ${limit} characters.`);
+  }
+  return text;
+}
+
 function ensureMaps(project: BrowserProject): BrowserMap[] {
   if (!project.maps) {
     project.maps = [];
@@ -3185,6 +3215,45 @@ export const browserApi: IstoryaApi = {
     };
     commit();
     return project.backupPolicy;
+  },
+
+  async listAssetAttributions() {
+    const project = activeProject(getState());
+    return [...ensureAssetAttributions(project)];
+  },
+
+  async upsertAssetAttribution(input: AssetAttributionInput) {
+    const project = activeProject(getState());
+    const path = normalizeAssetPath(input.assetPath);
+    const attributions = ensureAssetAttributions(project);
+    const existing = attributions.find((item) => item.assetPath === path);
+    const stamp = now();
+    const next: AssetAttributionView = {
+      id: existing?.id ?? uuid(),
+      assetPath: path,
+      title: attributionField(input.title, 'title', 300),
+      author: attributionField(input.author, 'author', 300),
+      sourceUrl: attributionField(input.sourceUrl, 'source URL', 1000),
+      license: attributionField(input.license, 'license', 300),
+      notes: attributionField(input.notes, 'notes', 4000),
+      createdAt: existing?.createdAt ?? stamp,
+      updatedAt: stamp,
+    };
+    project.assetAttributions = existing
+      ? attributions.map((item) => (item.id === existing.id ? next : item))
+      : [...attributions, next];
+    commit();
+    return next;
+  },
+
+  async deleteAssetAttribution(attributionId: string) {
+    const project = activeProject(getState());
+    const attributions = ensureAssetAttributions(project);
+    if (!attributions.some((item) => item.id === attributionId)) {
+      fail('Asset attribution not found.');
+    }
+    project.assetAttributions = attributions.filter((item) => item.id !== attributionId);
+    commit();
   },
 
   async runFullBackup(): Promise<string> {

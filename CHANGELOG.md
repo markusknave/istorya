@@ -20,6 +20,8 @@ Changelog. Versions follow semantic versioning once releases begin.
   textures, map templates for blank, regional, city, and dungeon maps with
   seeded layers and grid defaults, and feature colors applied when drawing new
   features.
+- Project asset attribution records for title, author, source URL, license, and
+  notes, with add, update, list, and delete controls in the workspace.
 - Backup preview comparison and restore into a new folder, plus scheduled
   safety backups before export and import when backup scheduling is enabled.
 - Paragraph-level conflict comparisons and paragraph merge builder in conflict
