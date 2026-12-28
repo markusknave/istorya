@@ -27,11 +27,13 @@ use chrono::{DateTime, Utc};
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use uuid::Uuid;
 
 pub const MANIFEST_FILE: &str = "istorya.yaml";
 pub const CURRENT_FORMAT_VERSION: u32 = 1;
+const MAX_SEARCH_FILE_BYTES: u64 = 4 * 1024 * 1024;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProjectPaths {
@@ -731,9 +733,18 @@ impl Project {
                 if hits.len() >= limit {
                     return Ok(hits);
                 }
-                let Ok(content) = std::fs::read_to_string(&path) else {
+                let mut content = String::new();
+                let Ok(mut file) = std::fs::File::open(&path) else {
                     continue;
                 };
+                if file
+                    .by_ref()
+                    .take(MAX_SEARCH_FILE_BYTES)
+                    .read_to_string(&mut content)
+                    .is_err()
+                {
+                    continue;
+                }
                 let lower = content.to_lowercase();
                 if !terms.iter().all(|term| lower.contains(term)) {
                     continue;
@@ -1149,12 +1160,20 @@ fn newest_mtime(root: &Path) -> Option<DateTime<Utc>> {
             continue;
         };
         for entry in entries.flatten() {
+            let Ok(file_type) = entry.file_type() else {
+                continue;
+            };
+            if file_type.is_symlink() {
+                continue;
+            }
             let path = entry.path();
-            if path.is_dir() {
+            if file_type.is_dir() {
                 stack.push(path);
                 continue;
             }
-            if path.extension().and_then(|value| value.to_str()) != Some("md") {
+            if !file_type.is_file()
+                || path.extension().and_then(|value| value.to_str()) != Some("md")
+            {
                 continue;
             }
             let Ok(metadata) = entry.metadata() else {
@@ -1219,10 +1238,16 @@ fn walk_files(root: &Path) -> Vec<std::result::Result<PathBuf, std::io::Error>> 
         for entry in entries {
             match entry {
                 Ok(entry) => {
+                    let Ok(file_type) = entry.file_type() else {
+                        continue;
+                    };
+                    if file_type.is_symlink() {
+                        continue;
+                    }
                     let path = entry.path();
-                    if path.is_dir() {
+                    if file_type.is_dir() {
                         stack.push(path);
-                    } else {
+                    } else if file_type.is_file() {
                         files.push(Ok(path));
                     }
                 }

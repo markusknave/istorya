@@ -41,10 +41,14 @@ Changelog. Versions follow semantic versioning once releases begin.
   channel manifests.
 - Security hardening: single-use updater confirmation tokens bound to the
   persisted channel and checked version, backend lock state gating project,
-  client sync, settings mutation, and updater IPC commands, pre-publish manifest
-  signature and version verification, owner-only backup key creation mode,
-  12-character minimum for encrypted transfer passphrases, and canonical restore
-  destination checks.
+  client sync, settings mutation, portable import, backup key reveal, sync host
+  control, and updater IPC commands; automatic background and idle lock; locked
+  settings credential redaction; pre-publish manifest signature and version
+  verification; owner-only backup key creation mode; 12-character minimum for
+  encrypted transfer passphrases; canonical restore destination checks; actual
+  copied archive byte and compression-ratio caps; symlink exclusion in project
+  walks and exports; bounded AI runtime responses and endpoint validation; and
+  disabled Android backup.
 - Release artifact validation script for APK hashes, signatures, ABI coverage,
   and the Windows executable, plus automated light and dark theme contrast and
   150% text scaling checks.

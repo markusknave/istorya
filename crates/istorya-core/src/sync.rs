@@ -76,11 +76,15 @@ fn add_tree_hash(hasher: &mut Sha256, root: &Path, relative: &Path, size: &mut u
     let mut entries = fs::read_dir(&directory)?.collect::<std::result::Result<Vec<_>, _>>()?;
     entries.sort_by_key(|entry| entry.file_name());
     for entry in entries {
+        let file_type = entry.file_type()?;
+        if file_type.is_symlink() {
+            continue;
+        }
         let path = entry.path();
         let name = relative.join(entry.file_name());
-        if path.is_dir() {
+        if file_type.is_dir() {
             add_tree_hash(hasher, root, &name, size)?;
-        } else if path.is_file()
+        } else if file_type.is_file()
             && path.file_name().and_then(|name| name.to_str()) != Some(".DS_Store")
         {
             add_file_hash(hasher, &name, &path, size)?;
@@ -194,7 +198,10 @@ pub fn replace_with_bundle(root: &Path, archive: &Path) -> Result<ReplacedProjec
         .parent()
         .ok_or_else(|| IstoryaError::invalid_input("project has no parent folder"))?;
     let staging = parent.join(format!(".istorya-sync-{}", Uuid::new_v4()));
-    import_bundle(archive, &staging)?;
+    if let Err(error) = import_bundle(archive, &staging) {
+        let _ = fs::remove_dir_all(&staging);
+        return Err(error);
+    }
 
     let state = root.join(SYNC_STATE_FILE);
     if state.is_file() {

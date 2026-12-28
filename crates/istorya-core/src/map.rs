@@ -8,6 +8,7 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use crate::error::{IstoryaError, Result};
+use crate::paths;
 use crate::project::Project;
 use crate::reader;
 
@@ -937,7 +938,7 @@ fn safe_background_path(root: &Path, path: &str) -> Result<PathBuf> {
     if path.contains("..") || !path.starts_with("assets/maps/") {
         return Err(IstoryaError::invalid_input("invalid map background path"));
     }
-    Ok(root.join(path))
+    paths::resolve(root, Path::new(path))
 }
 
 pub fn set_background(

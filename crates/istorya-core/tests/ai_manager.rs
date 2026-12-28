@@ -82,6 +82,14 @@ fn runtime_models_assignments_findings_and_schedule_persist() {
     assert_eq!(list_runtimes(db, &gate).unwrap().len(), 1);
     let external = add_runtime(db, &gate, "ollama", "http://example.com:11434", "remote");
     assert!(external.is_err());
+    let injected = add_runtime(
+        db,
+        &gate,
+        "ollama",
+        "http://127.0.0.1:11434\r\nX-Injected: yes",
+        "injected",
+    );
+    assert!(injected.is_err());
     let assistants = ai_manager::assistants();
     assert!(assistants.get("assistants").is_some());
 }

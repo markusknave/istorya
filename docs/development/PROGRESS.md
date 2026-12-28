@@ -14,7 +14,7 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
 | 3. Story intelligence and spoiler protection | Implemented and tested | Reader profiles, progression, nested reveal conditions, manual overrides and audit log, reader-safe search and exports, bookmarks, annotations, reader-filtered graph/map, local AI manager, permissions, evaluations, spoiler matrix tests, progression-impact preview, offline language scanner |
 | 4. Visual worldbuilding | Implemented and verified | Seven graph presets and five layouts, maps with markers, layers, groups, blend modes, terrain presets and textures, pressure-aware strokes, square and hex grids, templates, attribution records, snapshots with compare and layer restore, continuity checks, rich exports, reader filtering, undo/redo; Android 13 tablet emulator verifies touch map creation and stylus pressure |
 | 5. Portability and customization | Implemented and tested; post-MVP plugin execution deferred | Desktop sync, conflict review, encrypted portable packages and backups, scheduled encryption key, app lock, archive retention, import for nine formats, approval-gated import proposals, book templates and PDF layout options |
-| 6. Stabilization and release | Release pipeline and updater implemented; final manual checks and owner sign-off open | CI runs Rust and Tauri checks, audits, Playwright coverage thresholds, and artifact validation; tag release workflow packages desktop bundles and channel manifests; updater channel selection and confirmation are tested; target-hardware performance, manual accessibility, security review, first tagged release, and owner sign-off remain |
+| 6. Stabilization and release | Release pipeline and updater implemented; final manual checks and owner sign-off open | CI runs Rust and Tauri checks, audits, Playwright coverage thresholds, and artifact validation; tag release workflow packages desktop bundles and channel manifests; updater channel selection and confirmation are tested; focused and broad security reviews completed; target-hardware performance, manual accessibility, first tagged release, and owner sign-off remain |
 
 ## Implemented now
 
@@ -173,14 +173,21 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
   updater confirmation tokens and persisted-channel binding, pre-publish
   signature/version verification, backup key creation mode, encrypted
   passphrase minimum length, and restore path canonicalization.
+- Broader security review of app lock, LAN sync, archive import, AI runtimes,
+  project walks, and IPC boundaries found four high and five medium issues.
+  Fixes cover actual copied archive byte and compression-ratio caps, symlink
+  skipping in project walks and exports, backend lock guards for imports, backup
+  keys, sync host controls, and locked settings redaction, automatic background
+  and idle lock, bounded AI responses and endpoint validation, and disabled
+  Android backup.
 - The Playwright accessibility spec verifies light and dark theme token contrast
   at or above 4.5:1 for body, muted, panel, accent, success, warning, and error
   text.
 - The accessibility spec also verifies the workspace remains usable with no
   horizontal document overflow at 150% root text scaling.
-- Final local gate run on 2026-12-27: Rust tests, clippy, `pnpm typecheck`,
-  `pnpm build`, 89 Playwright tests, Android release builds, and Windows
-  release build passed after the updater and release workflow wave.
+- Final local gate run on 2026-12-28: Rust tests, clippy, `pnpm typecheck`,
+  `pnpm build`, 90 Playwright tests, Android release builds, and Windows
+  release build passed after the touch pressure and security hardening waves.
 
 ## Remaining work
 
@@ -215,7 +222,7 @@ offline language rules and broader browser spellcheck integration.
   tests cover series-scale and map-scale budgets.
 - Manual keyboard and screen reader accessibility passes; automated contrast and
   150% text scaling checks run in CI.
-- Broader threat-model review and the full release checklist.
+- Full release checklist completion.
 - Final owner sign-off on `MVP_ACCEPTANCE_CHECKLIST.md`.
 
 ## Limits

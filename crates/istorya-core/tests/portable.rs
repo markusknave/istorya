@@ -88,3 +88,19 @@ fn encrypted_portable_package_requires_password() {
     let imported = Project::open(&destination).unwrap();
     assert_eq!(imported.manifest().title, "The Salt Road");
 }
+
+#[cfg(unix)]
+#[test]
+fn portable_export_skips_symlinks_outside_the_project() {
+    let dir = tempdir().unwrap();
+    let project =
+        Project::create(&dir.path().join("Salt Road"), "The Salt Road", "A. Writer").unwrap();
+    let outside = dir.path().join("secret.txt");
+    std::fs::write(&outside, b"outside secret").unwrap();
+    std::os::unix::fs::symlink(&outside, project.root().join("assets").join("secret.txt")).unwrap();
+    let archive = dir.path().join("package.istorya.zip");
+    project.export_portable_package(Some(&archive)).unwrap();
+    let destination = dir.path().join("Imported");
+    Project::import_portable_package(&archive, &destination).unwrap();
+    assert!(!destination.join("assets").join("secret.txt").exists());
+}

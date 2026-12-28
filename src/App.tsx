@@ -11,6 +11,7 @@ import { Workspace } from './ui/Workspace';
 import { messageOf } from './ui/format';
 
 const LAST_PROJECT_KEY = 'istorya.lastProjectPath';
+const APP_LOCK_IDLE_MS = 15 * 60 * 1000;
 
 type View = 'library' | 'workspace' | 'settings' | 'conflict';
 
@@ -89,7 +90,45 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (!isTauri() || !settings?.syncServer) {
+    if (!isTauri() || !appLockEnabled || appLocked) {
+      return;
+    }
+    let timer: number | undefined;
+    const lock = () => {
+      void api
+        .lockApp()
+        .then(() => setAppLocked(true))
+        .catch((error) => setStartupError(messageOf(error)));
+    };
+    const arm = () => {
+      if (timer !== undefined) {
+        window.clearTimeout(timer);
+      }
+      timer = window.setTimeout(lock, APP_LOCK_IDLE_MS);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        lock();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pointerdown', arm, { passive: true });
+    window.addEventListener('keydown', arm);
+    window.addEventListener('input', arm);
+    arm();
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pointerdown', arm);
+      window.removeEventListener('keydown', arm);
+      window.removeEventListener('input', arm);
+      if (timer !== undefined) {
+        window.clearTimeout(timer);
+      }
+    };
+  }, [appLockEnabled, appLocked]);
+
+  useEffect(() => {
+    if (!isTauri() || !settings?.syncServer || appLocked) {
       return;
     }
     const run = () => {
@@ -110,7 +149,7 @@ export function App() {
       document.removeEventListener('visibilitychange', onVisibility);
       window.clearInterval(interval);
     };
-  }, [settings?.syncServer]);
+  }, [appLocked, settings?.syncServer]);
 
   useEffect(() => {
     if (!isTauri() || view === 'workspace') {
@@ -173,6 +212,8 @@ export function App() {
       }
       setAppLocked(false);
       setUnlockPassword('');
+      const refreshed = await api.getSettings();
+      setSettings(refreshed);
       const last = localStorage.getItem(LAST_PROJECT_KEY);
       if (last) {
         try {
@@ -183,7 +224,7 @@ export function App() {
           localStorage.removeItem(LAST_PROJECT_KEY);
         }
       }
-      if (isTauri() && settings?.syncServer) {
+      if (isTauri() && refreshed.syncServer) {
         void api.syncAll().catch(() => []);
       }
     } catch (error) {

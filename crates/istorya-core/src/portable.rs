@@ -11,6 +11,7 @@ use crate::project::{MANIFEST_FILE, Project};
 
 const MAX_ENTRY_BYTES: u64 = 512 * 1024 * 1024;
 const MAX_ENTRIES: usize = 10_000;
+const MAX_COMPRESSION_RATIO: u64 = 200;
 
 fn archive_name(path: &Path) -> String {
     path.to_string_lossy().replace('\\', "/")
@@ -43,11 +44,15 @@ fn add_tree<'key, 'name>(
     }
     for entry in std::fs::read_dir(&directory)? {
         let entry = entry?;
+        let file_type = entry.file_type()?;
+        if file_type.is_symlink() {
+            continue;
+        }
         let path = entry.path();
         let name = relative.join(entry.file_name());
-        if path.is_dir() {
+        if file_type.is_dir() {
             add_tree(zip, root, &name, options)?;
-        } else if path.is_file() {
+        } else if file_type.is_file() {
             let mut file = File::open(&path)?;
             zip.start_file(archive_name(&name), options)
                 .map_err(|error| IstoryaError::io(error.to_string()))?;
@@ -177,6 +182,7 @@ impl Project {
                 "portable package has too many entries",
             ));
         }
+        let mut declared_total = 0_u64;
         let mut total = 0_u64;
         let password = password.map(str::trim).filter(|value| !value.is_empty());
         for index in 0..zip.len() {
@@ -188,8 +194,8 @@ impl Project {
                     .by_index(index)
                     .map_err(|error| IstoryaError::invalid_project(error.to_string()))?,
             };
-            total += entry.size();
-            if total > MAX_ENTRY_BYTES {
+            declared_total = declared_total.saturating_add(entry.size());
+            if declared_total > MAX_ENTRY_BYTES {
                 return Err(IstoryaError::invalid_project(
                     "portable package is too large",
                 ));
@@ -207,12 +213,32 @@ impl Project {
             if let Some(parent) = target.parent() {
                 std::fs::create_dir_all(parent)?;
             }
+            let compressed_size = entry.compressed_size();
             let mut output = File::create(&target)?;
             let mut buffer = [0_u8; 64 * 1024];
+            let mut written = 0_u64;
             loop {
                 let read = entry.read(&mut buffer)?;
                 if read == 0 {
                     break;
+                }
+                written += read as u64;
+                total += read as u64;
+                if total > MAX_ENTRY_BYTES {
+                    return Err(IstoryaError::invalid_project(
+                        "portable package is too large",
+                    ));
+                }
+                if written > 0
+                    && compressed_size > 0
+                    && written
+                        > compressed_size
+                            .saturating_mul(MAX_COMPRESSION_RATIO)
+                            .saturating_add(1024 * 1024)
+                {
+                    return Err(IstoryaError::invalid_project(
+                        "portable package entry has an unsafe compression ratio",
+                    ));
                 }
                 output.write_all(&buffer[..read])?;
             }

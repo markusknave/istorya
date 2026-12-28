@@ -280,7 +280,12 @@ async fn updater_install(
 
 #[tauri::command]
 fn get_settings(state: State<'_, AppState>) -> Result<AppSettings> {
-    state.settings.lock().map_err(poison)?.load()
+    let mut settings = state.settings.lock().map_err(poison)?.load()?;
+    if *state.locked.lock().map_err(poison)? {
+        settings.sync_device_token = None;
+        settings.sync_ca_pem = None;
+    }
+    Ok(settings)
 }
 
 #[tauri::command]
@@ -1492,6 +1497,7 @@ fn maybe_full_backup(state: State<'_, AppState>) -> Result<Option<String>> {
 
 #[tauri::command]
 fn backup_key(state: State<'_, AppState>) -> Result<String> {
+    ensure_unlocked(&state)?;
     local_backup_key(&backup_key_path(&state)?)
 }
 
@@ -1572,7 +1578,12 @@ fn export_portable_package(state: State<'_, AppState>) -> Result<String> {
 }
 
 #[tauri::command]
-fn import_portable_package(archive_path: String, destination: String) -> Result<String> {
+fn import_portable_package(
+    state: State<'_, AppState>,
+    archive_path: String,
+    destination: String,
+) -> Result<String> {
+    ensure_unlocked(&state)?;
     Project::import_portable_package(Path::new(&archive_path), Path::new(&destination))
         .map(|path| path.to_string_lossy().to_string())
 }
@@ -1591,10 +1602,12 @@ fn export_encrypted_portable_package(
 
 #[tauri::command]
 fn import_encrypted_portable_package(
+    state: State<'_, AppState>,
     archive_path: String,
     destination: String,
     password: String,
 ) -> Result<String> {
+    ensure_unlocked(&state)?;
     Project::import_portable_package_with_password(
         Path::new(&archive_path),
         Path::new(&destination),
@@ -1947,32 +1960,42 @@ async fn sync_all(state: State<'_, AppState>) -> Result<Vec<SyncBatchItem>> {
 
 #[cfg(not(target_os = "android"))]
 #[tauri::command]
-fn sync_host_status(host: State<'_, SyncHost>) -> Result<HostStatus> {
+fn sync_host_status(state: State<'_, AppState>, host: State<'_, SyncHost>) -> Result<HostStatus> {
+    ensure_unlocked(&state)?;
     Ok(host.status())
 }
 
 #[cfg(not(target_os = "android"))]
 #[tauri::command]
 fn sync_start_pairing(
+    state: State<'_, AppState>,
     host: State<'_, SyncHost>,
     host_override: Option<String>,
 ) -> Result<PairingOffer> {
+    ensure_unlocked(&state)?;
     host.start_pairing(host_override).map_err(sync_error)
 }
 
 #[cfg(not(target_os = "android"))]
 #[tauri::command]
 fn sync_set_shared_projects(
+    state: State<'_, AppState>,
     host: State<'_, SyncHost>,
     project_ids: Vec<String>,
 ) -> Result<HostStatus> {
+    ensure_unlocked(&state)?;
     host.set_shared_projects(project_ids).map_err(sync_error)?;
     Ok(host.status())
 }
 
 #[cfg(not(target_os = "android"))]
 #[tauri::command]
-fn sync_revoke_device(host: State<'_, SyncHost>, device_id: String) -> Result<HostStatus> {
+fn sync_revoke_device(
+    state: State<'_, AppState>,
+    host: State<'_, SyncHost>,
+    device_id: String,
+) -> Result<HostStatus> {
+    ensure_unlocked(&state)?;
     host.revoke_device(&device_id).map_err(sync_error)?;
     Ok(host.status())
 }

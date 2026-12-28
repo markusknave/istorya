@@ -8,6 +8,9 @@ use std::io::{Read, Write};
 use std::net::{IpAddr, SocketAddr, TcpStream, ToSocketAddrs};
 use std::time::Duration;
 
+const MAX_JSON_RESPONSE_BYTES: u64 = 16 * 1024 * 1024;
+const MAX_INFERENCE_RESPONSE_BYTES: u64 = 32 * 1024 * 1024;
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AiModelView {
@@ -234,6 +237,14 @@ fn valid_kind(kind: &str) -> bool {
 }
 
 fn parse_local_endpoint(endpoint: &str) -> Result<(String, u16, String)> {
+    if endpoint
+        .chars()
+        .any(|character| character.is_control() || character.is_whitespace())
+    {
+        return Err(IstoryaError::invalid_input(
+            "runtime endpoint contains invalid characters",
+        ));
+    }
     let rest = endpoint
         .strip_prefix("http://")
         .ok_or_else(|| IstoryaError::invalid_input("only local http endpoints are allowed"))?;
@@ -285,7 +296,11 @@ fn http_json(endpoint: &str, path: &str) -> Result<Value> {
         "GET {target} HTTP/1.1\r\nHost: {host}:{port}\r\nAccept: application/json\r\nConnection: close\r\n\r\n"
     )?;
     let mut response = Vec::new();
-    stream.read_to_end(&mut response)?;
+    let read =
+        std::io::Read::take(stream, MAX_JSON_RESPONSE_BYTES + 1).read_to_end(&mut response)?;
+    if read as u64 > MAX_JSON_RESPONSE_BYTES {
+        return Err(IstoryaError::io("runtime response exceeds the size limit"));
+    }
     let split = response
         .windows(4)
         .position(|window| window == b"\r\n\r\n")
@@ -318,7 +333,11 @@ fn http_post_json(endpoint: &str, path: &str, body: &Value) -> Result<Value> {
         payload
     )?;
     let mut response = Vec::new();
-    stream.read_to_end(&mut response)?;
+    let read =
+        std::io::Read::take(stream, MAX_INFERENCE_RESPONSE_BYTES + 1).read_to_end(&mut response)?;
+    if read as u64 > MAX_INFERENCE_RESPONSE_BYTES {
+        return Err(IstoryaError::io("runtime response exceeds the size limit"));
+    }
     let split = response
         .windows(4)
         .position(|window| window == b"\r\n\r\n")
