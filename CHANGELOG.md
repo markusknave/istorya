@@ -5,6 +5,8 @@ Changelog. Versions follow semantic versioning once releases begin.
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-28
+
 ### Added
 
 - Local device synchronization: a desktop TLS host with a per-installation CA,
@@ -304,16 +306,16 @@ Changelog. Versions follow semantic versioning once releases begin.
 
 ### Known limits
 
-- The desktop shell links and opens on the development workstation under Xvfb
-  and WSL; a packaged desktop release still needs per-OS validation.
-- The Docker Android emulator ran pairing and sync, including the QR camera
-  scanner. A physical Android device and real camera have not run the flow.
-  Conflict review compares chapters and scenes at document level;
-  paragraph-level diffing and automatic handling of documents added or removed
-  on only one side are not implemented.
-- Manual encrypted transfer packages, plugins, and project encryption are not
-  implemented.
+- Packaged desktop installers still need per-OS validation during the release
+  candidate pass.
+- Physical Android QR pairing and automatic sync were verified on one device;
+  the remaining device matrix is listed in `docs/testing/MANUAL_QA_CHECKLIST.md`.
+- Conflict review supports paragraph-level comparison and a paragraph merge
+  builder; structural conflicts and one-sided document changes remain manual.
+- Manual encrypted transfer packages and encrypted backups are implemented;
+  plugins and project encryption are not implemented.
 - The search index is rebuilt from Markdown when a project opens. External file
   edits are picked up through polling or on reopen.
 
-[Unreleased]: https://github.com/markusknave/istorya/commits/main
+[Unreleased]: https://github.com/markusknave/istorya/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/markusknave/istorya/releases/tag/v0.1.0

@@ -45,6 +45,34 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Verify release signing configuration
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          UPDATER_PUBKEY: ${{ vars.UPDATER_PUBKEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if [[ -z "$UPDATER_PUBKEY" ]]; then
+            echo "::error::Set the UPDATER_PUBKEY repository variable."
+            exit 1
+          fi
+          config_pubkey="$(jq -r '.plugins.updater.pubkey' src-tauri/tauri.conf.json)"
+          if [[ "$config_pubkey" != "$UPDATER_PUBKEY" ]]; then
+            echo "::error::UPDATER_PUBKEY must match src-tauri/tauri.conf.json plugins.updater.pubkey."
+            exit 1
+          fi
+          if [[ -z "$TAURI_SIGNING_PRIVATE_KEY" ]]; then
+            echo "::error::Set the TAURI_SIGNING_PRIVATE_KEY secret."
+            exit 1
+          fi
+          if [[ -z "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD" ]]; then
+            echo "::error::Set the TAURI_SIGNING_PRIVATE_KEY_PASSWORD secret."
+            exit 1
+          fi
+          visibility="$(gh api "repos/$GITHUB_REPOSITORY" --jq .visibility)"
+          if [[ "$visibility" != "public" ]]; then
+            echo "::warning::Repository is $visibility; installed apps cannot download GitHub Releases updater assets until it is public."
+          fi
       - name: Linux system libraries
         run: |
           sudo apt-get update
@@ -179,6 +207,13 @@ jobs:
             args+=(previous-channel/latest.json)
           fi
           cargo run --quiet --locked --release --manifest-path scripts/updater-verify/Cargo.toml -- "${args[@]}"
+      - name: Apply release notes
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          if [[ -f "docs/releases/$TAG.md" ]]; then
+            gh release edit "$TAG" --notes-file "docs/releases/$TAG.md"
+          fi
       - name: Publish desktop release
         env:
           TAG: ${{ github.ref_name }}

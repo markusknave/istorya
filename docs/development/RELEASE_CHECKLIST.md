@@ -12,7 +12,9 @@ Repository configuration required once: variable `UPDATER_PUBKEY` (the minisign
 public key) and secrets `TAURI_SIGNING_PRIVATE_KEY` and
 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. The workflow publishes each tagged release
 and copies its `latest.json` to the rolling channel release tag
-`updater-stable`, `updater-beta`, or `updater-development`.
+`updater-stable`, `updater-beta`, or `updater-development`. Per-tag release notes
+live in `docs/releases/v<version>.md`; the publish job applies that file before
+publishing when it exists.
 
 ## Version and scope
 
