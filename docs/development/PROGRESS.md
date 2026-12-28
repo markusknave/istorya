@@ -190,6 +190,9 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
 - Final local gate run on 2026-12-28: Rust tests, clippy, `pnpm typecheck`,
   `pnpm build`, 90 Playwright tests, Android release builds, and Windows
   release build passed after the touch pressure and security hardening waves.
+- Windows 11 target smoke measurement on 2026-12-28: native window creation to
+  responsive state 83 ms; shell plus six WebView2 processes 435.1 MiB working
+  set after three seconds idle (35.0 MiB shell, 400.1 MiB WebView2).
 
 ## Remaining work
 
@@ -219,9 +222,10 @@ offline language rules and broader browser spellcheck integration.
 
 - First tagged release run and manual updater verification on a previous
   installed build.
-- Target-hardware startup, memory, and broader performance measurements; a
-  development core baseline is recorded in `TESTING_STRATEGY.md`, and current
-  tests cover series-scale and map-scale budgets.
+- Target-hardware long-session memory and library-scale search measurements; the
+  development core baseline and Windows 11 startup and idle-memory smoke numbers
+  are recorded in `TESTING_STRATEGY.md`, and current tests cover series-scale
+  and map-scale budgets.
 - Manual keyboard and screen reader accessibility passes; automated contrast and
   150% text scaling checks run in CI.
 - Full release checklist completion.

@@ -222,8 +222,13 @@ Development baseline measured on 2026-12-26 in a WSL2 Linux x64 environment
 with `cargo test -p istorya-core --test performance -- --nocapture` in the debug
 profile: writing 49 chapters 2278.2 ms, opening a 50-chapter project 45.8 ms,
 reading a chapter 3.2 ms, searching 49 documents 4.5 ms, and wiki query 1.1 ms.
-These are development baselines, not the target hardware run; startup, memory,
-and target laptop measurements remain pending.
+
+Windows 11 target measurement on 2026-12-28 with the installed release build
+`Istorya.exe` and WebView2 runtime `159.0.4402.78`: native process creation to a
+responsive main window took 83 ms; after three seconds idle the shell and its
+six WebView2 processes used 435.1 MiB total working set (35.0 MiB shell, 400.1
+MiB WebView2). These are single-session smoke measurements, not long-session
+memory and search-at-library-scale benchmarks.
 
 ## Accessibility (R-20.1, R-20.2, R-25.7)
 
