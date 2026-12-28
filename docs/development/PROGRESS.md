@@ -154,7 +154,7 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
 
 - CI runs `cargo fmt --check`, clippy, workspace tests, Rust coverage output via
   `cargo llvm-cov` with an 80% global line gate and critical-file thresholds,
-  frontend dependency audit, typecheck/build, 91 Playwright tests with frontend
+  frontend dependency audit, typecheck/build, 92 Playwright tests with frontend
   coverage thresholds, and desktop shell format and clippy checks on Ubuntu,
   Windows, and macOS.
 - Settings includes a local-only diagnostic report with copy and manual GitHub
@@ -185,11 +185,12 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
 - The Playwright accessibility spec verifies light and dark theme token contrast
   at or above 4.5:1 for body, muted, panel, accent, success, warning, and error
   text.
-- The accessibility spec also verifies the workspace remains usable with no
-  horizontal document overflow at 150% root text scaling and drives onboarding,
-  project creation, editing, saving, and settings with keyboard input only.
-- Final local gate run on 2026-12-28: Rust tests, clippy, `pnpm typecheck`,
-  `pnpm build`, 91 Playwright tests, Android release builds, and Windows
+ - The accessibility spec also verifies the workspace remains usable with no
+  horizontal document overflow at 150% root text scaling, drives onboarding,
+  project creation, editing, saving, and settings with keyboard input only, and
+  checks the accessibility tree exposes names for interactive controls.
+ - Final local gate run on 2026-12-28: Rust tests, clippy, `pnpm typecheck`,
+  `pnpm build`, 92 Playwright tests, Android release builds, and Windows
   release build passed after the touch pressure and security hardening waves.
 - Windows 11 target smoke measurement on 2026-12-28: native window creation to
   responsive state 83 ms; shell plus six WebView2 processes 435.1 MiB working

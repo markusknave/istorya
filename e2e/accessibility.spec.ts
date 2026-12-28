@@ -131,6 +131,44 @@ test('onboarding, editing, save, and settings work with keyboard only', async ({
   await expect(page.getByTestId('save-state')).toHaveText('Saved');
 });
 
+async function expectNamedControls(page: Page, screen: string) {
+  const session = await page.context().newCDPSession(page);
+  const { nodes } = await session.send('Accessibility.getFullAXTree');
+  await session.detach();
+  const interactive: Record<string, true> = {
+    button: true,
+    checkbox: true,
+    combobox: true,
+    link: true,
+    radio: true,
+    searchbox: true,
+    slider: true,
+    switch: true,
+    tab: true,
+    textbox: true,
+  };
+  const unnamed = nodes
+    .filter(
+      (node) =>
+        !node.ignored &&
+        Boolean(interactive[String(node.role?.value ?? '')]) &&
+        !String(node.name?.value ?? '').trim(),
+    )
+    .map((node) => `${String(node.role?.value)}#${String(node.nodeId)}`);
+  expect(unnamed, `${screen} has interactive controls without accessible names`).toEqual([]);
+}
+
+test('main screens expose accessible names for interactive controls', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: /Keep the whole story/i })).toBeVisible();
+  await expectNamedControls(page, 'onboarding');
+  await onboard(page);
+  await expectNamedControls(page, 'workspace');
+  await page.getByRole('button', { name: 'Open settings' }).click();
+  await expect(page.getByText('Settings', { exact: true })).toBeVisible();
+  await expectNamedControls(page, 'settings');
+});
+
 test('light and dark theme tokens meet text contrast requirements', async ({ page }) => {
   await page.goto('/');
   const themes = await page.evaluate(() => {
