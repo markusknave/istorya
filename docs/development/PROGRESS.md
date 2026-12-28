@@ -179,9 +179,9 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
   skipping in project walks and exports, backend lock guards for imports, backup
   keys, sync host controls, and locked settings redaction, automatic background
   and idle lock, bounded AI responses and endpoint validation, and disabled
-  Android backup. Low-priority follow-ups: constant-time sync token comparison
-  and five-attempt app-lock throttling landed; streaming sync request bodies
-  remain open.
+  Android backup. Low-priority follow-ups landed: constant-time sync token
+  comparison, five-attempt app-lock throttling, and streamed sync request
+  bodies capped at 512 MiB without buffering in memory.
 - The Playwright accessibility spec verifies light and dark theme token contrast
   at or above 4.5:1 for body, muted, panel, accent, success, warning, and error
   text.

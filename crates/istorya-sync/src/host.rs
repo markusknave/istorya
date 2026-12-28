@@ -3,13 +3,14 @@ use crate::protocol::{
     ApiError, HostStatus, PAIRING_VERSION, PairRequest, PairResponse, PairedDevice,
     PairedDeviceView, PairingOffer, PushResponse, RemoteProject,
 };
-use axum::body::Bytes;
+use axum::body::Body;
 use axum::extract::{DefaultBodyLimit, Path as AxumPath, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use chrono::{Duration, Utc};
+use http_body_util::BodyExt;
 use istorya_core::project::Project;
 use istorya_core::sync::{
     ProjectManifest, export_bundle, import_bundle, manifest_for_root, replace_with_bundle,
@@ -26,6 +27,7 @@ use std::net::{IpAddr, Ipv4Addr, TcpListener};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration as StdDuration;
+use tokio::io::AsyncWriteExt;
 use uuid::Uuid;
 
 fn share_all_default() -> bool {
@@ -548,12 +550,63 @@ async fn bundle(
     }
 }
 
+const MAX_SYNC_BODY_BYTES: usize = 512 * 1024 * 1024;
+
+enum BodyWriteError {
+    TooLarge,
+    Read(String),
+    Io(String),
+}
+
+async fn stream_body_to_file(
+    mut body: Body,
+    path: &Path,
+) -> std::result::Result<u64, BodyWriteError> {
+    let file = tokio::fs::File::create(path)
+        .await
+        .map_err(|error| BodyWriteError::Io(error.to_string()))?;
+    let mut writer = tokio::io::BufWriter::new(file);
+    let mut total = 0usize;
+    while let Some(frame) = body.frame().await {
+        let frame = frame.map_err(|error| BodyWriteError::Read(error.to_string()))?;
+        let Ok(data) = frame.into_data() else {
+            continue;
+        };
+        total = total.saturating_add(data.len());
+        if total > MAX_SYNC_BODY_BYTES {
+            return Err(BodyWriteError::TooLarge);
+        }
+        writer
+            .write_all(&data)
+            .await
+            .map_err(|error| BodyWriteError::Io(error.to_string()))?;
+    }
+    writer
+        .flush()
+        .await
+        .map_err(|error| BodyWriteError::Io(error.to_string()))?;
+    Ok(total as u64)
+}
+
+fn body_write_error(error: BodyWriteError) -> Response {
+    match error {
+        BodyWriteError::TooLarge => api_error(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "limit",
+            "project bundle exceeds the 512 MiB sync limit",
+        ),
+        BodyWriteError::Read(message) | BodyWriteError::Io(message) => {
+            api_error(StatusCode::INTERNAL_SERVER_ERROR, "io", message)
+        }
+    }
+}
+
 async fn push(
     State(state): State<Arc<HostState>>,
     headers: HeaderMap,
     AxumPath(project_id): AxumPath<String>,
     Query(query): Query<HashMap<String, String>>,
-    body: Bytes,
+    body: Body,
 ) -> Response {
     let device = match auth(&state, &headers) {
         Ok(device) => device,
@@ -572,6 +625,14 @@ async fn push(
             "close this project on the desktop before syncing",
         );
     }
+    let directory = match tempfile::tempdir() {
+        Ok(directory) => directory,
+        Err(error) => return api_error(StatusCode::INTERNAL_SERVER_ERROR, "io", error.to_string()),
+    };
+    let archive = directory.path().join("project.istorya.zip");
+    if let Err(error) = stream_body_to_file(body, &archive).await {
+        return body_write_error(error);
+    }
     let _guard = state.sync_lock.lock().await;
     let current = match manifest_for_root(&path) {
         Ok(manifest) => manifest,
@@ -582,14 +643,6 @@ async fn push(
         let mut error = ApiError::new("conflict", "desktop project changed");
         error.manifest = Some(Box::new(current));
         return (StatusCode::CONFLICT, Json(error)).into_response();
-    }
-    let directory = match tempfile::tempdir() {
-        Ok(directory) => directory,
-        Err(error) => return api_error(StatusCode::INTERNAL_SERVER_ERROR, "io", error.to_string()),
-    };
-    let archive = directory.path().join("project.istorya.zip");
-    if let Err(error) = tokio::fs::write(&archive, body).await {
-        return api_error(StatusCode::INTERNAL_SERVER_ERROR, "io", error.to_string());
     }
     let project_path = path.clone();
     let archive_path = archive.clone();
@@ -636,7 +689,7 @@ async fn import_project(
     State(state): State<Arc<HostState>>,
     headers: HeaderMap,
     Query(query): Query<HashMap<String, String>>,
-    body: Bytes,
+    body: Body,
 ) -> Response {
     if let Err(error) = auth(&state, &headers) {
         return (StatusCode::UNAUTHORIZED, Json(error)).into_response();
@@ -653,7 +706,16 @@ async fn import_project(
             "project_id is required",
         );
     };
-    if body.is_empty() {
+    let directory = match tempfile::tempdir() {
+        Ok(directory) => directory,
+        Err(error) => return api_error(StatusCode::INTERNAL_SERVER_ERROR, "io", error.to_string()),
+    };
+    let archive = directory.path().join("project.istorya.zip");
+    let received = match stream_body_to_file(body, &archive).await {
+        Ok(received) => received,
+        Err(error) => return body_write_error(error),
+    };
+    if received == 0 {
         return api_error(
             StatusCode::BAD_REQUEST,
             "invalid_input",
@@ -670,14 +732,6 @@ async fn import_project(
             "already_exists",
             "project already exists on the desktop",
         );
-    }
-    let directory = match tempfile::tempdir() {
-        Ok(directory) => directory,
-        Err(error) => return api_error(StatusCode::INTERNAL_SERVER_ERROR, "io", error.to_string()),
-    };
-    let archive = directory.path().join("project.istorya.zip");
-    if let Err(error) = tokio::fs::write(&archive, body).await {
-        return api_error(StatusCode::INTERNAL_SERVER_ERROR, "io", error.to_string());
     }
     let root = state.projects_root.clone();
     let archive_path = archive.clone();

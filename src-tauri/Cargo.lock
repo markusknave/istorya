@@ -2091,6 +2091,7 @@ dependencies = [
  "axum-server",
  "chrono",
  "hex",
+ "http-body-util",
  "istorya-core",
  "local-ip-address",
  "rand 0.9.5",
