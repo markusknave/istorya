@@ -154,7 +154,7 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
 
 - CI runs `cargo fmt --check`, clippy, workspace tests, Rust coverage output via
   `cargo llvm-cov` with an 80% global line gate and critical-file thresholds,
-  frontend dependency audit, typecheck/build, 89 Playwright tests with frontend
+  frontend dependency audit, typecheck/build, 91 Playwright tests with frontend
   coverage thresholds, and desktop shell format and clippy checks on Ubuntu,
   Windows, and macOS.
 - Settings includes a local-only diagnostic report with copy and manual GitHub
@@ -186,9 +186,10 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
   at or above 4.5:1 for body, muted, panel, accent, success, warning, and error
   text.
 - The accessibility spec also verifies the workspace remains usable with no
-  horizontal document overflow at 150% root text scaling.
+  horizontal document overflow at 150% root text scaling and drives onboarding
+  and project creation with keyboard input only.
 - Final local gate run on 2026-12-28: Rust tests, clippy, `pnpm typecheck`,
-  `pnpm build`, 90 Playwright tests, Android release builds, and Windows
+  `pnpm build`, 91 Playwright tests, Android release builds, and Windows
   release build passed after the touch pressure and security hardening waves.
 - Windows 11 target smoke measurement on 2026-12-28: native window creation to
   responsive state 83 ms; shell plus six WebView2 processes 435.1 MiB working
@@ -226,8 +227,9 @@ offline language rules and broader browser spellcheck integration.
   development core baseline and Windows 11 startup and idle-memory smoke numbers
   are recorded in `TESTING_STRATEGY.md`, and current tests cover series-scale
   and map-scale budgets.
-- Manual keyboard and screen reader accessibility passes; automated contrast and
-  150% text scaling checks run in CI.
+- Manual screen reader and platform-specific keyboard review; automated
+  keyboard-only onboarding/project creation, contrast, and 150% text scaling
+  checks run in CI.
 - Full release checklist completion.
 - Final owner sign-off on `MVP_ACCEPTANCE_CHECKLIST.md`.
 

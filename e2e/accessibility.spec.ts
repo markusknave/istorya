@@ -63,6 +63,64 @@ test('workspace remains usable at 150 percent text scaling', async ({ page }) =>
   expect(horizontalOverflow).toBeLessThanOrEqual(1);
 });
 
+async function tabTo(page: Page, label: string) {
+  for (let index = 0; index < 60; index += 1) {
+    await page.keyboard.press('Tab');
+    const matched = await page.evaluate((needle) => {
+      const element = document.activeElement;
+      if (
+        !element ||
+        element === document.body ||
+        element === document.documentElement
+      ) {
+        return false;
+      }
+      const labeled =
+        element instanceof HTMLInputElement ||
+        element instanceof HTMLTextAreaElement ||
+        element instanceof HTMLSelectElement;
+      const labels = labeled
+        ? Array.from(element.labels ?? []).map((label) => label.textContent ?? '')
+        : [];
+      const text = [
+        element.getAttribute('aria-label') ?? '',
+        element.getAttribute('placeholder') ?? '',
+        element.textContent ?? '',
+        ...labels,
+      ]
+        .join(' ')
+        .replace(/\s+/g, ' ');
+      return text.includes(needle);
+    }, label);
+    if (matched) return;
+  }
+  throw new Error(`Could not reach ${label} with Tab`);
+}
+
+test('onboarding and project creation work with keyboard only', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: /Keep the whole story/i })).toBeVisible();
+  await tabTo(page, 'Match system');
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await tabTo(page, 'Continue');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: /Where your projects live/i })).toBeVisible();
+  await tabTo(page, 'Projects folder');
+  await page.keyboard.press('Control+A');
+  await page.keyboard.type('/tmp/istorya-keyboard-e2e');
+  await tabTo(page, 'Continue');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: /Start a project/i })).toBeVisible();
+  await tabTo(page, 'Project title');
+  await page.keyboard.type('The Keyboard Road');
+  await tabTo(page, 'Author name');
+  await page.keyboard.type('K. Writer');
+  await tabTo(page, 'Create project');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Chapter One' })).toBeVisible();
+});
+
 test('light and dark theme tokens meet text contrast requirements', async ({ page }) => {
   await page.goto('/');
   const themes = await page.evaluate(() => {
