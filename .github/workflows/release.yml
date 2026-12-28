@@ -129,7 +129,7 @@ jobs:
             args: "--target aarch64-apple-darwin"
             rust_targets: aarch64-apple-darwin
           - name: macos-x64
-            platform: macos-latest
+            platform: macos-15-intel
             args: "--target x86_64-apple-darwin"
             rust_targets: x86_64-apple-darwin
     runs-on: ${{ matrix.platform }}
