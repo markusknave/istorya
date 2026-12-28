@@ -61,6 +61,16 @@ and copies its `latest.json` to the rolling channel release tag
 - [ ] No telemetry, analytics, crash upload, or background network call exists in
   the dependency tree or application code.
 
+## Final security gateway
+
+- [ ] ARTEX was run against an authorized local or staging target when a web,
+  API, Android APK, or native binary surface applies. The allow-list, sandbox
+  mode, ARTEX commit or tag, report path, and tested build version are recorded.
+- [ ] No unresolved critical or high findings remain. Medium and low findings
+  have an owner decision and a remediation date.
+- [ ] When ARTEX does not apply or cannot run, the release evidence states why
+  and records the threat-model review and manual security checks used instead.
+
 ## Accessibility and platform
 
 - [ ] Keyboard-only pass through onboarding, project creation, editing, save,
