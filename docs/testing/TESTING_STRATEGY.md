@@ -239,8 +239,8 @@ memory and search-at-library-scale benchmarks.
 - `e2e/accessibility.spec.ts` verifies light and dark theme color tokens against
   a 4.5:1 contrast threshold for body, muted, panel, accent, success, warning,
   and error text, checks the workspace has no horizontal document overflow at
-  150% root text scaling, and drives onboarding and project creation with Tab,
-  arrow keys, and Enter only.
+  150% root text scaling, and drives onboarding, project creation, manuscript
+  editing, saving, and the settings screen with Tab, arrow keys, and Enter only.
 - Manual passes with a screen reader and platform-specific keyboard review are
   required before release (R-25.7, R-25.10), executed in Phase 6 (R-20.1,
   R-20.2 are phase 1+6).

@@ -186,8 +186,8 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
   at or above 4.5:1 for body, muted, panel, accent, success, warning, and error
   text.
 - The accessibility spec also verifies the workspace remains usable with no
-  horizontal document overflow at 150% root text scaling and drives onboarding
-  and project creation with keyboard input only.
+  horizontal document overflow at 150% root text scaling and drives onboarding,
+  project creation, editing, saving, and settings with keyboard input only.
 - Final local gate run on 2026-12-28: Rust tests, clippy, `pnpm typecheck`,
   `pnpm build`, 91 Playwright tests, Android release builds, and Windows
   release build passed after the touch pressure and security hardening waves.
@@ -227,8 +227,9 @@ offline language rules and broader browser spellcheck integration.
   development core baseline and Windows 11 startup and idle-memory smoke numbers
   are recorded in `TESTING_STRATEGY.md`, and current tests cover series-scale
   and map-scale budgets.
-- Manual screen reader and platform-specific keyboard review; automated
-  keyboard-only onboarding/project creation, contrast, and 150% text scaling
+- Manual screen reader, recovery/version-restore keyboard review, and
+  platform-specific keyboard review; automated keyboard-only onboarding,
+  project creation, editing, saving, settings, contrast, and 150% text scaling
   checks run in CI.
 - Full release checklist completion.
 - Final owner sign-off on `MVP_ACCEPTANCE_CHECKLIST.md`.

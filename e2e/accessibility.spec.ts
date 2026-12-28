@@ -97,7 +97,7 @@ async function tabTo(page: Page, label: string) {
   throw new Error(`Could not reach ${label} with Tab`);
 }
 
-test('onboarding and project creation work with keyboard only', async ({ page }) => {
+test('onboarding, editing, save, and settings work with keyboard only', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: /Keep the whole story/i })).toBeVisible();
   await tabTo(page, 'Match system');
@@ -119,6 +119,16 @@ test('onboarding and project creation work with keyboard only', async ({ page })
   await tabTo(page, 'Create project');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Chapter One' })).toBeVisible();
+  await tabTo(page, 'Open settings');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Settings', { exact: true })).toBeVisible();
+  await tabTo(page, 'Back');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Chapter One' })).toBeVisible();
+  await tabTo(page, 'Manuscript text');
+  await page.keyboard.type('A keyboard-authored line.');
+  await page.keyboard.press('Control+s');
+  await expect(page.getByTestId('save-state')).toHaveText('Saved');
 });
 
 test('light and dark theme tokens meet text contrast requirements', async ({ page }) => {
