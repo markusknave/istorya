@@ -54,6 +54,7 @@ use istorya_sync::SyncHost;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant};
 use tauri::State;
 
 #[derive(Serialize)]
@@ -73,6 +74,9 @@ struct UpdateToken {
     version: String,
 }
 
+const MAX_APP_LOCK_FAILURES: u32 = 5;
+const APP_LOCK_COOLDOWN: Duration = Duration::from_secs(30);
+
 struct AppState {
     settings: Mutex<SettingsStore>,
     gate: Mutex<AiGate>,
@@ -80,6 +84,8 @@ struct AppState {
     open_root: Arc<Mutex<Option<PathBuf>>>,
     update_token: Mutex<Option<UpdateToken>>,
     locked: Mutex<bool>,
+    lock_failures: Mutex<u32>,
+    lock_next_attempt: Mutex<Option<Instant>>,
 }
 
 impl AppState {
@@ -107,6 +113,8 @@ impl AppState {
             open_root: Arc::new(Mutex::new(None)),
             update_token: Mutex::new(None),
             locked: Mutex::new(locked),
+            lock_failures: Mutex::new(0),
+            lock_next_attempt: Mutex::new(None),
         }
     }
 }
@@ -317,15 +325,31 @@ fn set_app_lock_password(
 
 #[tauri::command]
 fn verify_app_lock_password(state: State<'_, AppState>, password: String) -> Result<bool> {
+    if let Some(until) = *state.lock_next_attempt.lock().map_err(poison)? {
+        if Instant::now() < until {
+            return Err(IstoryaError::invalid_input(
+                "too many attempts; wait before retrying",
+            ));
+        }
+    }
     let verified = state
         .settings
         .lock()
         .map_err(poison)?
         .verify_app_lock(&password)?;
     if verified {
+        *state.lock_failures.lock().map_err(poison)? = 0;
+        *state.lock_next_attempt.lock().map_err(poison)? = None;
         *state.locked.lock().map_err(poison)? = false;
+        return Ok(true);
     }
-    Ok(verified)
+    let mut failures = state.lock_failures.lock().map_err(poison)?;
+    *failures += 1;
+    if *failures >= MAX_APP_LOCK_FAILURES {
+        *failures = 0;
+        *state.lock_next_attempt.lock().map_err(poison)? = Some(Instant::now() + APP_LOCK_COOLDOWN);
+    }
+    Ok(false)
 }
 
 #[tauri::command]

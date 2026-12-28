@@ -47,8 +47,9 @@ Changelog. Versions follow semantic versioning once releases begin.
   verification; owner-only backup key creation mode; 12-character minimum for
   encrypted transfer passphrases; canonical restore destination checks; actual
   copied archive byte and compression-ratio caps; symlink exclusion in project
-  walks and exports; bounded AI runtime responses and endpoint validation; and
-  disabled Android backup.
+  walks and exports; bounded AI runtime responses and endpoint validation;
+  constant-time sync token comparison; app-lock attempt throttling; and disabled
+  Android backup.
 - Release artifact validation script for APK hashes, signatures, ABI coverage,
   and the Windows executable, plus automated light and dark theme contrast and
   150% text scaling checks.

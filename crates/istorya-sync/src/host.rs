@@ -86,6 +86,16 @@ fn random_token() -> String {
     hex::encode(bytes)
 }
 
+fn token_matches(expected: &str, provided: &str) -> bool {
+    let expected = Sha256::digest(expected.as_bytes());
+    let provided = Sha256::digest(provided.as_bytes());
+    let mut difference = 0_u8;
+    for (left, right) in expected.iter().zip(provided.iter()) {
+        difference |= *left ^ *right;
+    }
+    difference == 0
+}
+
 const VIRTUAL_INTERFACE_MARKERS: &[&str] = &[
     "vpn",
     "radmin",
@@ -349,7 +359,7 @@ fn auth(state: &HostState, headers: &HeaderMap) -> std::result::Result<PairedDev
         .map_err(|_| ApiError::new("unavailable", "device store lock poisoned"))?;
     devices
         .iter()
-        .find(|device| device.token == value)
+        .find(|device| token_matches(&device.token, value))
         .cloned()
         .ok_or_else(|| ApiError::new("unauthorized", "device token is not paired"))
 }
@@ -441,7 +451,7 @@ async fn pair(State(state): State<Arc<HostState>>, Json(request): Json<PairReque
                 "pairing session expired",
             );
         }
-        if session.token != request.token {
+        if !token_matches(&session.token, &request.token) {
             return api_error(
                 StatusCode::FORBIDDEN,
                 "pairing_token",
