@@ -214,6 +214,14 @@ jobs:
           if gh release view "$channel_tag" >/dev/null 2>&1; then
             gh release download "$channel_tag" --pattern latest.json --dir previous-channel --clobber || true
           fi
+      - name: Normalize updater manifest URLs
+        env:
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh release view "$TAG" --json assets > release-assets.json
+          node scripts/normalize-updater-manifest.mjs release-assets/latest.json release-assets.json "$REPO" "$TAG"
+          gh release upload "$TAG" release-assets/latest.json --clobber
       - name: Verify updater signatures and manifest versions
         env:
           UPDATER_PUBKEY: ${{ vars.UPDATER_PUBKEY }}
