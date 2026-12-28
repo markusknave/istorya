@@ -196,11 +196,11 @@ is not enforced; no figure is asserted here.
 
 | Budget item | Value | Status |
 |---|---|---|
-| Startup to interactive window | pending baseline | PLANNED (PHASE 6, R-25.6, NFR-PF-3); startup must not initialize AI, sync, or indexing |
+| Startup to interactive window | Windows 11 smoke 83 ms; target laptop pending | Smoke baseline recorded 2026-12-28; startup must not initialize AI, sync, or indexing (R-25.6, NFR-PF-3) |
 | Project open, 50-chapter project | pending target hardware; dev baseline 45.8 ms | Dev baseline recorded 2026-12-26; target hardware pending (R-25.6, NFR-PF-1) |
 | Chapter load | pending target hardware; dev baseline 3.2 ms | Dev baseline recorded 2026-12-26; target hardware pending (R-25.6) |
 | Search and wiki queries at library scale | pending target hardware; dev search 4.5 ms, wiki 1.1 ms | Dev baseline recorded 2026-12-26; target hardware pending (R-25.6, NFR-PF-5) |
-| Memory ceiling for the largest supported manuscript, graph, and map | pending baseline | PLANNED (PHASE 6, R-25.6, NFR-PF-4) |
+| Memory ceiling for the largest supported manuscript, graph, and map | Windows 11 idle smoke 435.1 MiB combined; largest-project ceiling pending | Smoke baseline recorded 2026-12-28; long-session and largest-data ceiling pending (R-25.6, NFR-PF-4) |
 | Keystroke-to-paint latency under background load | qualitative: editor stays interactive | Binding now (NFR-PF-2, R-5.6) |
 | CI minutes per week | pending baseline; overruns trigger a workflow review | PLANNED (PHASE 6, AC-27.3, R-27.3) |
 
