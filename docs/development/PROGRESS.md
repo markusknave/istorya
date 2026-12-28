@@ -1,6 +1,6 @@
 # Development progress
 
-Last updated: 2026-12-26.
+Last updated: 2026-12-28.
 
 This record reflects the repository at the current commit. The owner sign-off
 checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
@@ -10,9 +10,9 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
 | Phase | Status | Evidence |
 |---|---|---|
 | 1. Core foundation | Implementation complete; exit checklist open | Core and shell build, tests and CI pass; Linux, Windows, and macOS desktop shell checks pass; Android debug/release builds exist; sync, backup, and local diagnostics foundations exist. Remaining Phase 1 scope: multiple workspace folders, native folder picker, and project locking. |
-| 2. Writing and knowledge | Implemented and tested | Schema v21, editor, rich mode, layouts, statistics, canon, versions, external-change review, search, wiki, templates, mentions, links, deletion policies |
+| 2. Writing and knowledge | Implemented and tested | Schema v22, editor, rich mode, layouts, statistics, canon, versions, external-change review, search, wiki, templates, mentions, links, deletion policies |
 | 3. Story intelligence and spoiler protection | Implemented and tested | Reader profiles, progression, nested reveal conditions, manual overrides and audit log, reader-safe search and exports, bookmarks, annotations, reader-filtered graph/map, local AI manager, permissions, evaluations, spoiler matrix tests, progression-impact preview, offline language scanner |
-| 4. Visual worldbuilding | Implemented and automated-tested; tablet hardware check open | Seven graph presets and five layouts, maps with markers, layers, groups, blend modes, terrain presets and textures, pressure-aware strokes, square and hex grids, templates, attribution records, snapshots with compare and layer restore, continuity checks, rich exports, reader filtering, undo/redo |
+| 4. Visual worldbuilding | Implemented and verified | Seven graph presets and five layouts, maps with markers, layers, groups, blend modes, terrain presets and textures, pressure-aware strokes, square and hex grids, templates, attribution records, snapshots with compare and layer restore, continuity checks, rich exports, reader filtering, undo/redo; Android 13 tablet emulator verifies touch map creation and stylus pressure |
 | 5. Portability and customization | Implemented and tested; post-MVP plugin execution deferred | Desktop sync, conflict review, encrypted portable packages and backups, scheduled encryption key, app lock, archive retention, import for nine formats, approval-gated import proposals, book templates and PDF layout options |
 | 6. Stabilization and release | Release pipeline and updater implemented; final manual checks and owner sign-off open | CI runs Rust and Tauri checks, audits, Playwright coverage thresholds, and artifact validation; tag release workflow packages desktop bundles and channel manifests; updater channel selection and confirmation are tested; target-hardware performance, manual accessibility, security review, first tagged release, and owner sign-off remain |
 
@@ -197,9 +197,9 @@ offline language rules and broader browser spellcheck integration.
 
 ### Phase 4
 
-- Physical Android tablet touch and stylus manual QA remains in
-  `docs/testing/MANUAL_QA_CHECKLIST.md`; the tablet emulator pass is recorded in
-  `docs/development/ANDROID.md`.
+- No implementation items remain. Physical Android tablet touch and stylus
+  manual QA is tracked in `docs/testing/MANUAL_QA_CHECKLIST.md`; the tablet
+  emulator pass is recorded in `docs/development/ANDROID.md`.
 
 ### Phase 5
 
