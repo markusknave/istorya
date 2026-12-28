@@ -1,8 +1,8 @@
 # Release checklist
 
- Status: procedure. No release exists yet. Use this list for every release
- candidate and every stable release. Requirements: R-25.10, R-26.7, R-27.2,
- R-27.4, R-28.1.
+Status: procedure. The first release, `v0.1.0`, is published from workflow
+run `52339487457`; use this list for every release candidate and every stable
+release. Requirements: R-25.10, R-26.7, R-27.2, R-27.4, R-28.1.
 
 The release workflow is `.github/workflows/release.yml`, triggered by tags
 `v<version>` that match `package.json`, `src-tauri/tauri.conf.json`, and

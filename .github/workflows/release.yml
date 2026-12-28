@@ -222,6 +222,12 @@ jobs:
           gh release view "$TAG" --json assets > release-assets.json
           node scripts/normalize-updater-manifest.mjs release-assets/latest.json release-assets.json "$REPO" "$TAG"
           gh release upload "$TAG" release-assets/latest.json --clobber
+      - name: Generate and upload artifact checksums
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          (cd release-assets && find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\0' | LC_ALL=C sort -z | xargs -0 sha256sum > ../SHA256SUMS)
+          gh release upload "$TAG" SHA256SUMS --clobber
       - name: Verify updater signatures and manifest versions
         env:
           UPDATER_PUBKEY: ${{ vars.UPDATER_PUBKEY }}

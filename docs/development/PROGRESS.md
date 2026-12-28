@@ -197,6 +197,12 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
   responsive state 83 ms; shell plus six WebView2 processes 435.1 MiB working
   set after three seconds idle (35.0 MiB shell, 400.1 MiB WebView2).
 
+- Desktop release `v0.1.0` published from tag `v0.1.0` (workflow run
+  `52339487457`): Windows, Linux, and both macOS packages with signed updater
+  manifests; rolling `updater-stable/latest.json` covers all 11 platform
+  entries; `SHA256SUMS` is attached to the release. Manual update and decline
+  verification on an installed previous build remains open.
+
 ## Remaining work
 
 ### Phase 1
@@ -223,8 +229,8 @@ offline language rules and broader browser spellcheck integration.
 
 ### Phase 6
 
-- First tagged release run and manual updater verification on a previous
-  installed build.
+- Manual updater verification on an installed previous build, including
+  decline and beta/development channel checks.
 - Target-hardware long-session memory and library-scale search measurements; the
   development core baseline and Windows 11 startup and idle-memory smoke numbers
   are recorded in `TESTING_STRATEGY.md`, and current tests cover series-scale
@@ -252,9 +258,10 @@ offline language rules and broader browser spellcheck integration.
   browser preview uses an unsalted SHA-256 hash for app lock, which is only a
   preview fallback and not the desktop implementation.
 - Plugins are post-MVP; no plugin execution or cache layer exists.
-- Desktop installers and updater channels have a tag-driven release workflow
-  but no tagged release or update has been published yet; test APKs are signed
-  with the debug certificate.
+- Desktop release `v0.1.0` is published and has a signed `updater-stable`
+  manifest; manual updater verification on a previous install, and beta and
+  development channel checks remain open. Android test APKs are signed with
+  the debug certificate.
 - The Docker emulator and physical Android device cover the main UI flow, but
   rotation, tablets, hardware camera edge cases, and all three desktop OS
   packages still need the manual QA pass.
