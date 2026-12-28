@@ -180,9 +180,20 @@ KVM against the desktop release build. Verified:
 - Settings and project content live under the app-private data directory; the
   camera permission and scanner work without a Play Services barcode download.
 
-The activity applies system bar and display cutout insets to the WebView content,
-because Android WebView reports cutouts but not navigation bar insets through
-`env(safe-area-inset-*)`. The bottom mode bar sits above the system navigation bar.
+- The activity applies system bar and display cutout insets to the WebView content,
+  because Android WebView reports cutouts but not navigation bar insets through
+  `env(safe-area-inset-*)`. The bottom mode bar sits above the system navigation bar.
+
+On 2026-12-28 the headless Docker Android 13 (API 33) x86_64 emulator ran as a
+1600 x 2560 tablet at 240 dpi:
+
+- Completed onboarding through injected touch events, created a project, and
+  selected the City map template from the tablet map controls.
+- Drew a river feature with three touch points at pressure force `0.9`, finished
+  the feature, and confirmed the stored pressure slider reported `90`.
+- Verified line features expose a wider selection hit target for touch input.
+
+Physical-tablet touch and stylus checks remain in the manual QA checklist.
 
 ## Known limits
 

@@ -146,6 +146,9 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
   map, graph, reader, settings, QR scanner, conflict, and sync checks. Physical
   Android testing on 2026-12-26 passed real QR camera pairing and automatic map
   sync through the Windows desktop host.
+- Headless Docker Android 13 (API 33) tablet profile at 1600 x 2560 and 240 dpi
+  passes touch onboarding, City map template creation, and touch-drawn river
+  features with pointer pressure captured from `pointerdown`.
 
 ### Verification and CI
 
@@ -194,7 +197,9 @@ offline language rules and broader browser spellcheck integration.
 
 ### Phase 4
 
-- Android tablet touch/stylus verification at the hardware level.
+- Physical Android tablet touch and stylus manual QA remains in
+  `docs/testing/MANUAL_QA_CHECKLIST.md`; the tablet emulator pass is recorded in
+  `docs/development/ANDROID.md`.
 
 ### Phase 5
 

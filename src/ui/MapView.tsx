@@ -174,6 +174,7 @@ export function MapView({ profiles, documents }: MapViewProps) {
     moved: boolean;
   } | null>(null);
   const suppressClickRef = useRef(false);
+  const pointerPressureRef = useRef(0.5);
 
   const loadMaps = useCallback(async () => {
     try {
@@ -867,11 +868,8 @@ export function MapView({ profiles, documents }: MapViewProps) {
       return;
     }
     const point = toSvg(event);
-    const native = event.nativeEvent as MouseEvent & { pressure?: number };
-    const measured =
-      typeof native.pressure === 'number' && native.pressure > 0
-        ? Math.min(1, Math.max(0, native.pressure))
-        : 0.5;
+    const measured = Math.min(1, Math.max(0, pointerPressureRef.current));
+    pointerPressureRef.current = 0.5;
     setFeaturePressure((current) =>
       draftPoints.length === 0
         ? measured
@@ -1806,6 +1804,13 @@ export function MapView({ profiles, documents }: MapViewProps) {
             viewBox={`0 0 ${displayMap.width} ${displayMap.height}`}
             role="img"
             aria-label={`Map ${displayMap.title}`}
+            onPointerDown={(event) => {
+              if (tool === 'select' || profileId) {
+                return;
+              }
+              pointerPressureRef.current =
+                event.pressure > 0 ? Math.min(1, event.pressure) : 0.5;
+            }}
             onClick={(event) => {
               if (profileId) {
                 return;
@@ -1912,17 +1917,27 @@ export function MapView({ profiles, documents }: MapViewProps) {
                       strokeWidth={3 * (0.5 + (feature.pressure ?? 0.5))}
                     />
                   ) : (
-                    <polyline
-                      points={points}
-                      fill="none"
-                      stroke={feature.color}
-                      strokeWidth={
-                        (feature.kind === 'river' ? 8 : 4) *
-                        (0.5 + (feature.pressure ?? 0.5))
-                      }
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
+                    <>
+                      <polyline
+                        points={points}
+                        fill="none"
+                        stroke="transparent"
+                        strokeWidth={24}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                      <polyline
+                        points={points}
+                        fill="none"
+                        stroke={feature.color}
+                        strokeWidth={
+                          (feature.kind === 'river' ? 8 : 4) *
+                          (0.5 + (feature.pressure ?? 0.5))
+                        }
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </>
                   )}
                 </g>
               );

@@ -10,6 +10,13 @@ device, a real camera, or per-desktop-OS packaging.
 Record the operating system, Istorya version, device model, Android version,
 WebView version, and desktop host address for each run.
 
+## Emulator tablet evidence recorded
+
+On 2026-12-28, the Docker Android 13 (API 33) x86_64 emulator ran at 1600 x 2560
+pixels and 240 dpi. Touch input completed onboarding, created a project, applied
+the City map template, and drew a river feature at stylus pressure 0.9; the
+stored pressure value was 90.
+
 ## Physical Android evidence recorded
 
 On 2026-12-26, a physical Android device running the signed test-release APK

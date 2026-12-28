@@ -291,6 +291,12 @@ Changelog. Versions follow semantic versioning once releases begin.
 - CI workflow for core tests and lint, frontend tests, and desktop shell checks on
   three operating systems.
 
+### Fixed
+
+- Map feature drawing captures stylus and touch pressure from `pointerdown`
+  instead of click event pressure, and line features have a wider invisible hit
+  stroke for touch selection.
+
 ### Known limits
 
 - The desktop shell links and opens on the development workstation under Xvfb

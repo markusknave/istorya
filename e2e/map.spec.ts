@@ -290,6 +290,34 @@ test('terrain tools draw a polygon and include it in exports', async ({ page }) 
   expect(exported).not.toMatch(/<svg[^>]*>\n<rect /);
 });
 
+test('touch drawing captures stylus pressure', async ({ page, context }) => {
+  await onboard(page);
+  await page.getByRole('button', { name: 'Map', exact: true }).click();
+  await page.getByLabel('New map').fill('Touch Map');
+  await page.getByRole('button', { name: 'Create map' }).click();
+  await page.getByLabel('Tool').selectOption('river');
+  const map = page.getByRole('img', { name: 'Map Touch Map' });
+  const box = (await map.boundingBox())!;
+  const client = await context.newCDPSession(page);
+  const points: Array<[number, number, number]> = [
+    [120, 120, 0.9],
+    [220, 170, 0.9],
+    [320, 220, 0.9],
+  ];
+  for (const [offsetX, offsetY, force] of points) {
+    const x = box.x + offsetX;
+    const y = box.y + offsetY;
+    await client.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x, y, force, id: 1 }],
+    });
+    await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  }
+  await page.getByRole('button', { name: 'Finish feature' }).click();
+  await page.locator('.map-feature').dispatchEvent('click');
+  await expect(page.getByLabel('Pressure')).toHaveValue('90');
+});
+
 test('continuity warns about manuscript places missing from maps', async ({ page }) => {
   await onboard(page);
   await page.getByRole('button', { name: 'Wiki', exact: true }).click();
