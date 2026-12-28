@@ -64,7 +64,7 @@ test('workspace remains usable at 150 percent text scaling', async ({ page }) =>
 });
 
 async function tabTo(page: Page, label: string) {
-  for (let index = 0; index < 60; index += 1) {
+  for (let index = 0; index < 140; index += 1) {
     await page.keyboard.press('Tab');
     const matched = await page.evaluate((needle) => {
       const element = document.activeElement;
@@ -157,6 +157,41 @@ async function expectNamedControls(page: Page, screen: string) {
     .map((node) => `${String(node.role?.value)}#${String(node.nodeId)}`);
   expect(unnamed, `${screen} has interactive controls without accessible names`).toEqual([]);
 }
+
+test('version restore works with keyboard only', async ({ page }) => {
+  await onboard(page);
+  const editor = page.getByLabel('Manuscript text');
+  await editor.fill('First version.');
+  await page.keyboard.press('Control+s');
+  await expect(page.getByTestId('save-state')).toHaveText('Saved');
+  await editor.fill('Second version.');
+  await tabTo(page, 'Version history');
+  await page.keyboard.press('Enter');
+  await tabTo(page, 'View version from');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('region', { name: 'Version preview' })).toContainText(
+    'First version.',
+  );
+  await tabTo(page, 'Restore this version');
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel('Manuscript text')).toHaveValue('First version.');
+});
+
+test('recovery banner restores a draft with keyboard only', async ({ page }) => {
+  await onboard(page);
+  await page.getByRole('button', { name: 'Open settings' }).click();
+  await page.getByLabel('Autosave after inactivity (seconds)').fill('30');
+  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByLabel('Manuscript text').fill('A keyboard recovery draft.');
+  await page.waitForTimeout(2200);
+  await page.reload();
+  await expect(page.getByText('Unsaved draft recovered')).toBeVisible();
+  await tabTo(page, 'Restore draft');
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel('Manuscript text')).toHaveValue(
+    'A keyboard recovery draft.',
+  );
+});
 
 test('main screens expose accessible names for interactive controls', async ({ page }) => {
   await page.goto('/');
