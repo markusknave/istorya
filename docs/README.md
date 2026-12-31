@@ -35,6 +35,7 @@ cites them.
 | [Threat model](security/THREAT_MODEL.md) | Assets, trust boundaries, STRIDE table, validations |
 | [Testing strategy](testing/TESTING_STRATEGY.md) | Layers, suites, environment limits, CI gates |
 | [Manual QA checklist](testing/MANUAL_QA_CHECKLIST.md) | Physical-device, camera, desktop package, and data-safety checks |
+| [Manual test script workbook](testing/Istorya-Manual-Test-Script.xlsx) | Steps, expected results, and status tracking for 1.0.0 manual release tests |
 | [Release checklist](development/RELEASE_CHECKLIST.md) | Gates for a release candidate |
 
 ## Guides
