@@ -1,6 +1,6 @@
 # Development progress
 
-Last updated: 2026-12-28.
+Last updated: 2026-12-31.
 
 This record reflects the repository at the current commit. The owner sign-off
 checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
@@ -14,7 +14,7 @@ checklist remains unsigned in `docs/roadmap/MVP_ACCEPTANCE_CHECKLIST.md`.
 | 3. Story intelligence and spoiler protection | Implemented and tested | Reader profiles, progression, nested reveal conditions, manual overrides and audit log, reader-safe search and exports, bookmarks, annotations, reader-filtered graph/map, local AI manager, permissions, evaluations, spoiler matrix tests, progression-impact preview, offline language scanner |
 | 4. Visual worldbuilding | Implemented and verified | Seven graph presets and five layouts, maps with markers, layers, groups, blend modes, terrain presets and textures, pressure-aware strokes, square and hex grids, templates, attribution records, snapshots with compare and layer restore, continuity checks, rich exports, reader filtering, undo/redo; Android 13 tablet emulator verifies touch map creation and stylus pressure |
 | 5. Portability and customization | Implemented and tested; post-MVP plugin execution deferred | Desktop sync, conflict review, encrypted portable packages and backups, scheduled encryption key, app lock, archive retention, import for nine formats, approval-gated import proposals, book templates and PDF layout options |
-| 6. Stabilization and release | Release pipeline and updater implemented; final manual checks and owner sign-off open | CI runs Rust and Tauri checks, audits, Playwright coverage thresholds, and artifact validation; tag release workflow packages desktop bundles and channel manifests; updater channel selection and confirmation are tested; focused and broad security reviews completed; target-hardware performance, manual accessibility, first tagged release, and owner sign-off remain |
+| 6. Stabilization and release | `v0.1.0` published; final manual checks and owner sign-off open | CI runs Rust and Tauri checks, audits, Playwright coverage thresholds, and artifact validation; tag release workflow packages desktop bundles and channel manifests; `v0.1.0` assets and signed `updater-stable` manifest are public; updater channel selection and confirmation are tested; focused and broad security reviews completed; manual updater verification, target-hardware performance, manual accessibility, ARTEX evidence, and owner sign-off remain |
 
 ## Implemented now
 

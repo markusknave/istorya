@@ -621,7 +621,8 @@ definitions. Nothing here is checked until the evidence exists.
 - [ ] Packaging and release pipeline on GitHub Releases only, with CI cost
   control and updater channels (R-1.3, R-27.2, R-27.3, R-27.4) — release
   workflow implemented for tagged desktop builds and channel manifests; first
-  tagged run and manual updater check pending; evidence: test + document
+  tagged run `v0.1.0` published on 2026-12-28 with signed `updater-stable`
+  manifest; manual updater check pending; evidence: test + document
 - [ ] Android verification status recorded honestly against R-1.2 and R-25.2 —
   evidence: document
 - [ ] Phase 6 checklist items in Part A carry evidence (R-26.1) — evidence:
