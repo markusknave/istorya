@@ -132,6 +132,20 @@ checks below open until their own runs are recorded.
 - [ ] Check the signed APK on a physical device with a production-like keystore,
       or confirm the GitHub Release uses the documented signing process.
 - [ ] Check desktop release artifacts on all three desktop platforms.
-- [ ] Verify the changelog, version, NOTICE, and license files match the release.
-- [ ] Verify no test certificate, host token, or scratch project is present in
-      the repository or release assets.
+- [x] Verify the changelog, version, NOTICE, and license files match the release.
+      (Checked for `v0.1.0` on 2026-12-31: all three version files report
+      `0.1.0`; changelog and release notes match; `LICENSE` and `NOTICE` are
+      present.)
+- [x] Verify no test certificate, host token, or scratch project is present in
+      the repository or release assets. (Checked for `v0.1.0` on 2026-12-31:
+      release assets contain only installers, updater signatures,
+      `latest.json`, and `SHA256SUMS`; no tracked keystore, token, or scratch
+      project files were found.)
+
+## Automated release checks recorded
+
+The `v0.1.0` release workflow run `52339487457` passed release preflight,
+Windows, Linux, and combined macOS builds, signature verification for all 11
+updater entries, release publication, and the rolling `updater-stable` manifest.
+The CI run for commit `32c893e` passed run `52345830428`, including the
+`macos-15-intel` desktop shell check.
