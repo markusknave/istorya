@@ -1,10 +1,11 @@
 # Installation
 
- Status: pre-release setup guide. This guide covers building the open-source
- project from source. End-user desktop installers are produced by
+ Status: setup guide. This guide covers building the open-source project from
+ source. End-user desktop installers are produced by
  `.github/workflows/release.yml` and published through GitHub Releases (R-1.3,
- R-27.2); no tagged release has been published yet. In Settings, Updates checks
- the stable, beta, or development channel and asks before installing.
+ R-27.2); the first tagged release, `v0.1.0`, is published. In Settings,
+ Updates checks the stable, beta, or development channel and asks before
+ installing.
  Requirements: R-3.1, R-3.2, R-3.3, R-26.5, R-27.4.
 
 ## What you need

@@ -279,9 +279,10 @@ and copies each merged `latest.json` to the rolling `updater-stable`,
 publish job runs `scripts/updater-verify` to verify each platform minisign
 signature against `UPDATER_PUBKEY`, bind the signed version to `latest.json`, and
 reject a channel downgrade against the previous channel manifest. Settings tests
-cover channel selection, manifest changes, explicit confirmation, declining
-without installation, and channel persistence. Static-analysis hardening beyond
-clippy and a first tagged release run remain open. Release gates before any
-GitHub Release (R-25.10): critical tests pass, no unresolved critical or high
-security findings, migrations and backups validated, builds produced, spoiler
-suite green, and documentation updated to match the release (R-28.2).
+ cover channel selection, manifest changes, explicit confirmation, declining
+ without installation, and channel persistence. Static-analysis hardening beyond
+ clippy, the first tagged release, and coverage reporting are complete; manual
+ updater verification and ARTEX security evidence remain open. Release gates for
+ each release candidate (R-25.10): critical tests pass, no unresolved critical or
+ high security findings, migrations and backups validated, builds produced,
+ spoiler suite green, and documentation updated to match the release (R-28.2).

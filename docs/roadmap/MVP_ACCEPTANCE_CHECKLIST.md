@@ -467,10 +467,10 @@ R-16.7, R-19.1, R-19.2. They appear only in
   (R-27.2) — evidence: test + document
 - [ ] CI cost optimized with no assumption of unlimited minutes (R-27.3) —
   evidence: document
-- [ ] Integrated updater with stable, beta, development channels and
-  user-confirmed installation (R-27.4) — implemented with signed channel
-  manifests, confirmation, and tests; evidence: manual check on a tagged release
-  pending
+ - [ ] Integrated updater with stable, beta, development channels and
+   user-confirmed installation (R-27.4) — implemented with signed channel
+  manifests, confirmation, and tests; `v0.1.0` tagged release published with
+  signed `updater-stable` manifest; manual update/decline check pending
 - [ ] Required documentation set exists (R-28.1) — evidence: document
 - [ ] Documentation reflects the implementation; planned work not described as
   existing (R-28.2) — evidence: document
