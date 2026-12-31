@@ -9,6 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
+    "clean": "node scripts/clean.mjs",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "release:validate": "bash scripts/validate-release-artifacts.sh",

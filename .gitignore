@@ -11,6 +11,7 @@ coverage/
 .DS_Store
 Thumbs.db
 coverage/
+monocart-report/
 playwright-report/
 test-results/
 .env
